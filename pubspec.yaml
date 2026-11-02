@@ -1,0 +1,177 @@
+name: profzone
+description: "Production-ready educational platform - ProfZone"
+publish_to: 'none'
+
+version: 1.0.2+11
+
+environment:
+  sdk: '>=3.0.0 <4.0.0'
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_localizations:
+    sdk: flutter
+
+  # UI
+  cupertino_icons: ^1.0.8
+  
+  # Firebase
+  firebase_core: ^3.8.1
+  firebase_auth: ^5.3.4
+  google_sign_in: ^6.2.2
+  cloud_firestore: ^5.5.2
+  firebase_storage: ^12.3.8
+  firebase_messaging: ^15.1.5
+  firebase_analytics: ^11.3.8
+  firebase_crashlytics: ^4.1.8
+  
+  # State Management
+  flutter_bloc: ^8.1.6
+  equatable: ^2.0.7
+  
+  # Dependency Injection
+  get_it: ^8.0.2
+  
+  # Local Database
+  drift: ^2.20.3
+  sqlite3_flutter_libs: ^0.5.24
+  path_provider: ^2.1.5
+  
+  # Network & Connectivity
+  internet_connection_checker_plus: ^2.5.2
+  dio: ^5.7.0
+  
+  # Image Handling
+  cached_network_image: ^3.4.1
+  image_picker: ^1.1.2
+  flutter_image_compress: ^2.3.0
+  
+  # Navigation
+  go_router: ^14.6.2
+  
+  # Utils
+  intl: ^0.20.1
+  logger: ^2.5.0
+  shared_preferences: ^2.3.3
+  uuid: ^4.5.1
+  crypto: ^3.0.5
+  dartz: ^0.10.1
+  
+  # UI Components
+  shimmer: ^3.0.0
+  flutter_svg: ^2.0.16
+  salomon_bottom_bar: ^3.3.2
+  animated_bottom_navigation_bar: ^1.4.1
+  youtube_player_flutter: ^9.0.3
+  no_screenshot: ^0.3.1
+
+  file_picker: ^8.0.0+1
+  path: ^1.9.0
+  lottie: ^3.2.1
+  url_launcher: ^6.3.1
+  
+  # Reports & Charts
+  fl_chart: ^0.69.0
+  pdf: ^3.11.1
+  printing: ^5.13.2
+  excel: ^4.0.6
+  share_plus: ^10.1.2
+  google_fonts: ^6.2.1
+  flutter_local_notifications: ^17.2.3
+  confetti: ^0.8.0
+  qr_flutter: ^4.1.0
+  mobile_scanner: ^5.2.3
+  device_info_plus: ^10.1.2
+  permission_handler: ^11.3.1
+  flutter_staggered_animations: ^1.1.1
+  carousel_slider: ^5.0.0
+  timeago: ^3.7.0
+  
+  # OCR for text extraction - Compatible version
+  google_mlkit_text_recognition: ^0.13.1
+  
+  # Device Preview للاختبار على أحجام شاشات مختلفة
+  device_preview: ^1.2.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+  
+  # Code Generation
+  build_runner: ^2.4.13
+  drift_dev: ^2.20.3
+  
+  # Splash Screen
+  flutter_native_splash: ^2.4.2
+  
+  # App Icons
+  flutter_launcher_icons: ^0.14.1
+
+flutter:
+  uses-material-design: true
+  
+  assets:
+    - assets/images/
+    - assets/icons/
+    - assets/animations/
+  
+  fonts:
+    - family: Zain
+      fonts:
+        - asset: assets/fonts/Zain-Light.ttf
+          weight: 300
+        - asset: assets/fonts/Zain-LightItalic.ttf
+          weight: 300
+          style: italic
+        - asset: assets/fonts/Zain-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Zain-Italic.ttf
+          weight: 400
+          style: italic
+        - asset: assets/fonts/Zain-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Zain-ExtraBold.ttf
+          weight: 800
+        - asset: assets/fonts/Zain-Black.ttf
+          weight: 900
+        - asset: assets/fonts/Zain-ExtraLight.ttf
+          weight: 200
+
+# Native Splash Screen Configuration
+flutter_native_splash:
+  color: "#FFFFFF"  # خلفية بيضاء
+  image: assets/images/Logo.png
+  color_dark: "#FFFFFF"
+  image_dark: assets/images/Logo.png
+  
+  android_12:
+    image: assets/images/Logo.png
+    icon_background_color: "#FFFFFF"
+    color: "#FFFFFF"
+  
+  android: true
+  ios: true
+  web: true
+
+# App Icon Configuration
+flutter_launcher_icons:
+  android: true
+  ios: true
+  image_path: "assets/images/Logo.png"
+  min_sdk_android: 21
+  remove_alpha_ios: true  # إزالة الشفافية لـ iOS
+  web:
+    generate: true
+    image_path: "assets/images/Logo.png"
+    background_color: "#FFFFFF"
+    theme_color: "#0D1B2A"
+  windows:
+    generate: true
+    image_path: "assets/images/Logo.png"
+    icon_size: 48
+  macos:
+    generate: true
+    image_path: "assets/images/Logo.png"
+

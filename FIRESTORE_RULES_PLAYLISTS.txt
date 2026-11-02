@@ -1,0 +1,115 @@
+// ========================================
+// Firestore Security Rules - Playlists Feature
+// Copy this to Firebase Console → Firestore → Rules
+// ========================================
+
+// Add these rules to your existing firestore.rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ========================================
+    // PLAYLISTS COLLECTION
+    // ========================================
+    match /teachers/{teacherId}/playlists/{playlistId} {
+      
+      // Teacher can read/write their own playlists
+      allow read, write: if request.auth != null && request.auth.uid == teacherId;
+      
+      // Students can read based on access type
+      allow read: if request.auth != null && (
+        // FREE_FOR_ALL - anyone can read
+        resource.data.accessType == 'FREE_FOR_ALL'
+        ||
+        // FREE_FOR_ENROLLED - student must be in selected groups
+        (resource.data.accessType == 'FREE_FOR_ENROLLED' && 
+         isEnrolledInGroups(request.auth.uid, teacherId, resource.data.selectedGroupIds))
+        ||
+        // PAID_FOR_GUESTS_FREE_FOR_ENROLLED - student in groups OR has unlock
+        (resource.data.accessType == 'PAID_FOR_GUESTS_FREE_FOR_ENROLLED' && 
+         (isEnrolledInGroups(request.auth.uid, teacherId, resource.data.selectedGroupIds) ||
+          hasUnlock(request.auth.uid, playlistId)))
+        ||
+        // PAID_FOR_ALL - student must have unlock
+        (resource.data.accessType == 'PAID_FOR_ALL' && 
+         hasUnlock(request.auth.uid, playlistId))
+      );
+      
+      // ========================================
+      // VIDEOS SUBCOLLECTION
+      // ========================================
+      match /videos/{videoId} {
+        // Teacher can read/write their own videos
+        allow read, write: if request.auth != null && request.auth.uid == teacherId;
+        
+        // Students can read videos if they have access to parent playlist
+        allow read: if request.auth != null && canAccessPlaylist(request.auth.uid, teacherId, playlistId);
+      }
+    }
+    
+    // ========================================
+    // PLAYLIST UNLOCKS COLLECTION
+    // ========================================
+    match /playlist_unlocks/{unlockId} {
+      // Teachers can create/delete unlock records for their playlists
+      allow create: if request.auth != null && 
+                      request.resource.data.teacherId == request.auth.uid;
+      
+      allow delete: if request.auth != null && 
+                      resource.data.teacherId == request.auth.uid;
+      
+      // Students can read their own unlock records
+      allow read: if request.auth != null && 
+                    resource.data.studentId == request.auth.uid;
+      
+      // Teachers can read unlock records for their playlists
+      allow read: if request.auth != null && 
+                    resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ========================================
+    // HELPER FUNCTIONS
+    // ========================================
+    
+    // Check if student is enrolled in any of the selected groups
+    function isEnrolledInGroups(studentId, teacherId, groupIds) {
+      return exists(/databases/$(database)/documents/teacher_student_links/$(studentId + '_' + teacherId)) &&
+             get(/databases/$(database)/documents/teacher_student_links/$(studentId + '_' + teacherId)).data.isActive == true;
+    }
+    
+    // Check if student has unlock record for playlist
+    function hasUnlock(studentId, playlistId) {
+      return exists(/databases/$(database)/documents/playlist_unlocks/$(studentId + '_' + playlistId));
+    }
+    
+    // Check if student can access playlist (combines all access checks)
+    function canAccessPlaylist(studentId, teacherId, playlistId) {
+      let playlist = get(/databases/$(database)/documents/teachers/$(teacherId)/playlists/$(playlistId)).data;
+      return playlist.accessType == 'FREE_FOR_ALL' ||
+             (playlist.accessType == 'FREE_FOR_ENROLLED' && isEnrolledInGroups(studentId, teacherId, playlist.selectedGroupIds)) ||
+             (playlist.accessType == 'PAID_FOR_GUESTS_FREE_FOR_ENROLLED' && (isEnrolledInGroups(studentId, teacherId, playlist.selectedGroupIds) || hasUnlock(studentId, playlistId))) ||
+             (playlist.accessType == 'PAID_FOR_ALL' && hasUnlock(studentId, playlistId));
+    }
+  }
+}
+
+// ========================================
+// COMPOSITE INDEXES NEEDED
+// ========================================
+// Create these indexes in Firebase Console → Firestore → Indexes:
+//
+// 1. Collection: playlist_unlocks
+//    Fields: studentId (Ascending), playlistId (Ascending)
+//
+// 2. Collection: playlist_unlocks
+//    Fields: teacherId (Ascending), playlistId (Ascending)
+//
+// 3. Collection: playlist_unlocks
+//    Fields: playlistId (Ascending), unlockedAt (Descending)
+//
+// 4. Collection group: playlists
+//    Fields: teacherId (Ascending), createdAt (Descending)
+//
+// 5. Collection group: videos
+//    Fields: playlistId (Ascending), orderIndex (Ascending)

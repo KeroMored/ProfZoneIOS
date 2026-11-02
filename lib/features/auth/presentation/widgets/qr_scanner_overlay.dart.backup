@@ -1,0 +1,91 @@
+import 'package:flutter/material.dart';
+
+class QRScannerOverlay extends StatelessWidget {
+  const QRScannerOverlay({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Stack(
+      children: [
+        ColorFiltered(
+          colorFilter: const ColorFilter.mode(
+            Colors.black54,
+            BlendMode.srcOut,
+          ),
+          child: Stack(
+            children: [
+              Container(
+                decoration: const BoxDecoration(
+                  color: Colors.black,
+                  backgroundBlendMode: BlendMode.dstOut,
+                ),
+              ),
+              Align(
+                alignment: Alignment.center,
+                child: Container(
+                  height: 300,
+                  width: 300,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(24),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+        Align(
+          alignment: Alignment.center,
+          child: Container(
+            height: 300,
+            width: 300,
+            decoration: BoxDecoration(
+              border: Border.all(color: Colors.white, width: 3),
+              borderRadius: BorderRadius.circular(24),
+            ),
+            child: Stack(
+              children: [
+                _buildCorner(Alignment.topLeft, true, true),
+                _buildCorner(Alignment.topRight, false, true),
+                _buildCorner(Alignment.bottomLeft, true, false),
+                _buildCorner(Alignment.bottomRight, false, false),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildCorner(Alignment alignment, bool isLeft, bool isTop) {
+    return Align(
+      alignment: alignment,
+      child: Container(
+        height: 50,
+        width: 50,
+        decoration: BoxDecoration(
+          border: Border(
+            top: isTop
+                ? const BorderSide(color: Colors.green, width: 5)
+                : BorderSide.none,
+            bottom: !isTop
+                ? const BorderSide(color: Colors.green, width: 5)
+                : BorderSide.none,
+            left: isLeft
+                ? const BorderSide(color: Colors.green, width: 5)
+                : BorderSide.none,
+            right: !isLeft
+                ? const BorderSide(color: Colors.green, width: 5)
+                : BorderSide.none,
+          ),
+          borderRadius: BorderRadius.only(
+            topLeft: (isLeft && isTop) ? const Radius.circular(24) : Radius.zero,
+            topRight: (!isLeft && isTop) ? const Radius.circular(24) : Radius.zero,
+            bottomLeft: (isLeft && !isTop) ? const Radius.circular(24) : Radius.zero,
+            bottomRight: (!isLeft && !isTop) ? const Radius.circular(24) : Radius.zero,
+          ),
+        ),
+      ),
+    );
+  }
+}

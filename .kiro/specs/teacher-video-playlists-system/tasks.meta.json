@@ -1,0 +1,534 @@
+{
+  "pbtResults": {},
+  "executionHistory": {
+    "1. Set up project structure and add dependencies": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501198837
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501217600
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503286002
+      }
+    ],
+    "2.1 Create AccessType enum with display names and helper methods": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501198893
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501218303
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503286098
+      }
+    ],
+    "2.2 Create PaymentMethod enum with display names": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501198930
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501219137
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503286880
+      }
+    ],
+    "2.3 Create PlaylistModel with Firestore serialization": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501198983
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503308138
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508277373
+      }
+    ],
+    "2.4 Create VideoModel with YouTube ID extraction": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199021
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503308865
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508277695
+      }
+    ],
+    "2.5 Create UnlockRecordModel with payment tracking": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199062
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791503309784
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508278798
+      }
+    ],
+    "3.1 Create Playlist entity": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199102
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508288653
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509073946
+      }
+    ],
+    "3.2 Create Video entity": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199140
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508289738
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509074388
+      }
+    ],
+    "3.3 Create UnlockRecord entity": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199181
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508290124
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509074879
+      }
+    ],
+    "4.1 Create PlaylistsRemoteDataSource interface and implementation": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199227
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509088692
+      }
+    ],
+    "4.2 Create VideosRemoteDataSource interface and implementation": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199271
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509093389
+      }
+    ],
+    "4.3 Create UnlocksRemoteDataSource interface and implementation": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199331
+      },
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509095441
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791511810260
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791511835687
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512015721
+      }
+    ],
+    "5.1 Create PlaylistsRepository interface": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199368
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512024222
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512504885
+      }
+    ],
+    "5.2 Create VideosRepository interface": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199406
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512024672
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512505500
+      }
+    ],
+    "5.3 Create UnlocksRepository interface": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199446
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512025674
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512506220
+      }
+    ],
+    "6.1 Create PlaylistsRepositoryImpl with validation": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199490
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512514332
+      }
+    ],
+    "6.2 Create VideosRepositoryImpl with URL validation": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199532
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512515188
+      }
+    ],
+    "6.3 Create UnlocksRepositoryImpl": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199575
+      },
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512516324
+      }
+    ],
+    "7.1 Create PlaylistsState classes": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199618
+      }
+    ],
+    "7.2 Create VideosState classes": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199658
+      }
+    ],
+    "7.3 Create UnlocksState classes": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199700
+      }
+    ],
+    "7.4 Create PlaylistsCubit with business logic": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199740
+      }
+    ],
+    "7.5 Create VideosCubit with video management": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199778
+      }
+    ],
+    "7.6 Create UnlocksCubit with unlock management": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199823
+      }
+    ],
+    "8. Checkpoint - Data layer and state management verification": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199866
+      }
+    ],
+    "9.1 Create PlaylistCard widget": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199908
+      }
+    ],
+    "9.2 Create VideoCard widget": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501199966
+      }
+    ],
+    "9.3 Create AccessControlBadge widget": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200008
+      }
+    ],
+    "9.4 Create PlaylistForm widget": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200046
+      }
+    ],
+    "9.5 Create UnlockDialog widget": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200087
+      }
+    ],
+    "10.1 Create TeacherPlaylistsScreen": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200130
+      }
+    ],
+    "10.2 Create ManagePlaylistScreen": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200172
+      }
+    ],
+    "10.3 Create PlaylistVideosScreen (teacher view)": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200225
+      }
+    ],
+    "10.4 Create UnlockManagementScreen": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200305
+      }
+    ],
+    "11.1 Create StudentPlaylistsScreen": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200345
+      }
+    ],
+    "11.2 Create PlaylistVideosScreen (student view)": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200387
+      }
+    ],
+    "11.3 Create VideoPlayerScreen": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200430
+      }
+    ],
+    "12.1 Add sixth tab to TeacherBottomNav": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200471
+      }
+    ],
+    "12.2 Update TeacherDashboardScreen to handle playlists tab": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200516
+      }
+    ],
+    "12.3 Add playlist routes to app_router": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200559
+      }
+    ],
+    "13.1 Register data sources in get_it": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200603
+      }
+    ],
+    "13.2 Register repositories in get_it": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200643
+      }
+    ],
+    "13.3 Register cubits in get_it": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200684
+      }
+    ],
+    "14. Checkpoint - UI and navigation verification": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200729
+      }
+    ],
+    "15.1 Add playlist security rules": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200769
+      }
+    ],
+    "15.2 Add video security rules": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200810
+      }
+    ],
+    "15.3 Add unlock security rules": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200853
+      }
+    ],
+    "15.4 Create composite indexes for efficient queries": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200893
+      }
+    ],
+    "17. Final integration and testing": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791501200935
+      }
+    ],
+    "2. Implement data models and enums": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791508278884
+      }
+    ],
+    "3. Implement domain entities": [
+      {
+        "executionId": "8201c67c-5f17-4fb9-8ae6-278c458acd19",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791509074957
+      }
+    ],
+    "5. Implement domain repositories (interfaces)": [
+      {
+        "executionId": "a023e21c-4c33-48fb-83d8-4f98c2ab3201",
+        "chatSessionId": "sess_cfde1b81-9451-4b15-8db2-322af2524955",
+        "timestamp": 1791512506346
+      }
+    ]
+  }
+}

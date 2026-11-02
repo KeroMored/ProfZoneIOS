@@ -1,0 +1,13 @@
+# Key Properties Template for ProfZone
+# 
+# INSTRUCTIONS:
+# 1. Copy this file and rename it to "key.properties"
+# 2. Replace the placeholder values with your actual keystore information
+# 3. Keep this file secure and DO NOT commit it to git
+#
+# The values should match what you entered when creating the keystore
+
+storePassword=YOUR_STORE_PASSWORD_HERE
+keyPassword=YOUR_KEY_PASSWORD_HERE
+keyAlias=upload
+storeFile=upload-keystore.jks

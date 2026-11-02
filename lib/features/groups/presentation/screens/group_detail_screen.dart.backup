@@ -1,0 +1,1485 @@
+import 'package:flutter/material.dart';
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'dart:io';
+import 'package:excel/excel.dart';
+import 'package:path_provider/path_provider.dart';
+import 'package:share_plus/share_plus.dart';
+import 'package:intl/intl.dart';
+
+import '../../data/models/group_model.dart';
+import '../../../attendance/presentation/screens/offline_attendance_scanner_screen.dart';
+import '../../../students/presentation/screens/student_detail_screen.dart';
+import '../../../students/presentation/screens/add_single_student_screen.dart';
+import '../../../students/data/models/student_model.dart';
+import 'add_students_to_group_screen.dart';
+import '../../../../core/services/student_export_service.dart';
+
+class GroupDetailScreen extends StatefulWidget {
+  final GroupModel group;
+  final String teacherId;
+
+  const GroupDetailScreen({
+    super.key,
+    required this.group,
+    required this.teacherId,
+  });
+
+  @override
+  State<GroupDetailScreen> createState() => _GroupDetailScreenState();
+}
+
+class _GroupDetailScreenState extends State<GroupDetailScreen>
+    with SingleTickerProviderStateMixin {
+  late TabController _tabController;
+  bool _isExporting = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _tabController = TabController(length: 2, vsync: this);
+    _tabController.addListener(_onTabChanged);
+  }
+
+  void _onTabChanged() {
+    setState(() {}); // Rebuild to update FAB and AppBar actions
+  }
+
+  @override
+  void dispose() {
+    _tabController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.grey[50],
+      appBar: AppBar(
+        title: Text(widget.group.name),
+        elevation: 0,
+        actions: [
+          // Download button - only show in students tab
+          if (_tabController.index == 0)
+            IconButton(
+              icon: const Icon(Icons.download),
+              tooltip: 'تحميل بيانات الطلاب',
+              onPressed: _showDownloadOptions,
+            ),
+        ],
+        bottom: TabBar(
+          controller: _tabController,
+          tabs: const [
+            Tab(
+              icon: Icon(Icons.people),
+              text: 'طلاب المجموعة',
+            ),
+            Tab(
+              icon: Icon(Icons.event_note),
+              text: 'الحصص',
+            ),
+          ],
+        ),
+      ),
+      body: TabBarView(
+        controller: _tabController,
+        children: [
+          _buildStudentsTab(),
+          _buildSessionsTab(),
+        ],
+      ),
+      floatingActionButton: _buildFAB(),
+    );
+  }
+
+  Widget? _buildFAB() {
+    if (_tabController.index == 0) {
+      // Students tab - show add students FAB
+      return FloatingActionButton.extended(
+        onPressed: _showAddStudentsDialog,
+        heroTag: 'add_students',
+        icon: const Icon(Icons.person_add),
+        label: const Text('إضافة طلاب'),
+        foregroundColor:  Colors.white,
+        backgroundColor: Theme.of(context).primaryColor,
+      );
+    } else {
+      // Sessions tab - show new session FAB
+      return FloatingActionButton.extended(
+        onPressed: _startNewSession,
+        heroTag: 'new_session',
+        icon: const Icon(Icons.qr_code_scanner),
+        label: const Text('حصة جديدة'),
+                foregroundColor:  Colors.white,
+
+        backgroundColor: Theme.of(context).primaryColor,
+      );
+    }
+  }
+
+  void _showAddStudentsDialog() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddStudentsToGroupScreen(
+          groupId: widget.group.id,
+          groupName: widget.group.name,
+          teacherId: widget.teacherId,
+        ),
+      ),
+    );
+  }
+
+  void _startNewSession() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OfflineAttendanceScannerScreen(
+          groupId: widget.group.id,
+          groupName: widget.group.name,
+          teacherId: widget.teacherId,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildStudentsTab() {
+    return RefreshIndicator(
+      onRefresh: () async {
+        // Force refresh by rebuilding the widget
+        setState(() {});
+        // Wait a bit for the stream to update
+        await Future.delayed(const Duration(milliseconds: 500));
+      },
+      child: StreamBuilder<QuerySnapshot>(
+        stream: FirebaseFirestore.instance
+            .collection('teacher_student_links')
+            .where('teacherId', isEqualTo: widget.teacherId)
+            .where('groupId', isEqualTo: widget.group.id)
+            // Remove isActive filter to show all students including newly added ones
+            // .where('isActive', isEqualTo: true)
+            .snapshots(),
+        builder: (context, snapshot) {
+          if (snapshot.connectionState == ConnectionState.waiting) {
+            return const Center(
+              child: CircularProgressIndicator(),
+            );
+          }
+
+          if (snapshot.hasError) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                    const SizedBox(height: 16),
+                    Text(
+                      'حدث خطأ في تحميل الطلاب',
+                      style: TextStyle(
+                        fontSize: 16,
+                        color: Colors.grey[700],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          final docs = snapshot.data?.docs ?? [];
+          
+          // Filter out inactive students manually if isActive field exists
+          final activeDocs = docs.where((doc) {
+            final data = doc.data() as Map<String, dynamic>;
+            // If isActive field doesn't exist, consider it active
+            return data['isActive'] ?? true;
+          }).toList();
+
+          if (activeDocs.isEmpty) {
+            return Center(
+              child: Padding(
+                padding: const EdgeInsets.all(32),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.people_outline,
+                      size: 80,
+                      color: Colors.grey[400],
+                    ),
+                    const SizedBox(height: 16),
+                    Text(
+                      'لا يوجد طلاب في هذه المجموعة',
+                      style: TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      color: Colors.grey[700],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'اضغط زر "إضافة طلاب" للبدء',
+                    style: TextStyle(
+                      fontSize: 14,
+                      color: Colors.grey[500],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: activeDocs.length,
+          itemBuilder: (context, index) {
+            final doc = activeDocs[index];
+            final data = doc.data() as Map<String, dynamic>;
+            // Add document ID to data
+            data['id'] = doc.id;
+            
+            // Return FutureBuilder to fetch student details
+            return FutureBuilder<DocumentSnapshot>(
+              future: FirebaseFirestore.instance
+                  .collection('students')
+                  .doc(data['studentId'])
+                  .get(),
+              builder: (context, studentSnapshot) {
+                if (!studentSnapshot.hasData) {
+                  return const SizedBox(
+                    height: 80,
+                    child: Center(child: CircularProgressIndicator()),
+                  );
+                }
+                
+                if (studentSnapshot.hasData && studentSnapshot.data!.exists) {
+                  final studentData = studentSnapshot.data!.data() as Map<String, dynamic>;
+                  // Merge student data with link data
+                  data['studentName'] = studentData['name'] ?? data['studentName'] ?? 'غير معروف';
+                  data['studentPhone'] = studentData['phone'] ?? data['studentPhone'] ?? '';
+                  data['studentPhotoUrl'] = studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
+                }
+                
+                return Padding(
+                  padding: const EdgeInsets.only(bottom: 12),
+                  child: _buildStudentCard(data),
+                );
+              },
+            );
+          },
+        );
+      },
+    ),
+    );
+  }
+
+  Widget _buildStudentCard(Map<String, dynamic> data) {
+    final name = data['studentName'] as String? ?? 'غير معروف';
+    final phone = data['studentPhone'] as String? ?? '';
+    final photoUrl = data['studentPhotoUrl'] as String?;
+    final studentId = data['studentId'] as String? ?? '';
+    final linkId = data['id'] as String? ?? ''; // Document ID
+
+    return Card(
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(12),
+      ),
+      child: InkWell(
+        onTap: () => _openStudentDetails(studentId),
+        onLongPress: () => _showStudentOptionsMenu(context, data, linkId),
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              CircleAvatar(
+                radius: 28,
+                backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
+                backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
+                child: photoUrl == null
+                    ? Icon(
+                        Icons.person,
+                        color: Theme.of(context).primaryColor,
+                        size: 28,
+                      )
+                    : null,
+              ),
+              const SizedBox(width: 16),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      name,
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                    if (phone.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(
+                          phone,
+                          style: TextStyle(
+                            fontSize: 14,
+                            color: Colors.grey[600],
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _openStudentDetails(String studentId) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => StudentDetailScreen(
+          studentId: studentId,
+          teacherId: widget.teacherId,
+        ),
+      ),
+    );
+  }
+
+  void _showStudentOptionsMenu(BuildContext context, Map<String, dynamic> data, String linkId) {
+    final name = data['studentName'] as String? ?? 'غير معروف';
+    final studentId = data['studentId'] as String? ?? '';
+    
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                name,
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: const Icon(Icons.edit, color: Colors.blue),
+              title: const Text('تعديل بيانات الطالب'),
+              onTap: () {
+                Navigator.pop(context);
+                _editStudent(studentId, linkId);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.archive, color: Colors.orange),
+              title: const Text(
+                'أرشفة الطالب',
+                style: TextStyle(color: Colors.orange),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmArchiveStudent(context, name, studentId);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.remove_circle_outline, color: Colors.red),
+              title: const Text(
+                'حذف الطالب من المجموعة',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmRemoveStudent(context, name, linkId);
+              },
+            ),
+            ListTile(
+              leading: const Icon(Icons.person_remove, color: Colors.orange),
+              title: const Text(
+                'حذف من طلابي',
+                style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+              ),
+              subtitle: const Text(
+                'سيبقى موجود عند المدرسين الآخرين',
+                style: TextStyle(fontSize: 11),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmDeleteStudent(context, name, studentId, linkId);
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _editStudent(String studentId, String linkId) async {
+    try {
+      // Fetch student data
+      final studentDoc = await FirebaseFirestore.instance
+          .collection('students')
+          .doc(studentId)
+          .get();
+
+      if (!studentDoc.exists) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('❌ الطالب غير موجود'),
+            backgroundColor: Colors.red,
+          ),
+        );
+        return;
+      }
+
+      final student = StudentModel.fromFirestore(studentDoc);
+
+      if (!mounted) return;
+
+      // Navigate to edit screen
+      final result = await Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (context) => AddSingleStudentScreen(
+            teacherId: widget.teacherId,
+            existingStudent: student,
+            linkId: linkId,
+          ),
+        ),
+      );
+
+      // Refresh if edited successfully
+      if (result == true && mounted) {
+        // StreamBuilder will auto-refresh
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ خطأ: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  void _confirmRemoveStudent(BuildContext context, String studentName, String linkId) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الطالب من المجموعة'),
+        content: Text(
+          'هل تريد حذف "$studentName" من المجموعة؟\n\nسيتم فقط إزالته من هذه المجموعة.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _removeStudentFromGroup(linkId);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmArchiveStudent(BuildContext context, String studentName, String studentId) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('أرشفة الطالب'),
+        content: Text(
+          'هل تريد أرشفة "$studentName"؟\n\nسيتم إخفاؤه من القوائم ويمكن استرجاعه لاحقاً.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _archiveStudent(studentId);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('أرشفة'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _confirmDeleteStudent(BuildContext context, String studentName, String studentId, String linkId) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('⚠️ حذف من طلابك'),
+        content: Text(
+          'هل تريد حذف "$studentName" من قائمة طلابك؟\n\n'
+          '📌 ملحوظة:\n'
+          '• سيتم حذف الطالب من قائمة طلابك فقط\n'
+          '• سيبقى الطالب موجود عند المدرسين الآخرين\n'
+          '• يمكنك إضافته مرة أخرى لاحقاً',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _deleteStudentPermanently(studentId, linkId);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.orange[700],
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('حذف نهائياً'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _archiveStudent(String studentId) async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('students')
+          .doc(studentId)
+          .update({
+        'isArchived': true,
+        'archivedAt': FieldValue.serverTimestamp(),
+      });
+
+      // Update all teacher_student_links for this student
+      final links = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('studentId', isEqualTo: studentId)
+          .get();
+
+      for (var link in links.docs) {
+        await link.reference.update({'isActive': false});
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ تم أرشفة الطالب بنجاح'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ خطأ في الأرشفة: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _deleteStudentPermanently(String studentId, String linkId) async {
+    try {
+      // ✅ حذف آمن: حذف كل العلاقات بين المدرس والطالب
+      // من جميع المجموعات بتاعة المدرس
+      
+      // Get all links for this teacher and student
+      final allLinksQuery = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('teacherId', isEqualTo: widget.teacherId)
+          .where('studentId', isEqualTo: studentId)
+          .get();
+      
+      // Delete all links and update group counts
+      final batch = FirebaseFirestore.instance.batch();
+      final groupIds = <String>{};
+      
+      for (final linkDoc in allLinksQuery.docs) {
+        final groupId = linkDoc.data()['groupId'] as String?;
+        if (groupId != null && groupId.isNotEmpty) {
+          groupIds.add(groupId);
+        }
+        
+        // Delete this link
+        batch.delete(linkDoc.reference);
+      }
+      
+      // Decrement studentCount in all affected groups
+      for (final groupId in groupIds) {
+        final groupRef = FirebaseFirestore.instance
+            .collection('groups')
+            .doc(groupId);
+        
+        batch.update(groupRef, {
+          'studentCount': FieldValue.increment(-1),
+        });
+      }
+      
+      // Execute batch
+      await batch.commit();
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✓ تم حذف الطالب من جميع مجموعاتك (${allLinksQuery.docs.length} مجموعة)'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ خطأ في الحذف: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Future<void> _removeStudentFromGroup(String linkId) async {
+    try {
+      // Get link document first to get old groupId
+      final linkDoc = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .doc(linkId)
+          .get();
+      
+      final oldGroupId = linkDoc.data()?['groupId'] as String?;
+      
+      // Update link: clear groupId and groupName
+      await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .doc(linkId)
+          .update({
+        'groupId': '',
+        'groupName': '',
+      });
+
+      // Decrement studentCount in group
+      if (oldGroupId != null && oldGroupId.isNotEmpty) {
+        await FirebaseFirestore.instance
+            .collection('groups')
+            .doc(oldGroupId)
+            .update({
+          'studentCount': FieldValue.increment(-1),
+        });
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ تم حذف الطالب من المجموعة'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ خطأ في الحذف: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  Widget _buildSessionsTab() {
+    // Only load sessions when tab is active
+    if (_tabController.index != 1) {
+      return const SizedBox();
+    }
+    
+    return StreamBuilder<QuerySnapshot>(
+      stream: FirebaseFirestore.instance
+          .collection('attendance_sessions')
+          .where('groupId', isEqualTo: widget.group.id)
+          .where('teacherId', isEqualTo: widget.teacherId)
+          .where('isSynced', isEqualTo: true)  // Only synced sessions
+          .orderBy('sessionDate', descending: true)
+          .limit(50)
+          .snapshots(),
+      builder: (context, snapshot) {
+        if (snapshot.connectionState == ConnectionState.waiting) {
+          return const Center(child: CircularProgressIndicator());
+        }
+
+        if (snapshot.hasError) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'حدث خطأ في تحميل الحصص',
+                    style: TextStyle(color: Colors.grey[600]),
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        final sessions = snapshot.data?.docs ?? [];
+
+        if (sessions.isEmpty) {
+          return Center(
+            child: Padding(
+              padding: const EdgeInsets.all(32),
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(Icons.event_busy, size: 80, color: Colors.grey[400]),
+                  const SizedBox(height: 16),
+                  Text(
+                    'لا توجد حصص متزامنة',
+                    style: TextStyle(
+                      fontSize: 18,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.grey[600],
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'قم بإنشاء حصة جديدة ومزامنتها',
+                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                    textAlign: TextAlign.center,
+                  ),
+                ],
+              ),
+            ),
+          );
+        }
+
+        return ListView.builder(
+          padding: const EdgeInsets.all(16),
+          itemCount: sessions.length,
+          itemBuilder: (context, index) {
+            final data = sessions[index].data() as Map<String, dynamic>;
+            return _buildSessionCard(data, sessions[index].id);
+          },
+        );
+      },
+    );
+  }
+
+  Widget _buildSessionCard(Map<String, dynamic> data, String sessionId) {
+    final sessionDate = (data['sessionDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final attendanceCount = data['attendanceCount'] as int? ?? 0;
+    final totalStudents = data['totalStudents'] as int? ?? 0;
+    final attendanceRate = totalStudents > 0
+        ? (attendanceCount / totalStudents * 100)
+        : 0.0;
+
+    final rateColor = attendanceRate >= 80
+        ? Colors.green
+        : attendanceRate >= 60
+            ? Colors.orange
+            : Colors.red;
+
+    return Card(
+      margin: const EdgeInsets.only(bottom: 12),
+      elevation: 2,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(16),
+      ),
+      child: InkWell(
+        onTap: () => _openSessionDetails(sessionId),
+        onLongPress: () => _showSessionOptions(context, sessionId, sessionDate),
+        borderRadius: BorderRadius.circular(16),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: rateColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Icon(
+                  Icons.event_available,
+                  color: rateColor,
+                  size: 28,
+                ),
+              ),
+              
+              const SizedBox(width: 16),
+              
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${sessionDate.day}/${sessionDate.month}/${sessionDate.year}',
+                      style: const TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '${sessionDate.hour}:${sessionDate.minute.toString().padLeft(2, '0')}',
+                      style: TextStyle(
+                        fontSize: 14,
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                    const SizedBox(height: 8),
+                    Row(
+                      children: [
+                        Icon(Icons.people, size: 16, color: Colors.grey[600]),
+                        const SizedBox(width: 4),
+                        Text(
+                          'حضر $attendanceCount طالب',
+                          style: TextStyle(
+                            fontSize: 13,
+                            color: Colors.grey[700],
+                          ),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: rateColor.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: Text(
+                  '${attendanceRate.toStringAsFixed(0)}%',
+                  style: TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.bold,
+                    color: rateColor,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showSessionOptions(BuildContext context, String sessionId, DateTime sessionDate) {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'حصة ${sessionDate.day}/${sessionDate.month}/${sessionDate.year}',
+                style: const TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: const Icon(Icons.delete_forever, color: Colors.red),
+              title: const Text(
+                'حذف الحصة',
+                style: TextStyle(color: Colors.red),
+              ),
+              onTap: () {
+                Navigator.pop(context);
+                _confirmDeleteSession(context, sessionId, sessionDate);
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _confirmDeleteSession(BuildContext context, String sessionId, DateTime sessionDate) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('حذف الحصة'),
+        content: Text(
+          'هل تريد حذف حصة ${sessionDate.day}/${sessionDate.month}/${sessionDate.year}؟\n\n'
+          'سيتم حذف سجل الحضور الخاص بها.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _deleteSession(sessionId);
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.red,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _deleteSession(String sessionId) async {
+    try {
+      // Delete session document
+      await FirebaseFirestore.instance
+          .collection('attendance_sessions')
+          .doc(sessionId)
+          .delete();
+
+      // Delete related attendance records
+      final attendances = await FirebaseFirestore.instance
+          .collection('attendance')
+          .where('sessionId', isEqualTo: sessionId)
+          .get();
+
+      for (var doc in attendances.docs) {
+        await doc.reference.delete();
+      }
+
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('✓ تم حذف الحصة بنجاح'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('❌ خطأ في الحذف: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  void _openSessionDetails(String sessionId) {
+    // فتح Scanner لإضافة طلاب متأخرين
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => OfflineAttendanceScannerScreen(
+          groupId: widget.group.id,
+          groupName: widget.group.name,
+          teacherId: widget.teacherId,
+          existingSessionId: sessionId, // ← استخدام الحصة الموجودة
+        ),
+      ),
+    );
+  }
+
+
+  /// عرض خيارات التحميل: Excel أو PDF
+  void _showDownloadOptions() {
+    showModalBottomSheet(
+      context: context,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) => SafeArea(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const SizedBox(height: 12),
+            Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+            const SizedBox(height: 20),
+            const Padding(
+              padding: EdgeInsets.symmetric(horizontal: 20),
+              child: Text(
+                'اختر نوع التحميل',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+            const SizedBox(height: 20),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.green.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.table_chart, color: Colors.green),
+              ),
+              title: const Text('تحميل بيانات Excel'),
+              subtitle: const Text('ملف Excel يحتوي على بيانات الطلاب وإحصائيات الحضور'),
+              onTap: () {
+                Navigator.pop(context);
+                _exportGroupStudentsToExcel();
+              },
+            ),
+            const Divider(height: 1),
+            ListTile(
+              leading: Container(
+                padding: const EdgeInsets.all(8),
+                decoration: BoxDecoration(
+                  color: Colors.red.withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: const Icon(Icons.picture_as_pdf, color: Colors.red),
+              ),
+              title: const Text('تحميل QR Codes - PDF'),
+              subtitle: const Text('ملف PDF يحتوي على QR code لكل طالب'),
+              onTap: () {
+                Navigator.pop(context);
+                _exportStudentQRCodesPDF();
+              },
+            ),
+            const SizedBox(height: 20),
+          ],
+        ),
+      ),
+    );
+  }
+
+  /// تصدير QR codes للطلاب كملف PDF
+  Future<void> _exportStudentQRCodesPDF() async {
+    if (_isExporting) return;
+
+    setState(() => _isExporting = true);
+
+    try {
+      // عرض مؤشر التحميل
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                  color: Colors.white,
+                  strokeWidth: 2,
+                ),
+              ),
+              SizedBox(width: 16),
+              Text('جاري إنشاء ملف PDF...'),
+            ],
+          ),
+          duration: Duration(seconds: 30),
+        ),
+      );
+
+      // جلب بيانات الطلاب
+      final studentsSnapshot = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('teacherId', isEqualTo: widget.teacherId)
+          .where('groupId', isEqualTo: widget.group.id)
+          .where('isActive', isEqualTo: true)
+          .get();
+
+      if (studentsSnapshot.docs.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ لا يوجد طلاب في المجموعة'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        setState(() => _isExporting = false);
+        return;
+      }
+
+      // تجهيز بيانات الطلاب
+      final List<StudentExportData> students = [];
+      
+      for (final doc in studentsSnapshot.docs) {
+        final data = doc.data();
+        final studentId = data['studentId'] as String? ?? '';
+        
+        // جلب معلومات الطالب الكاملة
+        String studentCode = '';
+        String parentPhone = '';
+        
+        try {
+          final studentDoc = await FirebaseFirestore.instance
+              .collection('students')
+              .doc(studentId)
+              .get();
+          
+          if (studentDoc.exists) {
+            final studentData = studentDoc.data()!;
+            studentCode = studentData['studentCode'] as String? ?? '';
+            parentPhone = studentData['parentPhone'] as String? ?? '';
+          }
+        } catch (e) {
+          print('⚠️ Error fetching student $studentId: $e');
+        }
+        
+        students.add(StudentExportData(
+          studentId: studentId,
+          studentName: data['studentName'] as String? ?? '',
+          studentCode: studentCode,
+          studentPhone: data['studentPhone'] as String? ?? '',
+          parentPhone: parentPhone,
+          studentGrade: data['studentGrade'] as String? ?? '',
+          groupName: widget.group.name,
+          totalSessions: data['totalSessions'] as int? ?? 0,
+          presentCount: data['presentCount'] as int? ?? 0,
+          absentCount: data['absentCount'] as int? ?? 0,
+          lateCount: data['lateCount'] as int? ?? 0,
+          attendanceRate: (data['attendanceRate'] as num?)?.toDouble() ?? 0.0,
+        ));
+      }
+
+      // توليد ملف PDF
+      final pdfFile = await StudentExportService.generateStudentQRCodesPDF(
+        students: students,
+        groupName: widget.group.name,
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+
+      // مشاركة الملف
+      await StudentExportService.shareFile(
+        pdfFile,
+        subject: 'QR Codes - ${widget.group.name}',
+        text: 'ملف PDF يحتوي على QR codes لطلاب المجموعة',
+      );
+
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('✓ تم إنشاء PDF لـ ${students.length} طالب'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ خطأ في إنشاء PDF: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+
+  /// تصدير بيانات الطلاب إلى Excel (الدالة القديمة المحسنة)
+  Future<void> _exportGroupStudentsToExcel() async {
+    if (_isExporting) return;
+
+    setState(() => _isExporting = true);
+
+    try {
+      // Show loading indicator
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Row(
+            children: [
+              SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+              ),
+              SizedBox(width: 16),
+              Text('جاري تصدير البيانات...'),
+            ],
+          ),
+          duration: Duration(seconds: 30),
+        ),
+      );
+
+      // Fetch students data from Firestore
+      final studentsSnapshot = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('teacherId', isEqualTo: widget.teacherId)
+          .where('groupId', isEqualTo: widget.group.id)
+          .where('isActive', isEqualTo: true)
+          .get();
+
+      if (studentsSnapshot.docs.isEmpty) {
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).clearSnackBars();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('⚠️ لا يوجد طلاب في المجموعة'),
+            backgroundColor: Colors.orange,
+          ),
+        );
+        setState(() => _isExporting = false);
+        return;
+      }
+
+      // Create Excel workbook
+      final excel = Excel.createExcel();
+      final sheet = excel['طلاب المجموعة'];
+
+      // Header style
+      final headerStyle = CellStyle(
+        bold: true,
+        fontSize: 12,
+        backgroundColorHex: ExcelColor.fromHexString('#4285F4'),
+        fontColorHex: ExcelColor.fromHexString('#FFFFFF'),
+        horizontalAlign: HorizontalAlign.Center,
+        verticalAlign: VerticalAlign.Center,
+      );
+
+      // Add headers
+      final headers = [
+        'الاسم',
+        'كود الطالب',
+        'التليفون',
+        'ولي الأمر',
+        'الصف',
+        'إجمالي الحصص',
+        'حاضر',
+        'غائب',
+        'متأخر',
+        'نسبة الحضور %',
+      ];
+
+      for (int i = 0; i < headers.length; i++) {
+        final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
+        cell.value = TextCellValue(headers[i]);
+        cell.cellStyle = headerStyle;
+      }
+
+      // Add group info row
+      sheet.merge(CellIndex.indexByString('A2'), CellIndex.indexByString('J2'));
+      final groupInfoCell = sheet.cell(CellIndex.indexByString('A2'));
+      groupInfoCell.value = TextCellValue(
+        'المجموعة: ${widget.group.name} | التاريخ: ${DateFormat('yyyy-MM-dd').format(DateTime.now())}',
+      );
+      groupInfoCell.cellStyle = CellStyle(
+        bold: true,
+        fontSize: 11,
+        backgroundColorHex: ExcelColor.fromHexString('#E8F0FE'),
+        horizontalAlign: HorizontalAlign.Center,
+      );
+
+      // Add data rows
+      int rowIndex = 3; // Start after header and group info
+      for (final doc in studentsSnapshot.docs) {
+        final data = doc.data();
+        
+        final studentName = data['studentName'] as String? ?? '';
+        final studentPhone = data['studentPhone'] as String? ?? '';
+        final studentGrade = data['studentGrade'] as String? ?? '';
+        final studentId = data['studentId'] as String? ?? '';
+        
+        // Get student code from student document
+        String studentCode = '';
+        try {
+          final studentDoc = await FirebaseFirestore.instance
+              .collection('students')
+              .doc(studentId)
+              .get();
+          
+          if (studentDoc.exists) {
+            studentCode = studentDoc.data()?['studentCode'] as String? ?? studentId;
+          }
+        } catch (e) {
+          studentCode = studentId.substring(0, 6.clamp(0, studentId.length));
+        }
+        
+        // Get parent phone
+        String parentPhone = '';
+        try {
+          final studentDoc = await FirebaseFirestore.instance
+              .collection('students')
+              .doc(studentId)
+              .get();
+          
+          if (studentDoc.exists) {
+            parentPhone = studentDoc.data()?['parentPhone'] as String? ?? '';
+          }
+        } catch (e) {
+          parentPhone = '';
+        }
+
+        // Get attendance stats from link
+        final totalSessions = data['totalSessions'] as int? ?? 0;
+        final presentCount = data['presentCount'] as int? ?? 0;
+        final absentCount = data['absentCount'] as int? ?? 0;
+        final lateCount = data['lateCount'] as int? ?? 0;
+        final attendanceRate = data['attendanceRate'] as double? ?? 0.0;
+
+        // Add row data
+        final rowData = [
+          studentName,
+          studentCode,
+          studentPhone,
+          parentPhone,
+          studentGrade,
+          totalSessions.toString(),
+          presentCount.toString(),
+          absentCount.toString(),
+          lateCount.toString(),
+          '${attendanceRate.toStringAsFixed(1)}%',
+        ];
+
+        for (int i = 0; i < rowData.length; i++) {
+          final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: rowIndex));
+          cell.value = TextCellValue(rowData[i]);
+          
+          // Alternate row colors
+          if (rowIndex % 2 == 0) {
+            cell.cellStyle = CellStyle(
+              backgroundColorHex: ExcelColor.fromHexString('#F9F9F9'),
+            );
+          }
+        }
+
+        rowIndex++;
+      }
+
+      // Add summary row
+      rowIndex++; // Empty row
+      final summaryRow = rowIndex;
+      sheet.merge(
+        CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: summaryRow),
+        CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: summaryRow),
+      );
+      
+      final summaryCell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: summaryRow));
+      summaryCell.value = TextCellValue('إجمالي عدد الطلاب: ${studentsSnapshot.docs.length}');
+      summaryCell.cellStyle = CellStyle(
+        bold: true,
+        fontSize: 11,
+        backgroundColorHex: ExcelColor.fromHexString('#E8F0FE'),
+        horizontalAlign: HorizontalAlign.Center,
+      );
+
+      // Save file
+      final directory = await getApplicationDocumentsDirectory();
+      final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
+      final fileName = 'طلاب_${widget.group.name.replaceAll(' ', '_')}_$timestamp.xlsx';
+      final filePath = '${directory.path}/$fileName';
+      
+      final file = File(filePath);
+      final bytes = excel.encode();
+      
+      if (bytes != null) {
+        await file.writeAsBytes(bytes);
+        
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).clearSnackBars();
+        
+        // Share the file
+        await Share.shareXFiles(
+          [XFile(filePath)],
+          subject: 'قائمة طلاب ${widget.group.name}',
+          text: 'قائمة طلاب المجموعة مع إحصائيات الحضور',
+        );
+        
+        if (!mounted) return;
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('✓ تم تصدير ${studentsSnapshot.docs.length} طالب'),
+            backgroundColor: Colors.green,
+          ),
+        );
+      } else {
+        throw Exception('فشل في إنشاء ملف Excel');
+      }
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).clearSnackBars();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('❌ خطأ في التصدير: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    } finally {
+      if (mounted) {
+        setState(() => _isExporting = false);
+      }
+    }
+  }
+}

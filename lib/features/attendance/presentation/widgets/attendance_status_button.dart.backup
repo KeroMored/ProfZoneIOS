@@ -1,0 +1,69 @@
+import 'package:flutter/material.dart';
+
+import '../../data/models/attendance_record_model.dart';
+
+class AttendanceStatusButton extends StatelessWidget {
+  final AttendanceStatus status;
+  final bool isSelected;
+  final VoidCallback onTap;
+
+  const AttendanceStatusButton({
+    super.key,
+    required this.status,
+    required this.isSelected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        width: 36,
+        height: 36,
+        decoration: BoxDecoration(
+          color: isSelected
+              ? _getColor(status)
+              : _getColor(status).withOpacity(0.1),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: isSelected ? _getColor(status) : Colors.transparent,
+            width: 2,
+          ),
+        ),
+        child: Icon(
+          _getIcon(status),
+          color: isSelected ? Colors.white : _getColor(status),
+          size: 18,
+        ),
+      ),
+    );
+  }
+
+  Color _getColor(AttendanceStatus status) {
+    switch (status) {
+      case AttendanceStatus.present:
+        return Colors.green;
+      case AttendanceStatus.absent:
+        return Colors.red;
+      case AttendanceStatus.late:
+        return Colors.orange;
+      case AttendanceStatus.excused:
+        return Colors.blue;
+    }
+  }
+
+  IconData _getIcon(AttendanceStatus status) {
+    switch (status) {
+      case AttendanceStatus.present:
+        return Icons.check;
+      case AttendanceStatus.absent:
+        return Icons.close;
+      case AttendanceStatus.late:
+        return Icons.access_time;
+      case AttendanceStatus.excused:
+        return Icons.info_outline;
+    }
+  }
+}

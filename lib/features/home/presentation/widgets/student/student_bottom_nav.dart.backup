@@ -1,0 +1,87 @@
+import 'package:flutter/material.dart';
+import 'package:animated_bottom_navigation_bar/animated_bottom_navigation_bar.dart';
+
+import '../../../../../config/theme/app_colors.dart';
+
+class StudentBottomNav extends StatelessWidget {
+  final int currentIndex;
+  final Function(int) onTap;
+
+  const StudentBottomNav({
+    super.key,
+    required this.currentIndex,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBottomNavigationBar.builder(
+      itemCount: 4, // رجعناها 4 (مسحنا الفيديوهات)
+      tabBuilder: (int index, bool isActive) {
+        // Define icons and labels for each tab
+        final items = [
+          {'icon': Icons.home_rounded, 'label': 'الرئيسية', 'color': AppColors.primary},
+          {'icon': Icons.quiz_rounded, 'label': 'الامتحانات', 'color': Colors.purple},
+          {'icon': Icons.qr_code_scanner_rounded, 'label': 'الحضور', 'color': AppColors.secondary},
+          {'icon': Icons.settings_rounded, 'label': 'الإعدادات', 'color': AppColors.accent},
+        ];
+
+        final item = items[index];
+        final color = item['color'] as Color;
+        final icon = item['icon'] as IconData;
+        final label = item['label'] as String;
+
+        return Padding(
+          padding: const EdgeInsets.only(top: 8),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              // Icon
+              Icon(
+                icon,
+                size: isActive ? 26 : 24,
+                color: isActive ? color : Colors.grey.shade400,
+              ),
+              const SizedBox(height: 6),
+              // Label
+              Text(
+                label,
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: isActive ? FontWeight.w600 : FontWeight.normal,
+                  color: isActive ? color : Colors.grey.shade600,
+                ),
+              ),
+              const SizedBox(height: 4),
+              // Indicator
+              Container(
+                height: 2.5,
+                width: isActive ? 20 : 0,
+                decoration: BoxDecoration(
+                  color: color,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+      activeIndex: currentIndex,
+      onTap: onTap,
+      gapLocation: GapLocation.none,
+      notchSmoothness: NotchSmoothness.smoothEdge,
+      leftCornerRadius: 20,
+      rightCornerRadius: 20,
+      backgroundColor: Colors.white,
+     // splashColor: AppColors.primary.withValues(alpha: 0.15),
+      splashSpeedInMilliseconds: 300,
+      height: 65,
+      elevation: 10,
+      shadow: BoxShadow(
+        color: Colors.black.withValues(alpha: 0.06),
+        blurRadius: 15,
+        offset: const Offset(0, -3),
+      ),
+    );
+  }
+}

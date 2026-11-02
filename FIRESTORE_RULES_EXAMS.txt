@@ -1,0 +1,130 @@
+// ============================================
+// Firestore Security Rules - Exams System
+// ============================================
+// تاريخ: 13 أغسطس 2026
+// النظام: نظام الامتحانات MCQ
+// ============================================
+
+// أضف هذه القواعد داخل service cloud.firestore { match /databases/{database}/documents {
+
+    // ============================================
+    // Exams Collection Rules
+    // ============================================
+    match /exams/{examId} {
+      
+      // ============== READ ACCESS ==============
+      // يمكن القراءة للمدرس صاحب الامتحان أو الطلاب في المجموعات المستهدفة
+      allow read: if isAuthenticated() && (
+        // المدرس صاحب الامتحان
+        resource.data.teacherId == request.auth.uid ||
+        // الطالب في إحدى المجموعات المستهدفة
+        isStudentInTargetGroups(resource.data.targetGroupIds)
+      );
+      
+      // ============== CREATE ACCESS ==============
+      // يمكن الإنشاء للمدرسين فقط
+      allow create: if isAuthenticated() && 
+        isTeacher() &&
+        request.resource.data.teacherId == request.auth.uid &&
+        // التحقق من البيانات المطلوبة
+        request.resource.data.keys().hasAll([
+          'teacherId', 'teacherName', 'title', 'targetGroupIds',
+          'questions', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        // التحقق من أن الأسئلة ليست فارغة
+        request.resource.data.questions.size() > 0 &&
+        // التحقق من أن هناك مجموعة واحدة على الأقل
+        request.resource.data.targetGroupIds.size() > 0;
+      
+      // ============== UPDATE ACCESS ==============
+      // يمكن التحديث للمدرس صاحب الامتحان فقط
+      allow update: if isAuthenticated() && 
+        isTeacher() &&
+        resource.data.teacherId == request.auth.uid &&
+        // لا يمكن تغيير المدرس صاحب الامتحان
+        request.resource.data.teacherId == resource.data.teacherId;
+      
+      // ============== DELETE ACCESS ==============
+      // يمكن الحذف للمدرس صاحب الامتحان فقط
+      allow delete: if isAuthenticated() && 
+        isTeacher() &&
+        resource.data.teacherId == request.auth.uid;
+    }
+
+    // ============================================
+    // Exam Submissions Collection Rules
+    // ============================================
+    match /exam_submissions/{submissionId} {
+      
+      // ============== READ ACCESS ==============
+      // يمكن القراءة للطالب صاحب التسليم أو المدرس صاحب الامتحان
+      allow read: if isAuthenticated() && (
+        // الطالب صاحب التسليم
+        resource.data.studentId == request.auth.uid ||
+        // المدرس صاحب الامتحان
+        isTeacherOfExam(resource.data.examId)
+      );
+      
+      // ============== CREATE ACCESS ==============
+      // يمكن للطالب إنشاء تسليم واحد فقط لكل امتحان
+      allow create: if isAuthenticated() && 
+        isStudent() &&
+        request.resource.data.studentId == request.auth.uid &&
+        // التحقق من عدم وجود تسليم سابق
+        !exists(/databases/$(database)/documents/exam_submissions/$(request.auth.uid + '_' + request.resource.data.examId)) &&
+        // التحقق من أن الطالب في المجموعات المستهدفة للامتحان
+        isStudentInExamTargetGroups(request.resource.data.examId);
+      
+      // ============== UPDATE ACCESS ==============
+      // لا يمكن تحديث التسليمات بعد الإرسال (نهائية)
+      allow update: if false;
+      
+      // ============== DELETE ACCESS ==============
+      // يمكن للمدرس حذف التسليمات
+      allow delete: if isAuthenticated() && 
+        isTeacher() &&
+        isTeacherOfExam(resource.data.examId);
+    }
+
+// ============================================
+// Helper Functions
+// ============================================
+
+// التحقق من تسجيل الدخول
+function isAuthenticated() {
+  return request.auth != null;
+}
+
+// التحقق من أن المستخدم مدرس
+function isTeacher() {
+  return exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+}
+
+// التحقق من أن المستخدم طالب
+function isStudent() {
+  return exists(/databases/$(database)/documents/students/$(request.auth.uid));
+}
+
+// التحقق من أن الطالب في إحدى المجموعات المستهدفة
+function isStudentInTargetGroups(targetGroupIds) {
+  return isStudent() &&
+    get(/databases/$(database)/documents/students/$(request.auth.uid))
+      .data.groupIds.hasAny(targetGroupIds);
+}
+
+// التحقق من أن الطالب في المجموعات المستهدفة للامتحان
+function isStudentInExamTargetGroups(examId) {
+  let exam = get(/databases/$(database)/documents/exams/$(examId));
+  return isStudentInTargetGroups(exam.data.targetGroupIds);
+}
+
+// التحقق من أن المدرس هو صاحب الامتحان
+function isTeacherOfExam(examId) {
+  let exam = get(/databases/$(database)/documents/exams/$(examId));
+  return exam.data.teacherId == request.auth.uid;
+}
+
+// ============================================
+// End of Exams Rules
+// ============================================
+

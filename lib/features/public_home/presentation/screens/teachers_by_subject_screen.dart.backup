@@ -1,0 +1,433 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:cached_network_image/cached_network_image.dart';
+
+import '../../../../config/theme/app_colors.dart';
+import '../../../../config/theme/app_spacing.dart';
+import '../../../../core/di/injection.dart';
+import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerTeacherCard, ProfessionalShimmer;
+import '../../../../shared/widgets/states/premium_error_state.dart';
+import '../../data/models/subject_model.dart';
+import '../../data/models/teacher_public_profile_model.dart';
+import '../cubit/public_home_cubit.dart';
+import '../cubit/public_home_state.dart';
+
+class TeachersBySubjectScreen extends StatelessWidget {
+  final String subjectId;
+
+  const TeachersBySubjectScreen({super.key, required this.subjectId});
+
+  @override
+  Widget build(BuildContext context) {
+    final subject = SubjectModel.predefinedSubjects.firstWhere(
+      (s) => s.id == subjectId,
+      orElse: () => SubjectModel.predefinedSubjects.first,
+    );
+
+    return BlocProvider(
+      create: (_) =>
+          getIt<PublicHomeCubit>()..loadTeachersBySubject(subjectId),
+      child: Scaffold(
+        backgroundColor: AppColors.background,
+        appBar: AppBar(
+          backgroundColor: AppColors.primary,
+          elevation: 0,
+          iconTheme: const IconThemeData(color: Colors.white),
+          title: Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(AppSpacing.sm),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(AppRadius.sm),
+                ),
+                child: Icon(
+                  subject.icon,
+                  color: Colors.white,
+                  size: 24,
+                ),
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      subject.nameAr,
+                      style:
+                          Theme.of(context).textTheme.titleLarge?.copyWith(
+                                fontWeight: FontWeight.bold,
+                                color: Colors.white,
+                              ),
+                    ),
+                    Text(
+                      'المدرسون المتاحون',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: Colors.white.withValues(alpha: 0.9),
+                          ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+        body: BlocBuilder<PublicHomeCubit, PublicHomeState>(
+          builder: (context, state) {
+            if (state is SubjectTeachersLoading) {
+              return ListView.builder(
+                padding: const EdgeInsets.all(16),
+                itemCount: 6,
+                itemBuilder: (_, __) => Container(
+                  margin: const EdgeInsets.only(bottom: 16),
+                  child: ProfessionalShimmer(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Row(
+                        children: [
+                          const SizedBox(width: 10),
+                          // Photo Shimmer (مربع 100×100 مع border radius)
+                          Container(
+                            width: 100,
+                            height: 100,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[300],
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                          const SizedBox(width: 16),
+                          // Content Shimmer
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                // Name Shimmer
+                                Container(
+                                  height: 18,
+                                  decoration: BoxDecoration(
+                                    color: Colors.grey[300],
+                                    borderRadius: BorderRadius.circular(4),
+                                  ),
+                                ),
+                                const SizedBox(height: 12),
+                                // Subjects Row Shimmer
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 70,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[300],
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    Container(
+                                      width: 60,
+                                      height: 24,
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[300],
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 8),
+                                // Grades Shimmer
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 14,
+                                      height: 14,
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[300],
+                                        borderRadius: BorderRadius.circular(3),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 4),
+                                    Container(
+                                      width: 120,
+                                      height: 12,
+                                      decoration: BoxDecoration(
+                                        color: Colors.grey[300],
+                                        borderRadius: BorderRadius.circular(4),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                          ),
+                          // Arrow Shimmer
+                          Container(
+                            width: 16,
+                            height: 16,
+                            decoration: BoxDecoration(
+                              color: Colors.grey[300],
+                              borderRadius: BorderRadius.circular(3),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            }
+
+            if (state is SubjectTeachersError) {
+              return PremiumErrorState(
+                message: state.message,
+                onRetry: () {
+                  context
+                      .read<PublicHomeCubit>()
+                      .loadTeachersBySubject(subjectId);
+                },
+              );
+            }
+
+            if (state is! SubjectTeachersLoaded) {
+              return const Center(child: Text('حدث خطأ'));
+            }
+
+            if (state.teachers.isEmpty) {
+              return Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    Icon(
+                      Icons.person_off,
+                      size: 64,
+                      color: AppColors.textSecondary,
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    Text(
+                      'لا يوجد مدرسون متاحون حالياً',
+                      style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                    Text(
+                      'لمادة ${subject.nameAr}',
+                      style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                            color: AppColors.textSecondary,
+                          ),
+                    ),
+                  ],
+                ),
+              );
+            }
+
+            // Teachers List (Horizontal Cards)
+            return ListView.builder(
+              padding: const EdgeInsets.all(AppSpacing.md),
+              itemCount: state.teachers.length,
+              itemBuilder: (context, index) {
+                return _HorizontalTeacherCard(
+                  teacher: state.teachers[index],
+                );
+              },
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+/// Horizontal Teacher Card for Subject Teachers Screen
+class _HorizontalTeacherCard extends StatelessWidget {
+  final TeacherPublicProfileModel teacher;
+
+  const _HorizontalTeacherCard({required this.teacher});
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      onTap: () => context.push('/teacher/${teacher.id}'),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: AppSpacing.md),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(16),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primary.withValues(alpha: 0.08),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            SizedBox(width: 10,),
+            // Teacher Photo (Square with rounded corners) with Hero animation
+            Hero(
+              tag: 'teacher-${teacher.id}',
+              child: ClipRRect(
+                borderRadius: const BorderRadius.all(Radius.circular(12)),
+                child: Container(
+                  width: 100,
+                  height: 100,
+                  color: AppColors.primary.withValues(alpha: 0.1),
+                  child: teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty
+                      ? OverflowBox(
+                          minHeight: 130, // الصورة أكبر شوية عشان مهما تحركت ما يبانش فاضي
+                          maxHeight: 130,
+                          child: Transform.translate(
+                            offset: Offset(0, (teacher.photoAlignmentY ?? 0.0) * 15), // تحريك محدود
+                            child: CachedNetworkImage(
+                              imageUrl: teacher.photoUrl!,
+                              key: ValueKey('${teacher.photoUrl}_${teacher.id}'),
+                              cacheKey: '${teacher.id}_subject',
+                              fit: BoxFit.cover,
+                              width: double.infinity,
+                              placeholder: (context, url) => Container(
+                                color: AppColors.primary.withValues(alpha: 0.1),
+                                child: Center(
+                                  child: ShimmerTeacherCard(),
+                                ),
+                              ),
+                              errorWidget: (context, url, error) => Container(
+                                color: AppColors.primary.withValues(alpha: 0.1),
+                                child: Icon(
+                                  Icons.person,
+                                  size: 50,
+                                  color: AppColors.primary.withValues(alpha: 0.4),
+                                ),
+                              ),
+                            ),
+                          ),
+                        )
+                      : Icon(
+                          Icons.person,
+                          size: 50,
+                          color: AppColors.primary.withValues(alpha: 0.4),
+                        ),
+                ),
+              ),
+            ),
+
+            // Teacher Info
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    // Teacher Name
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            teacher.name,
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleMedium
+                                ?.copyWith(
+                                  fontWeight: FontWeight.bold,
+                                  color: AppColors.primary,
+                                ),
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                  
+                      ],
+                    ),
+
+                    const SizedBox(height: AppSpacing.xs),
+
+                    // Subjects
+                    if (teacher.subjects.isNotEmpty)
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 4,
+                        children: teacher.subjects.take(3).map((subjectId) {
+                          final subject = SubjectModel.predefinedSubjects
+                              .firstWhere(
+                            (s) => s.id == subjectId,
+                            orElse: () => SubjectModel.predefinedSubjects.first,
+                          );
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 3,
+                            ),
+                            decoration: BoxDecoration(
+                              color: subject.color.withValues(alpha: 0.1),
+                              borderRadius: BorderRadius.circular(4),
+                              border: Border.all(
+                                color: subject.color.withValues(alpha: 0.3),
+                                width: 1,
+                              ),
+                            ),
+                            child: Text(
+                              subject.nameAr,
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: subject.color,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+
+                    const SizedBox(height: AppSpacing.xs),
+
+                    // Grades
+                    if (teacher.grades.isNotEmpty)
+                      Row(
+                        children: [
+                          Icon(
+                            Icons.school_outlined,
+                            size: 14,
+                            color: AppColors.textSecondary,
+                          ),
+                          const SizedBox(width: 4),
+                          Expanded(
+                            child: Text(
+                              teacher.grades.take(3).join(' • '),
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodySmall
+                                  ?.copyWith(
+                                    color: AppColors.textSecondary,
+                                    fontSize: 12,
+                                  ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        ],
+                      ),
+                  ],
+                ),
+              ),
+            ),
+
+            // Arrow Icon
+            Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.sm),
+              child: Icon(
+                Icons.arrow_forward_ios,
+                size: 16,
+                color: AppColors.textSecondary,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

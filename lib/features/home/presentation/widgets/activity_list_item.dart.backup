@@ -1,0 +1,100 @@
+import 'package:flutter/material.dart';
+import 'package:timeago/timeago.dart' as timeago;
+
+import '../../../../config/theme/app_colors.dart';
+import '../../data/models/dashboard_stats_model.dart';
+
+class ActivityListItem extends StatelessWidget {
+  final RecentActivity activity;
+
+  const ActivityListItem({
+    super.key,
+    required this.activity,
+  });
+
+  IconData _getIcon() {
+    switch (activity.type) {
+      case 'attendance':
+        return Icons.check_circle;
+      case 'payment':
+        return Icons.payment;
+      case 'homework':
+        return Icons.assignment;
+      case 'student':
+        return Icons.person_add;
+      case 'group':
+        return Icons.group_add;
+      default:
+        return Icons.info;
+    }
+  }
+
+  Color _getColor() {
+    switch (activity.type) {
+      case 'attendance':
+        return AppColors.success;
+      case 'payment':
+        return AppColors.warning;
+      case 'homework':
+        return AppColors.info;
+      case 'student':
+        return AppColors.secondary;
+      case 'group':
+        return AppColors.accent;
+      default:
+        return AppColors.primary;
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(bottom: 12),
+      child: Material(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(12),
+        elevation: 1,
+        shadowColor: AppColors.shadow,
+        child: ListTile(
+          contentPadding: const EdgeInsets.symmetric(
+            horizontal: 16,
+            vertical: 8,
+          ),
+          leading: Container(
+            padding: const EdgeInsets.all(8),
+            decoration: BoxDecoration(
+              color: _getColor().withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(
+              _getIcon(),
+              color: _getColor(),
+              size: 24,
+            ),
+          ),
+          title: Text(
+            activity.title,
+            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                ),
+          ),
+          subtitle: Text(
+            activity.description,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+          ),
+          trailing: Text(
+            timeago.format(activity.timestamp),
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                  color: AppColors.textSecondary,
+                ),
+          ),
+        ),
+      ),
+    );
+  }
+}

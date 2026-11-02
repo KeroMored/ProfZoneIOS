@@ -1,0 +1,241 @@
+// ignore_for_file: avoid_print
+
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
+import 'package:mobile_scanner/mobile_scanner.dart';
+
+import '../../../../core/di/injection.dart';
+import '../cubit/qr_login_cubit.dart';
+import '../cubit/qr_login_state.dart';
+import '../widgets/qr_scanner_overlay.dart';
+
+class QRScannerScreen extends StatefulWidget {
+  final String? returnRoute;
+  final Map<String, dynamic>? returnExtra;
+  
+  const QRScannerScreen({
+    super.key,
+    this.returnRoute,
+    this.returnExtra,
+  });
+
+  @override
+  State<QRScannerScreen> createState() => _QRScannerScreenState();
+}
+
+class _QRScannerScreenState extends State<QRScannerScreen> {
+  final MobileScannerController cameraController = MobileScannerController(
+    detectionSpeed: DetectionSpeed.noDuplicates,
+    formats: [BarcodeFormat.qrCode],
+  );
+
+  bool isProcessing = false;
+
+  @override
+  void dispose() {
+    cameraController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocProvider(
+      create: (_) => QRLoginCubit(
+        repository: getIt(),
+        localDataSource: getIt(),
+      ),
+      child: Scaffold(
+        backgroundColor: Colors.black,
+        appBar: AppBar(
+          backgroundColor: Colors.transparent,
+          elevation: 0,
+          leading: IconButton(
+            icon: const Icon(Icons.close, color: Colors.white),
+            onPressed: () => context.pop(),
+          ),
+          title: const Text(
+            'Scan QR Code',
+            style: TextStyle(color: Colors.white),
+          ),
+          actions: [
+            IconButton(
+              icon: ValueListenableBuilder(
+                valueListenable: cameraController,
+                builder: (context, state, child) {
+                  if (!state.isInitialized || !state.isRunning) {
+                    return const Icon(Icons.flash_off, color: Colors.white);
+                  }
+                  switch (state.torchState) {
+                    case TorchState.off:
+                      return const Icon(Icons.flash_off, color: Colors.white);
+                    case TorchState.on:
+                      return const Icon(Icons.flash_on, color: Colors.white);
+                    default:
+                      return const Icon(Icons.flash_off, color: Colors.white);
+                  }
+                },
+              ),
+              onPressed: () => cameraController.toggleTorch(),
+            ),
+            IconButton(
+              icon: const Icon(Icons.flip_camera_ios, color: Colors.white),
+              onPressed: () => cameraController.switchCamera(),
+            ),
+          ],
+        ),
+        body: BlocListener<QRLoginCubit, QRLoginState>(
+          listener: (context, state) {
+            print('🔔 QR Login State Changed: ${state.runtimeType}');
+            
+            if (state is QRLoginSuccess) {
+              print('✅ QR Login Success! User: ${state.user.name}');
+              
+              // Stop camera and dispose controller before navigation
+              try {
+                cameraController.stop();
+                print('📷 Camera stopped successfully');
+              } catch (e) {
+                print('⚠️ Error stopping camera: $e');
+              }
+              
+              // Schedule navigation for next frame to allow cubit cleanup
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  try {
+                    print('🚀 Navigating to student home...');
+                    context.go('/student-home', extra: state.user);
+                  } catch (e) {
+                    print('❌ Navigation error: $e');
+                    // Fallback: try without extra
+                    try {
+                      context.go('/student-home');
+                    } catch (e2) {
+                      print('❌ Fallback navigation also failed: $e2');
+                    }
+                  }
+                }
+              });
+            } else if (state is QRLoginError) {
+              print('❌ QR Login Error: ${state.message}');
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.red,
+                    duration: const Duration(seconds: 4),
+                  ),
+                );
+              }
+              setState(() => isProcessing = false);
+            } else if (state is QRCodeValidated) {
+              print('✅ QR Code Validated: ${state.student.name}');
+              setState(() => isProcessing = false);
+              _showStudentConfirmation(context, state.student.name);
+            }
+          },
+          child: BlocBuilder<QRLoginCubit, QRLoginState>(
+            builder: (context, state) {
+              return Stack(
+                children: [
+                  MobileScanner(
+                    controller: cameraController,
+                    onDetect: (capture) {
+                      if (isProcessing) {
+                        print('⏳ Already processing QR code, skipping...');
+                        return;
+                      }
+
+                      final List<Barcode> barcodes = capture.barcodes;
+                      print('📷 Detected ${barcodes.length} barcodes');
+                      
+                      for (final barcode in barcodes) {
+                        if (barcode.rawValue != null) {
+                          print('🔍 QR Code Value: ${barcode.rawValue}');
+                          setState(() => isProcessing = true);
+                          
+                          try {
+                            context.read<QRLoginCubit>().signInWithQRCode(
+                                  barcode.rawValue!,
+                                );
+                            print('✅ signInWithQRCode called successfully');
+                          } catch (e, stackTrace) {
+                            print('❌ Error calling signInWithQRCode: $e');
+                            print('Stack trace: $stackTrace');
+                            setState(() => isProcessing = false);
+                            if (mounted) {
+                              ScaffoldMessenger.of(context).showSnackBar(
+                                SnackBar(
+                                  content: Text('خطأ في مسح الكود: $e'),
+                                  backgroundColor: Colors.red,
+                                ),
+                              );
+                            }
+                          }
+                          break;
+                        }
+                      }
+                    },
+                  ),
+                  const QRScannerOverlay(),
+                  if (state is QRLoginLoading)
+                    Container(
+                      color: Colors.black54,
+                      child: const Center(
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  Positioned(
+                    bottom: 40,
+                    left: 0,
+                    right: 0,
+                    child: Column(
+                      children: [
+                        const Text(
+                          'Align QR code within the frame',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: 16,
+                          ),
+                        ),
+                      
+                      ],
+                    ),
+                  ),
+                ],
+              );
+            },
+          ),
+        ),
+      ),
+    );
+  }
+
+  void _showStudentConfirmation(BuildContext context, String studentName) {
+    showDialog(
+      context: context,
+      barrierDismissible: false,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('Confirm Login'),
+        content: Text('Login as $studentName?'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+              setState(() => isProcessing = false);
+            },
+            child: const Text('Cancel'),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogContext);
+            },
+            child: const Text('Confirm'),
+          ),
+        ],
+      ),
+    );
+  }
+}

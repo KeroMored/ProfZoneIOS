@@ -1,0 +1,559 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ==========================================
+    // HELPER FUNCTIONS
+    // ==========================================
+    
+    // Authentication Check
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Role Checks
+    function isTeacher() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/teachers/$(request.auth.uid)).data.role == 'teacher';
+    }
+    
+    function isStudent() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/students/$(request.auth.uid)) &&
+        get(/databases/$(database)/documents/students/$(request.auth.uid)).data.role == 'student';
+    }
+    
+    // Ownership Check
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // Teacher-Student Relationship Check
+    function isTeacherOfStudent(teacherId, studentId) {
+      let linkPath = /databases/$(database)/documents/teacher_students/$(teacherId + '_' + studentId);
+      return exists(linkPath);
+    }
+    
+    // Data Validation Helpers
+    function validateString(value, minLength, maxLength) {
+      return value is string && 
+             value.size() >= minLength && 
+             value.size() <= maxLength;
+    }
+    
+    function validateEnum(value, allowedValues) {
+      return value in allowedValues;
+    }
+    
+    function validatePositiveNumber(value) {
+      return value is number && value >= 0;
+    }
+    
+    function validateEmail(value) {
+      return value is string && value.matches('.*@.*\\..*');
+    }
+    
+    function validatePhoneNumber(value) {
+      return value is string && value.matches('^[0-9+\\-\\s()]*$') && value.size() >= 10 && value.size() <= 20;
+    }
+    
+    function validateTimestamp(value) {
+      return value is timestamp;
+    }
+    
+    // Required Fields Validation
+    function hasRequiredFields(fields) {
+      return request.resource.data.keys().hasAll(fields);
+    }
+    
+    // ==========================================
+    // STUDENTS COLLECTION (Global Profiles)
+    // ==========================================
+    
+    match /students/{studentId} {
+      // Read: Any authenticated user can read student profiles (for search/add/QR login)
+      // This includes anonymous users trying to login via QR code
+      allow read: if isAuthenticated();
+      
+      // Create: Only teachers can create student profiles
+      allow create: if isTeacher() && 
+        hasRequiredFields(['name', 'email', 'studentCode', 'role', 'status', 'createdAt']) &&
+        request.resource.data.role == 'student' &&
+        validateString(request.resource.data.name, 2, 100) &&
+        validateEmail(request.resource.data.email) &&
+        validateString(request.resource.data.studentCode, 3, 50) &&
+        validateEnum(request.resource.data.status, ['active', 'inactive', 'suspended']) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Student themselves OR their linked teacher
+      allow update: if isAuthenticated() && (
+        (isOwner(studentId) && !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentCode', 'role', 'email'])) ||
+        (isTeacher() && isTeacherOfStudent(request.auth.uid, studentId))
+      ) && validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Never allow (use soft delete - status: 'inactive')
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // TEACHERS COLLECTION (Global Profiles)
+    // ==========================================
+    
+    match /teachers/{teacherId} {
+      // Read: Any authenticated user can read teacher profiles
+      allow read: if isAuthenticated();
+      
+      // Create: Teacher creates their own profile during registration
+      allow create: if isAuthenticated() && 
+        isOwner(teacherId) &&
+        hasRequiredFields(['name', 'email', 'role', 'status', 'createdAt']) &&
+        request.resource.data.role == 'teacher' &&
+        validateString(request.resource.data.name, 2, 100) &&
+        validateEmail(request.resource.data.email) &&
+        validateEnum(request.resource.data.status, ['active', 'inactive', 'suspended']) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the teacher themselves can update their profile
+      allow update: if isOwner(teacherId) && 
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role', 'email', 'teacherId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Never allow (use soft delete)
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // TEACHER-STUDENT LINKS (Relationships)
+    // ==========================================
+    
+    match /teacher_students/{linkId} {
+      // Read: Teacher or Student involved in the link
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        resource.data.studentId == request.auth.uid
+      );
+      
+      // Create: Only teachers can create links, linking themselves
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'studentId', 'status', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        exists(/databases/$(database)/documents/students/$(request.resource.data.studentId)) &&
+        validateEnum(request.resource.data.status, ['active', 'inactive']) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher can update
+      allow update: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'studentId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Only the owning teacher can delete (unlink student)
+      allow delete: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+    }
+
+    // ==========================================
+    // TEACHER-STUDENT LINKS V2 (New Collection Name)
+    // ==========================================
+    
+    match /teacher_student_links/{linkId} {
+      // Read: Teacher or Student involved in the link
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        resource.data.studentId == request.auth.uid
+      );
+      
+      // List: Teachers can query their own links
+      allow list: if isAuthenticated() && isTeacher();
+      
+      // Create: Only teachers can create links, linking themselves
+      allow create: if isTeacher() && 
+        request.resource.data.teacherId == request.auth.uid &&
+        exists(/databases/$(database)/documents/students/$(request.resource.data.studentId));
+      
+      // Update: Only the owning teacher can update
+      allow update: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // Delete: Only the owning teacher can delete (unlink student)
+      allow delete: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ==========================================
+    // GROUPS COLLECTION
+    // ==========================================
+    
+    match /groups/{groupId} {
+      // Read: Teacher who owns the group OR students in the group
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        (isStudent() && request.auth.uid in resource.data.studentIds)
+      );
+      
+      // Create: Only teachers, setting themselves as owner
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'name', 'subject', 'status', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        validateString(request.resource.data.name, 2, 100) &&
+        validateString(request.resource.data.subject, 2, 100) &&
+        validateEnum(request.resource.data.status, ['active', 'archived']) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Only the owning teacher (only if empty or status allows)
+      allow delete: if resource.data.teacherId == request.auth.uid &&
+        (resource.data.studentIds.size() == 0 || resource.data.status == 'archived');
+    }
+    
+    // ==========================================
+    // ATTENDANCE SESSIONS
+    // ==========================================
+    
+    match /attendance_sessions/{sessionId} {
+      // Read: Teacher who owns it OR students in the group
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        (isStudent() && exists(/databases/$(database)/documents/groups/$(resource.data.groupId)) && 
+         request.auth.uid in get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.studentIds)
+      );
+      
+      // Create: Only teachers, setting themselves as owner
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'groupId', 'sessionDate', 'startTime', 'status', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
+        get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.teacherId == request.auth.uid &&
+        validateEnum(request.resource.data.status, ['active', 'completed', 'cancelled']) &&
+        validateTimestamp(request.resource.data.sessionDate) &&
+        validateTimestamp(request.resource.data.startTime) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'groupId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Only owning teacher and only active sessions (for cancellation)
+      allow delete: if resource.data.teacherId == request.auth.uid &&
+        resource.data.status == 'active';
+    }
+    
+    // ==========================================
+    // ATTENDANCE RECORDS
+    // ==========================================
+    
+    match /attendance_records/{recordId} {
+      // Read: Teacher who owns it OR the student themselves
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        resource.data.studentId == request.auth.uid
+      );
+      
+      // Create: Only teacher, for their own students
+      allow create: if isTeacher() && 
+        hasRequiredFields(['sessionId', 'teacherId', 'studentId', 'status', 'markedAt', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        isTeacherOfStudent(request.auth.uid, request.resource.data.studentId) &&
+        exists(/databases/$(database)/documents/attendance_sessions/$(request.resource.data.sessionId)) &&
+        get(/databases/$(database)/documents/attendance_sessions/$(request.resource.data.sessionId)).data.teacherId == request.auth.uid &&
+        validateEnum(request.resource.data.status, ['present', 'absent', 'late', 'excused']) &&
+        validateTimestamp(request.resource.data.markedAt) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher (for corrections)
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'studentId', 'sessionId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Never (preserve audit trail)
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // HOMEWORKS COLLECTION
+    // ==========================================
+    
+    match /homeworks/{homeworkId} {
+      // Read: Teacher who created it OR students in the group
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        (isStudent() && exists(/databases/$(database)/documents/groups/$(resource.data.groupId)) && 
+         request.auth.uid in get(/databases/$(database)/documents/groups/$(resource.data.groupId)).data.studentIds)
+      );
+      
+      // Create: Only teachers, for their own groups
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'groupId', 'title', 'status', 'deadline', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        exists(/databases/$(database)/documents/groups/$(request.resource.data.groupId)) &&
+        get(/databases/$(database)/documents/groups/$(request.resource.data.groupId)).data.teacherId == request.auth.uid &&
+        validateString(request.resource.data.title, 3, 200) &&
+        validateEnum(request.resource.data.status, ['active', 'archived']) &&
+        validateTimestamp(request.resource.data.deadline) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'groupId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Only owning teacher, only if not archived
+      allow delete: if resource.data.teacherId == request.auth.uid &&
+        resource.data.status != 'archived';
+    }
+    
+    // ==========================================
+    // HOMEWORK SUBMISSIONS
+    // ==========================================
+    
+    match /homework_submissions/{submissionId} {
+      // Read: Teacher OR the student who submitted
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        resource.data.studentId == request.auth.uid
+      );
+      
+      // Create: Student submits their own work OR teacher creates on behalf
+      allow create: if isAuthenticated() && (
+        (isStudent() && 
+         hasRequiredFields(['homeworkId', 'studentId', 'teacherId', 'status', 'submittedAt']) &&
+         request.resource.data.studentId == request.auth.uid &&
+         exists(/databases/$(database)/documents/homeworks/$(request.resource.data.homeworkId)) &&
+         get(/databases/$(database)/documents/homeworks/$(request.resource.data.homeworkId)).data.teacherId == request.resource.data.teacherId) ||
+        (isTeacher() && 
+         request.resource.data.teacherId == request.auth.uid &&
+         isTeacherOfStudent(request.auth.uid, request.resource.data.studentId))
+      ) && validateEnum(request.resource.data.status, ['pending', 'submitted', 'graded', 'late']) &&
+      validateTimestamp(request.resource.data.submittedAt);
+      
+      // Update: Student can update before grading, Teacher can always update
+      allow update: if isAuthenticated() && (
+        (isStudent() && 
+         resource.data.studentId == request.auth.uid && 
+         resource.data.status != 'graded' &&
+         !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId', 'teacherId', 'homeworkId', 'grade'])) ||
+        (isTeacher() && resource.data.teacherId == request.auth.uid)
+      ) && validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Never (preserve records)
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // PAYMENTS COLLECTION
+    // ==========================================
+    
+    match /payments/{paymentId} {
+      // Read: Teacher OR the student (financial privacy!)
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        resource.data.studentId == request.auth.uid
+      );
+      
+      // Create: Only teacher, for their own students
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'studentId', 'amount', 'status', 'dueDate', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        isTeacherOfStudent(request.auth.uid, request.resource.data.studentId) &&
+        validatePositiveNumber(request.resource.data.amount) &&
+        validateEnum(request.resource.data.status, ['pending', 'paid', 'overdue', 'cancelled']) &&
+        validateTimestamp(request.resource.data.dueDate) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only the owning teacher
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId', 'studentId']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Never (financial audit trail)
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // PAYMENT TYPES COLLECTION
+    // ==========================================
+    
+    match /payment_types/{typeId} {
+      // Read: Teacher who owns it
+      allow read: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // Create: Only teachers
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'name', 'defaultAmount', 'status', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        validateString(request.resource.data.name, 2, 100) &&
+        validatePositiveNumber(request.resource.data.defaultAmount) &&
+        validateEnum(request.resource.data.status, ['active', 'archived']);
+      
+      // Update: Only owning teacher
+      allow update: if resource.data.teacherId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['teacherId']);
+      
+      // Delete: Only owning teacher
+      allow delete: if resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ==========================================
+    // NOTIFICATIONS COLLECTION
+    // ==========================================
+    
+    match /notifications/{notificationId} {
+      // Read: Only the recipient
+      allow read: if isAuthenticated() && 
+        resource.data.recipientId == request.auth.uid;
+      
+      // Create: Sender creates OR teachers can create bulk notifications
+      allow create: if isAuthenticated() && (
+        request.resource.data.senderId == request.auth.uid ||
+        (isTeacher() && hasRequiredFields(['recipientId', 'type', 'title', 'createdAt']))
+      ) && validateString(request.resource.data.title, 1, 200) &&
+      validateEnum(request.resource.data.type, ['info', 'warning', 'success', 'payment', 'homework', 'attendance']) &&
+      validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Only recipient (mark as read)
+      allow update: if resource.data.recipientId == request.auth.uid &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['recipientId', 'senderId', 'type', 'title', 'body']) &&
+        validateTimestamp(request.resource.data.updatedAt);
+      
+      // Delete: Only recipient
+      allow delete: if resource.data.recipientId == request.auth.uid;
+    }
+    
+    // ==========================================
+    // QR CODES COLLECTION
+    // ==========================================
+    
+    match /qr_codes/{qrCodeId} {
+      // Read: Anyone can read non-expired codes OR teacher can read their own
+      allow read: if isAuthenticated() && (
+        (request.time < resource.data.expiresAt && resource.data.status == 'active') ||
+        resource.data.teacherId == request.auth.uid
+      );
+      
+      // Create: Only teachers, for their own sessions
+      allow create: if isTeacher() && 
+        hasRequiredFields(['teacherId', 'sessionId', 'code', 'expiresAt', 'status', 'createdAt']) &&
+        request.resource.data.teacherId == request.auth.uid &&
+        exists(/databases/$(database)/documents/attendance_sessions/$(request.resource.data.sessionId)) &&
+        get(/databases/$(database)/documents/attendance_sessions/$(request.resource.data.sessionId)).data.teacherId == request.auth.uid &&
+        validateString(request.resource.data.code, 6, 10) &&
+        validateEnum(request.resource.data.status, ['active', 'used', 'expired']) &&
+        validateTimestamp(request.resource.data.expiresAt) &&
+        validateTimestamp(request.resource.data.createdAt);
+      
+      // Update: Never (immutable after creation)
+      allow update: if false;
+      
+      // Delete: Only owning teacher
+      allow delete: if resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ==========================================
+    // REPORTS / ANALYTICS (Teacher-owned)
+    // ==========================================
+    
+    match /analytics_daily/{analyticsId} {
+      // Read: Only the teacher
+      allow read: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // Write: Only via Cloud Functions
+      allow write: if false;
+    }
+    
+    match /activity_logs/{logId} {
+      // Read: Only the teacher
+      allow read: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // Write: Only via Cloud Functions or system
+      allow write: if false;
+    }
+    
+    // ==========================================
+    // APP CONFIGURATION
+    // ==========================================
+    
+    // App Settings (Public read, admin write)
+    match /app_settings/{settingId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Admin only via Cloud Functions
+    }
+    
+    // Subscription Plans (Public read)
+    match /subscription_plans/{planId} {
+      allow read: if isAuthenticated();
+      allow write: if false; // Admin only
+    }
+    
+    // Teacher Subscriptions
+    match /teacher_subscriptions/{subscriptionId} {
+      // Read: Only the teacher
+      allow read: if isAuthenticated() && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // Write: Only via Cloud Functions (payment processing)
+      allow write: if false;
+    }
+    
+    // ==========================================
+    // USERS COLLECTION (Auth Integration)
+    // ==========================================
+    
+    match /users/{userId} {
+      // Read: Only the user themselves
+      allow read: if isAuthenticated() && isOwner(userId);
+      
+      // Create: User creates their own record during authentication
+      allow create: if isAuthenticated() && isOwner(userId) &&
+        hasRequiredFields(['role', 'lastLoginAt']) &&
+        validateEnum(request.resource.data.role, ['teacher', 'student', 'admin']);
+      
+      // Update: Only the user themselves
+      allow update: if isAuthenticated() && isOwner(userId) &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['role']);
+      
+      // Delete: Never allow
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // DEVICE BINDINGS COLLECTION
+    // ==========================================
+    
+    match /device_bindings/{bindingId} {
+      // Read: For users linked to this student (check users collection)
+      allow read: if isAuthenticated();
+      
+      // Create: During QR/student code login (anonymous user)
+      // We validate that the student exists in the students collection
+      allow create: if isAuthenticated() &&
+        hasRequiredFields(['studentId', 'deviceId', 'boundAt', 'isActive']) &&
+        request.resource.data.isActive == true &&
+        exists(/databases/$(database)/documents/students/$(request.resource.data.studentId)) &&
+        validateTimestamp(request.resource.data.boundAt);
+      
+      // Update: For lastLoginAt updates (any authenticated user with matching binding)
+      allow update: if isAuthenticated() &&
+        !request.resource.data.diff(resource.data).affectedKeys().hasAny(['studentId', 'deviceId', 'isActive']);
+      
+      // Delete: Never (audit trail)
+      allow delete: if false;
+    }
+    
+    // ==========================================
+    // FALLBACK - DENY ALL UNMATCHED
+    // ==========================================
+    
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

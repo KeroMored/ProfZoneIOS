@@ -1,0 +1,234 @@
+import 'dart:async';
+
+import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../core/services/fcm_service.dart';
+import '../../../../core/utils/logger.dart';
+import '../../data/repositories/auth_repository_impl.dart';
+import 'auth_state.dart';
+
+class AuthCubit extends Cubit<AuthState> {
+  final AuthRepository authRepository;
+  StreamSubscription? _authStateSubscription;
+
+  AuthCubit({required this.authRepository}) : super(AuthInitial()) {
+    _initializeAuthListener();
+  }
+
+  void _initializeAuthListener() {
+    _authStateSubscription = authRepository.authStateChanges.listen(
+      (firebaseUser) async {
+        try {
+          // ✅ Check if cubit is closed BEFORE any emit
+          if (isClosed) return;
+          
+          if (firebaseUser == null) {
+            if (!isClosed) emit(AuthUnauthenticated());
+          } else {
+            await _loadCurrentUser();
+          }
+        } catch (e) {
+          // If cubit is closed, emit will throw StateError
+          // We can safely ignore it as the cubit is being disposed
+          if (!isClosed) {
+            AppLogger.error('Auth state listener error', e);
+            emit(AuthError('Authentication error occurred'));
+          }
+        }
+      },
+      onError: (error) {
+        // ✅ Check if cubit is closed before emitting error
+        if (!isClosed) {
+          try {
+            AppLogger.error('Auth state listener error', error);
+            emit(AuthError('Authentication error occurred'));
+          } catch (e) {
+            // Ignore if cubit is closed
+          }
+        }
+      },
+    );
+  }
+
+  Future<void> signInWithGoogle() async {
+    emit(AuthLoading());
+
+    final result = await authRepository.signInWithGoogle();
+
+    if (isClosed) return; // Only check before emit after async operation
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      emit(AuthAuthenticated(result.user!));
+      
+      // 🔔 Save FCM token after successful login
+      await _saveFCMToken(result.user!.id, result.user!.role.name);
+    }
+  }
+
+  Future<void> signInWithEmailPassword({
+    required String email,
+    required String password,
+  }) async {
+    AppLogger.info('🔐 signInWithEmailPassword called - isClosed: $isClosed');
+    emit(AuthLoading());
+
+    AppLogger.info('📞 Calling authRepository.signInWithEmailPassword...');
+    final result = await authRepository.signInWithEmailPassword(
+      email: email,
+      password: password,
+    );
+
+    AppLogger.info('✅ Auth result received - isClosed: $isClosed');
+    if (isClosed) {
+      AppLogger.warning('⚠️ Cubit is closed, skipping state emission');
+      return; // Only check before emit after async operation
+    }
+    
+    if (result.failure != null) {
+      AppLogger.error('❌ Auth failed', result.failure!.message);
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      AppLogger.info('✅ Auth successful for user: ${result.user!.name}');
+      emit(AuthAuthenticated(result.user!));
+      
+      // 🔔 Save FCM token after successful login
+      await _saveFCMToken(result.user!.id, result.user!.role.name);
+    }
+  }
+
+  Future<void> signInWithStudentCode(
+    String studentCode,
+    bool bindDevice,
+  ) async {
+    emit(AuthLoading());
+
+    final result = await authRepository.signInWithStudentCode(
+      studentCode,
+      bindDevice,
+    );
+
+    if (isClosed) return; // Only check before emit after async operation
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      emit(AuthAuthenticated(result.user!));
+      
+      // 🔔 Save FCM token after successful login
+      await _saveFCMToken(result.user!.id, result.user!.role.name);
+    }
+  }
+
+  Future<void> signInWithQRCode(String qrData) async {
+    emit(AuthLoading());
+
+    final result = await authRepository.signInWithQRCode(qrData);
+
+    if (isClosed) return; // Only check before emit after async operation
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      // Emit authenticated state immediately
+      emit(AuthAuthenticated(result.user!));
+      
+      // 🔔 Save FCM token after successful login
+      await _saveFCMToken(result.user!.id, result.user!.role.name);
+    }
+  }
+
+  Future<void> createTeacherAccountByAdmin({
+    required String email,
+    required String name,
+    required String phoneNumber,
+    required String password,
+    required String createdByAdminId,
+  }) async {
+    emit(AuthLoading());
+
+    final result = await authRepository.createTeacherAccountByAdmin(
+      email: email,
+      name: name,
+      phoneNumber: phoneNumber,
+      password: password,
+      createdByAdminId: createdByAdminId,
+    );
+
+    if (isClosed) return; // Only check before emit after async operation
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      // Don't emit authenticated - just show success
+      emit(const AuthTeacherCreated());
+    }
+  }
+
+  Future<bool> isAdmin(String email) async {
+    return await authRepository.isAdmin(email);
+  }
+
+  Future<void> signOut() async {
+    // ✅ Check if already closed
+    if (isClosed) return;
+    
+    // 🔔 Delete FCM token before sign out
+    final currentState = state;
+    if (currentState is AuthAuthenticated) {
+      try {
+        await FCMService().deleteTokenFromFirestore(currentState.user.id);
+      } catch (e) {
+        AppLogger.error('Failed to delete FCM token', e);
+        // Continue with sign out even if token deletion fails
+      }
+    }
+    
+    final result = await authRepository.signOut();
+
+    if (isClosed) return; // Only check before emit after async operation
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else {
+      emit(AuthUnauthenticated());
+    }
+  }
+  
+  /// 🔔 Helper method to save FCM token
+  Future<void> _saveFCMToken(String userId, String role) async {
+    try {
+      await FCMService().saveTokenToFirestore(
+        userId: userId,
+        role: role,
+      );
+      AppLogger.info('🔔 FCM token saved for user: $userId');
+    } catch (e) {
+      AppLogger.error('❌ Failed to save FCM token', e);
+      // Don't throw - FCM is not critical for auth
+    }
+  }
+
+  Future<void> _loadCurrentUser() async {
+    if (isClosed) return; // Don't emit if cubit is closed
+    
+    final result = await authRepository.getCurrentUser();
+
+    if (isClosed) return; // Check again after async operation
+    
+    if (result.failure != null) {
+      emit(AuthError(result.failure!.message));
+    } else if (result.user != null) {
+      emit(AuthAuthenticated(result.user!));
+    } else {
+      emit(AuthUnauthenticated());
+    }
+  }
+
+  Future<void> checkAuthStatus() async {
+    emit(AuthLoading());
+    await _loadCurrentUser();
+  }
+
+  @override
+  Future<void> close() {
+    _authStateSubscription?.cancel();
+    return super.close();
+  }
+}

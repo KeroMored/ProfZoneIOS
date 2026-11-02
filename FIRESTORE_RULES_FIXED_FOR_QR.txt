@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ===================================
+    // 🔓 USERS COLLECTION
+    // ===================================
+    match /users/{userId} {
+      // القراءة والكتابة: فقط للمستخدم نفسه إذا كان مسجل دخول
+      allow read, write: if request.auth != null && request.auth.uid == userId;
+      // القراءة: أي مستخدم مسجل دخول
+      allow read: if request.auth != null;
+    }
+    
+    // ===================================
+    // 👨‍🏫 TEACHERS COLLECTION
+    // ===================================
+    match /teachers/{teacherId} {
+      // القراءة: مفتوحة للجميع (حتى الطلبة بدون تسجيل)
+      allow read: if true;
+      
+      // الكتابة: المدرس نفسه أو الأدمن
+      allow write: if request.auth != null && (
+        request.auth.uid == teacherId || 
+        get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin'
+      );
+      
+      // -----------------------------------
+      // 📺 PLAYLISTS SUBCOLLECTION
+      // -----------------------------------
+      match /playlists/{playlistId} {
+        // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا البلاي ليستات)
+        allow read: if true;
+        
+        // الكتابة: المدرس صاحب البلاي ليست فقط
+        allow write: if request.auth != null && request.auth.uid == teacherId;
+        
+        // -------------------------------
+        // 🎬 VIDEOS SUBCOLLECTION
+        // -------------------------------
+        match /videos/{videoId} {
+          // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا الفيديوهات)
+          allow read: if true;
+          
+          // الكتابة: المدرس صاحب البلاي ليست فقط
+          allow write: if request.auth != null && request.auth.uid == teacherId;
+        }
+      }
+    }
+    
+    // ===================================
+    // 👥 GROUPS COLLECTION
+    // ===================================
+    match /groups/{groupId} {
+      // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا المجموعات)
+      allow read: if true;
+      
+      // الكتابة: المدرس صاحب المجموعة أو من يملك صلاحية
+      allow write: if request.auth != null && (
+        resource.data.teacherId == request.auth.uid ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+      
+      // الإنشاء: أي مستخدم مسجل دخول
+      allow create: if request.auth != null;
+    }
+    
+    // ===================================
+    // 🎓 STUDENTS COLLECTION
+    // ===================================
+    match /students/{studentId} {
+      // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا بياناتهم)
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول (للإضافة والتعديل)
+      allow write: if request.auth != null;
+      
+      // إنشاء طالب جديد: مفتوح للجميع (للـ QR login)
+      allow create: if true;
+    }
+    
+    // ===================================
+    // 🔗 TEACHER-STUDENT LINKS
+    // ===================================
+    match /teacher_student_links/{linkId} {
+      // القراءة: مفتوحة للجميع
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+      
+      // الإنشاء: مفتوح للجميع (للربط عند QR scan)
+      allow create: if true;
+    }
+    
+    // ===================================
+    // 📋 ATTENDANCE SESSIONS
+    // ===================================
+    match /attendance_sessions/{sessionId} {
+      // القراءة: مفتوحة للجميع
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+      
+      // الإنشاء: أي مستخدم مسجل دخول
+      allow create: if request.auth != null;
+    }
+    
+    // ===================================
+    // 💰 PAYMENTS
+    // ===================================
+    match /payments/{paymentId} {
+      // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا دفعاتهم)
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+    }
+    
+    // ===================================
+    // 📝 EXAMS
+    // ===================================
+    match /exams/{examId} {
+      // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا الامتحانات)
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+      
+      // -------------------------------
+      // 📊 SUBMISSIONS SUBCOLLECTION
+      // -------------------------------
+      match /submissions/{submissionId} {
+        // القراءة: مفتوحة للجميع
+        allow read: if true;
+        
+        // الكتابة: مفتوحة للجميع (الطالب يحتاج يرسل إجابته)
+        allow write: if true;
+      }
+    }
+    
+    // ===================================
+    // 🔓 PLAYLIST UNLOCKS
+    // ===================================
+    match /playlist_unlocks/{unlockId} {
+      // القراءة: مفتوحة للجميع (الطلبة يحتاجوا يشوفوا البلاي ليستات المفتوحة لهم)
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول (للمدرسين لفتح البلاي ليستات)
+      allow write: if request.auth != null;
+    }
+    
+    // ===================================
+    // 📄 HOMEWORK
+    // ===================================
+    match /homework/{homeworkId} {
+      // القراءة: مفتوحة للجميع
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+    }
+    
+    // ===================================
+    // 🔔 NOTIFICATIONS
+    // ===================================
+    match /notifications/{notificationId} {
+      // القراءة: مفتوحة للجميع
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+    }
+    
+    // ===================================
+    // ⚙️ SETTINGS
+    // ===================================
+    match /settings/{settingId} {
+      // القراءة: مفتوحة للجميع
+      allow read: if true;
+      
+      // الكتابة: أي مستخدم مسجل دخول
+      allow write: if request.auth != null;
+    }
+    
+    // ===================================
+    // 🚫 DEFAULT: DENY ALL
+    // ===================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

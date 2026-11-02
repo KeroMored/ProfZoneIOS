@@ -1,0 +1,65 @@
+===========================================
+SHA Fingerprints للمشروع - Debug Keystore
+===========================================
+
+📌 SHA-1:
+B4:79:86:0C:A8:86:B8:88:5C:62:67:2D:67:8D:EA:C4:AC:83:D9:2A
+
+📌 SHA-256:
+0B:A9:B1:79:6E:95:5D:F4:50:F9:65:E1:C9:66:4C:A4:6F:7B:9A:36:41:A5:65:C5:38:CE:90:C7:A7:A9:AA:39
+
+===========================================
+📝 كيفية إضافتها في Firebase Console:
+===========================================
+
+1. اذهب إلى: https://console.firebase.google.com
+2. اختر مشروعك: mallawistudy
+3. اضغط على ⚙️ (Settings) → Project Settings
+4. اذهب لـ "Your apps"
+5. اختر Android app الخاص بك
+6. في قسم "SHA certificate fingerprints"
+7. اضغط "Add fingerprint"
+
+8. أضف SHA-1:
+   B4:79:86:0C:A8:86:B8:88:5C:62:67:2D:67:8D:EA:C4:AC:83:D9:2A
+
+9. اضغط "Add fingerprint" مرة أخرى
+
+10. أضف SHA-256:
+    0B:A9:B1:79:6E:95:5D:F4:50:F9:65:E1:C9:66:4C:A4:6F:7B:9A:36:41:A5:65:C5:38:CE:90:C7:A7:A9:AA:39
+
+11. اضغط "Save"
+
+12. حمّل google-services.json الجديد
+13. ضعه في: android/app/google-services.json
+
+===========================================
+⚠️ ملاحظات هامة:
+===========================================
+
+- هذه fingerprints من Debug Keystore
+- تُستخدم للتطوير والاختبار
+- عند النشر للـ Production، ستحتاج fingerprints من Release Keystore
+
+===========================================
+🔐 للحصول على Release Fingerprints:
+===========================================
+
+إذا كان عندك release keystore:
+keytool -list -v -keystore path/to/release.keystore -alias your_alias
+
+مثال:
+keytool -list -v -keystore android/app/release-key.jks -alias mallawistudy
+
+===========================================
+✅ الخطوة التالية:
+===========================================
+
+بعد إضافة الـ fingerprints:
+1. حمّل google-services.json الجديد
+2. ضعه في android/app/
+3. اعمل flutter clean
+4. اعمل flutter pub get
+5. اعمل flutter run
+
+===========================================

@@ -1,0 +1,51 @@
+// Firebase Firestore Rules for Exam Submissions
+// أضف هذه القواعد إلى Firebase Console -> Firestore Database -> Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // قواعد الامتحانات (exams collection)
+    match /exams/{examId} {
+      // السماح بالقراءة للجميع المصادق عليهم
+      allow read: if request.auth != null;
+      
+      // السماح بالكتابة والتعديل للمعلمين فقط (من يملك الامتحان)
+      allow create, update: if request.auth != null 
+                            && request.auth.uid == request.resource.data.teacherId;
+      
+      // السماح بالحذف للمعلم صاحب الامتحان
+      allow delete: if request.auth != null 
+                    && request.auth.uid == resource.data.teacherId;
+    }
+    
+    // قواعد حلول الامتحانات (examSubmissions collection) - جديد
+    match /examSubmissions/{submissionId} {
+      // السماح للطالب بقراءة حلوله فقط
+      allow read: if request.auth != null 
+                  && request.auth.uid == resource.data.studentId;
+      
+      // السماح للمعلم بقراءة حلول امتحاناته
+      allow read: if request.auth != null 
+                  && exists(/databases/$(database)/documents/exams/$(resource.data.examId))
+                  && get(/databases/$(database)/documents/exams/$(resource.data.examId)).data.teacherId == request.auth.uid;
+      
+      // السماح للطالب بإنشاء حل واحد فقط لكل امتحان
+      allow create: if request.auth != null 
+                    && request.auth.uid == request.resource.data.studentId
+                    && !exists(/databases/$(database)/documents/examSubmissions/$(submissionId));
+      
+      // منع التعديل والحذف (الحل نهائي)
+      allow update, delete: if false;
+    }
+    
+    // باقي القواعد للمجموعات والحضور والمستخدمين...
+    // (يمكنك إضافة باقي القواعد هنا)
+  }
+}
+
+// ملاحظات مهمة:
+// 1. هذه القواعد تسمح للطالب بإرسال حل واحد فقط لكل امتحان
+// 2. المعلم يمكنه قراءة حلول الطلاب لامتحاناته فقط
+// 3. الحلول لا يمكن تعديلها أو حذفها بعد الإرسال
+// 4. الطالب يمكنه قراءة حلوله الخاصة فقط

@@ -1,0 +1,8 @@
+{
+  "specName": "auth-settings-improvements",
+  "displayName": "Authentication and Settings Improvements",
+  "description": "Modernize authentication flow with role-based login, teacher whitelist validation, persistent login state, and Arabic-first settings interface with prominent logout",
+  "version": "1.0.0",
+  "createdAt": "2025-01-31T05:00:00Z",
+  "workflow": "requirements-first"
+}

@@ -1,0 +1,32 @@
+import 'package:flutter/material.dart';
+
+/// Reusable legend item for chart widgets
+class ReportLegendItem extends StatelessWidget {
+  final String label;
+  final Color color;
+
+  const ReportLegendItem({
+    super.key,
+    required this.label,
+    required this.color,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Container(
+          width: 16,
+          height: 16,
+          decoration: BoxDecoration(
+            color: color,
+            shape: BoxShape.circle,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Text(label),
+      ],
+    );
+  }
+}

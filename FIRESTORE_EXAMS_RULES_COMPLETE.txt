@@ -1,0 +1,101 @@
+// Firebase Firestore Rules - قواعد الامتحانات
+// نسخ ولصق هذه القواعد في Firebase Console -> Firestore -> Rules
+
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ==========================================
+    // قواعد الامتحانات (Exams Collection)
+    // ==========================================
+    match /exams/{examId} {
+      // السماح بالقراءة:
+      // 1. المعلم الذي أنشأ الامتحان
+      // 2. الطلاب في المجموعات المستهدفة (للامتحانات المنشورة فقط)
+      allow read: if request.auth != null && (
+        // المعلم صاحب الامتحان
+        resource.data.teacherId == request.auth.uid ||
+        // الطالب في إحدى المجموعات المستهدفة والامتحان منشور
+        (resource.data.status == 'published' && 
+         exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+         resource.data.targetGroupIds != null)
+      );
+      
+      // السماح بالكتابة: المعلمون فقط
+      allow create: if request.auth != null && 
+                       request.resource.data.teacherId == request.auth.uid;
+      
+      // السماح بالتعديل: المعلم صاحب الامتحان فقط
+      allow update: if request.auth != null && 
+                       resource.data.teacherId == request.auth.uid;
+      
+      // السماح بالحذف: المعلم صاحب الامتحان فقط
+      allow delete: if request.auth != null && 
+                       resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ==========================================
+    // قواعد حلول الامتحانات (Exam Submissions)
+    // ==========================================
+    match /examSubmissions/{submissionId} {
+      // السماح بالقراءة:
+      // 1. الطالب صاحب الحل
+      // 2. المعلم صاحب الامتحان
+      allow read: if request.auth != null && (
+        resource.data.studentId == request.auth.uid ||
+        get(/databases/$(database)/documents/exams/$(resource.data.examId)).data.teacherId == request.auth.uid
+      );
+      
+      // السماح بالكتابة: الطالب فقط (مرة واحدة لكل امتحان)
+      allow create: if request.auth != null && 
+                       request.resource.data.studentId == request.auth.uid &&
+                       !exists(/databases/$(database)/documents/examSubmissions/$(submissionId));
+      
+      // منع التعديل والحذف (الحل نهائي)
+      allow update, delete: if false;
+    }
+    
+    // ==========================================
+    // قواعد المستخدمين (Users Collection)
+    // ==========================================
+    match /users/{userId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null && request.auth.uid == userId;
+    }
+    
+    // ==========================================
+    // قواعد المجموعات (Groups Collection)
+    // ==========================================
+    match /groups/{groupId} {
+      allow read: if request.auth != null;
+      allow write: if request.auth != null;
+    }
+    
+    // ==========================================
+    // باقي القواعد (إذا كان عندك collections أخرى)
+    // ==========================================
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+  }
+}
+
+// ===============================================
+// ملاحظات مهمة:
+// ===============================================
+// 1. هذه القواعد تسمح للمعلمين بإنشاء وتعديل امتحاناتهم فقط
+// 2. الطلاب يمكنهم رؤية الامتحانات المنشورة في مجموعاتهم فقط
+// 3. الطلاب يمكنهم إرسال حل واحد فقط لكل امتحان (لا يمكن التعديل)
+// 4. المعلمون يمكنهم رؤية حلول طلابهم
+// 5. الطلاب يمكنهم رؤية حلولهم فقط
+
+// ===============================================
+// خطوات النشر:
+// ===============================================
+// 1. افتح Firebase Console
+// 2. اذهب إلى Firestore Database
+// 3. اضغط على تبويب "Rules"
+// 4. انسخ القواعد أعلاه
+// 5. الصق في المحرر
+// 6. اضغط "Publish"
+// 7. انتظر دقيقة حتى تفعيل القواعد

@@ -1,0 +1,227 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================
+    // Helper Functions
+    // ============================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isTeacher() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/teachers/$(request.auth.uid));
+    }
+    
+    function isStudent() {
+      return isAuthenticated() && 
+        exists(/databases/$(database)/documents/students/$(request.auth.uid));
+    }
+    
+    function isAdmin() {
+      return isAuthenticated() && 
+        request.auth.token.email == 'kerolesmored@gmail.com';
+    }
+    
+    // ============================================
+    // Users Collection
+    // ============================================
+    match /users/{userId} {
+      allow read: if isAuthenticated();
+      allow write: if isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    // ============================================
+    // Teachers Collection
+    // ============================================
+    match /teachers/{teacherId} {
+      allow read: if isAuthenticated();
+      allow create: if isAdmin();
+      allow update: if isAuthenticated() && (
+        request.auth.uid == teacherId || isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================
+    // Students Collection
+    // ============================================
+    match /students/{studentId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher() || isAdmin();
+      allow update: if isAuthenticated() && (
+        request.auth.uid == studentId || 
+        isTeacher() || 
+        isAdmin()
+      );
+      allow delete: if isTeacher() || isAdmin();
+    }
+    
+    // ============================================
+    // Groups Collection
+    // ============================================
+    match /groups/{groupId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher();
+      allow update: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+    }
+    
+    // ============================================
+    // Attendance Sessions Collection
+    // ============================================
+    match /attendance_sessions/{sessionId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher();
+      allow update: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+    }
+    
+    // ============================================
+    // Attendance Records Collection
+    // ============================================
+    match /attendance_records/{recordId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher();
+      allow update: if isTeacher() || isAdmin();
+      allow delete: if isTeacher() || isAdmin();
+    }
+    
+    // ============================================
+    // Payments Collection
+    // ============================================
+    match /payments/{paymentId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher();
+      allow update: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+    }
+    
+    // ============================================
+    // Homework Collection
+    // ============================================
+    match /homework/{homeworkId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher();
+      allow update: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+      allow delete: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid || isAdmin()
+      );
+    }
+    
+    // ============================================
+    // Notifications Collection
+    // ============================================
+    match /notifications/{notificationId} {
+      allow read: if isAuthenticated();
+      allow create: if isTeacher() || isAdmin();
+      allow update: if isAuthenticated() && (
+        resource.data.recipientId == request.auth.uid ||
+        resource.data.senderId == request.auth.uid ||
+        isAdmin()
+      );
+      allow delete: if isAdmin();
+    }
+    
+    // ============================================
+    // Exams Collection (NEW)
+    // ============================================
+    match /exams/{examId} {
+      // المدرس يقرأ امتحاناته، الطالب يقرأ امتحانات مجموعاته
+      allow read: if isAuthenticated() && (
+        resource.data.teacherId == request.auth.uid ||
+        (isStudent() && 
+         get(/databases/$(database)/documents/students/$(request.auth.uid))
+           .data.groupIds.hasAny(resource.data.targetGroupIds))
+      );
+      
+      // المدرس فقط ينشئ امتحانات
+      allow create: if isAuthenticated() && 
+        isTeacher() &&
+        request.resource.data.teacherId == request.auth.uid &&
+        request.resource.data.keys().hasAll([
+          'teacherId', 'teacherName', 'title', 'targetGroupIds',
+          'questions', 'status', 'createdAt', 'updatedAt'
+        ]) &&
+        request.resource.data.questions.size() > 0 &&
+        request.resource.data.targetGroupIds.size() > 0;
+      
+      // المدرس يعدل امتحاناته فقط
+      allow update: if isAuthenticated() && 
+        isTeacher() &&
+        resource.data.teacherId == request.auth.uid &&
+        request.resource.data.teacherId == resource.data.teacherId;
+      
+      // المدرس يحذف امتحاناته فقط
+      allow delete: if isAuthenticated() && 
+        isTeacher() &&
+        resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ============================================
+    // Exam Submissions Collection (NEW)
+    // ============================================
+    match /exam_submissions/{submissionId} {
+      // الطالب يقرأ تسليماته، المدرس يقرأ تسليمات امتحاناته
+      allow read: if isAuthenticated() && (
+        resource.data.studentId == request.auth.uid ||
+        (isTeacher() && 
+         get(/databases/$(database)/documents/exams/$(resource.data.examId))
+           .data.teacherId == request.auth.uid)
+      );
+      
+      // الطالب ينشئ تسليم واحد لكل امتحان
+      allow create: if isAuthenticated() && 
+        isStudent() &&
+        request.resource.data.studentId == request.auth.uid &&
+        !exists(/databases/$(database)/documents/exam_submissions/$(request.auth.uid + '_' + request.resource.data.examId)) &&
+        get(/databases/$(database)/documents/students/$(request.auth.uid))
+          .data.groupIds.hasAny(
+            get(/databases/$(database)/documents/exams/$(request.resource.data.examId))
+              .data.targetGroupIds
+          );
+      
+      // التسليمات نهائية، لا يمكن تعديلها
+      allow update: if false;
+      
+      // المدرس يحذف تسليمات امتحاناته
+      allow delete: if isAuthenticated() && 
+        isTeacher() &&
+        get(/databases/$(database)/documents/exams/$(resource.data.examId))
+          .data.teacherId == request.auth.uid;
+    }
+    
+    // ============================================
+    // Activity Logs Collection
+    // ============================================
+    match /activity_logs/{logId} {
+      allow read: if isAdmin();
+      allow write: if isAuthenticated();
+    }
+    
+    // ============================================
+    // Advertisements Collection
+    // ============================================
+    match /advertisements/{adId} {
+      allow read: if true; // الكل يقرأ الإعلانات
+      allow write: if isAdmin();
+    }
+  }
+}

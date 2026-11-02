@@ -1,0 +1,29 @@
+import 'package:flutter/material.dart';
+
+import '../../../../config/theme/app_colors.dart';
+
+class FloatingAdminButton extends StatelessWidget {
+  final VoidCallback onPressed;
+
+  const FloatingAdminButton({
+    super.key,
+    required this.onPressed,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return FloatingActionButton.extended(
+      onPressed: onPressed,
+      backgroundColor: AppColors.primary,
+      elevation: 4,
+      icon: const Icon(Icons.admin_panel_settings, color: Colors.white),
+      label: const Text(
+        'Admin',
+        style: TextStyle(
+          color: Colors.white,
+          fontWeight: FontWeight.bold,
+        ),
+      ),
+    );
+  }
+}

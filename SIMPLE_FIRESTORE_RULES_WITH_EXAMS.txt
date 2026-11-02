@@ -1,0 +1,53 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    
+    // ============================================
+    // أي حد مسجل دخول يقدر يعمل أي حاجة
+    // ============================================
+    match /{document=**} {
+      allow read, write: if request.auth != null;
+    }
+    
+    // ============================================
+    // Exams Collection - قواعد خاصة للامتحانات
+    // ============================================
+    match /exams/{examId} {
+      // أي حد مسجل يقدر يقرأ
+      allow read: if request.auth != null;
+      
+      // المدرس فقط ينشئ امتحانات
+      allow create: if request.auth != null && 
+        request.resource.data.teacherId == request.auth.uid &&
+        request.resource.data.questions.size() > 0 &&
+        request.resource.data.targetGroupIds.size() > 0;
+      
+      // المدرس صاحب الامتحان فقط يعدل
+      allow update: if request.auth != null && 
+        resource.data.teacherId == request.auth.uid;
+      
+      // المدرس صاحب الامتحان فقط يحذف
+      allow delete: if request.auth != null && 
+        resource.data.teacherId == request.auth.uid;
+    }
+    
+    // ============================================
+    // Exam Submissions - تسليمات الامتحانات
+    // ============================================
+    match /exam_submissions/{submissionId} {
+      // أي حد مسجل يقدر يقرأ
+      allow read: if request.auth != null;
+      
+      // الطالب ينشئ تسليمه
+      allow create: if request.auth != null && 
+        request.resource.data.studentId == request.auth.uid;
+      
+      // التسليمات نهائية - مينفعش تتعدل
+      allow update: if false;
+      
+      // أي حد يقدر يحذف (للتجربة)
+      allow delete: if request.auth != null;
+    }
+  }
+}
