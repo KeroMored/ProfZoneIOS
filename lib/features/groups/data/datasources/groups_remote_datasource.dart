@@ -91,7 +91,7 @@ class GroupsRemoteDataSourceImpl implements GroupsRemoteDataSource {
       query = query.limit(limit);
 
       print('📡 Executing Firestore query...');
-      final snapshot = await query.get(const GetOptions(source: Source.server));
+      final snapshot = await query.get(const GetOptions(source: Source.serverAndCache));
       print('✅ Query completed - found ${snapshot.docs.length} groups');
       
       final groups = snapshot.docs.map((doc) => GroupModel.fromFirestore(doc)).toList();

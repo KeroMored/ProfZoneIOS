@@ -29,16 +29,16 @@ class StudentExportService {
 
     final pdf = pw.Document();
     
-    // تحميل الخط العربي Zain
+    // تحميل الخط العربي Noto Sans Arabic (أفضل دعم للعربي)
     pw.Font? arabicFontBold;
     try {
-      final fontBoldData = await rootBundle.load('assets/fonts/Zain-Bold.ttf');
+      final fontBoldData = await rootBundle.load('assets/fonts/NotoSansArabic_Condensed-Bold.ttf');
       arabicFontBold = pw.Font.ttf(fontBoldData);
       
-      print('✅ Arabic fonts loaded successfully');
+      print('✅ Noto Sans Arabic font loaded successfully');
     } catch (e) {
-      print('❌ Could not load Arabic fonts: $e');
-      throw Exception('Failed to load Arabic fonts. Make sure Zain fonts exist in assets/fonts/');
+      print('❌ Could not load Noto Sans Arabic font: $e');
+      throw Exception('Failed to load NotoSansArabic_Condensed-Bold.ttf. Make sure it exists in assets/fonts/');
     }
     
     // تحميل صورة الكارنيه كـ template
@@ -101,9 +101,8 @@ class StudentExportService {
                             fontWeight: pw.FontWeight.bold,
                             color: PdfColors.black,
                             font: arabicFontBold,
-                            lineSpacing: 0.5,
-                            
-                            height: 0.5, // صغرنا المسافة بين السطرين أكتر
+                            lineSpacing: -2, // مسافة سالبة بين السطرين
+                            height: 0.85, // ارتفاع السطر - أقل من 1 يقرب السطور من بعض
                           ),
                           textAlign: pw.TextAlign.center,
                           textDirection: pw.TextDirection.rtl,

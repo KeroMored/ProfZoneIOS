@@ -239,11 +239,11 @@ class BulkSyncService {
             'sessionId': record.sessionId,
             'studentId': record.studentId,
             'studentName': record.studentName,
-            'studentCode': record.studentCode ?? '', // ✅ Handle null
+            'studentCode': record.studentCode.isEmpty ? '' : record.studentCode,
             'groupId': record.groupId,
             'groupName': record.groupName,
             'teacherId': record.teacherId,
-            'teacherName': record.teacherName ?? '', // ✅ Handle null
+            'teacherName': record.teacherName.isEmpty ? '' : record.teacherName,
             'subject': record.subject,
             'sessionDate': Timestamp.fromDate(session.sessionDate),
             'status': record.status.name,

@@ -243,6 +243,100 @@ class FCMService {
     await _firebaseMessaging.unsubscribeFromTopic(topic);
     debugPrint('🚫 Unsubscribed from topic: $topic');
   }
+
+  /// Subscribe student to their teachers' topics
+  /// Called after student login to ensure they receive notifications
+  Future<void> subscribeStudentToTeachersTopics(String studentId) async {
+    try {
+      debugPrint('🔍 Finding teachers for student: $studentId');
+      
+      // Get all teacher-student links for this student
+      final linksSnapshot = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('studentId', isEqualTo: studentId)
+          .where('isActive', isEqualTo: true)
+          .get();
+
+      if (linksSnapshot.docs.isEmpty) {
+        debugPrint('⚠️ No active teachers found for student: $studentId');
+        return;
+      }
+
+      // Subscribe to "all_students" topic first
+      await subscribeToTopic('all_students');
+      debugPrint('✅ Subscribed to all_students topic');
+
+      // Get unique teacher IDs
+      final teacherIds = linksSnapshot.docs
+          .map((doc) => doc.data()['teacherId'] as String?)
+          .where((id) => id != null)
+          .toSet();
+
+      debugPrint('👥 Found ${teacherIds.length} unique teachers');
+
+      // Subscribe to each teacher's topic
+      for (final teacherId in teacherIds) {
+        final topic = 'teacher_$teacherId';
+        await subscribeToTopic(topic);
+        debugPrint('✅ Subscribed to $topic');
+      }
+
+      debugPrint('🎉 Successfully subscribed to all teacher topics!');
+    } catch (e) {
+      debugPrint('❌ Error subscribing to teacher topics: $e');
+      // Don't throw - FCM subscription failure shouldn't block login
+    }
+  }
+
+  /// Subscribe a specific student to a specific teacher's topic
+  /// Called when a new student is added to a teacher
+  Future<void> subscribeStudentToTeacherTopic({
+    required String studentId,
+    required String teacherId,
+  }) async {
+    try {
+      final topic = 'teacher_$teacherId';
+      await subscribeToTopic(topic);
+      debugPrint('✅ Student $studentId subscribed to $topic');
+    } catch (e) {
+      debugPrint('❌ Error subscribing student to teacher topic: $e');
+    }
+  }
+
+  /// Unsubscribe student from all teacher topics
+  /// Called on logout
+  Future<void> unsubscribeStudentFromAllTopics(String studentId) async {
+    try {
+      debugPrint('🔍 Unsubscribing student from all topics: $studentId');
+      
+      // Get all teacher-student links
+      final linksSnapshot = await FirebaseFirestore.instance
+          .collection('teacher_student_links')
+          .where('studentId', isEqualTo: studentId)
+          .get();
+
+      // Unsubscribe from all_students
+      await unsubscribeFromTopic('all_students');
+      debugPrint('🚫 Unsubscribed from all_students');
+
+      // Get unique teacher IDs
+      final teacherIds = linksSnapshot.docs
+          .map((doc) => doc.data()['teacherId'] as String?)
+          .where((id) => id != null)
+          .toSet();
+
+      // Unsubscribe from each teacher's topic
+      for (final teacherId in teacherIds) {
+        final topic = 'teacher_$teacherId';
+        await unsubscribeFromTopic(topic);
+        debugPrint('🚫 Unsubscribed from $topic');
+      }
+
+      debugPrint('✅ Successfully unsubscribed from all topics');
+    } catch (e) {
+      debugPrint('❌ Error unsubscribing from topics: $e');
+    }
+  }
 }
 
 // Background message handler (must be top-level function)

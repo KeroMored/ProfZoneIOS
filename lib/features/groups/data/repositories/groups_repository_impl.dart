@@ -73,18 +73,63 @@ class GroupsRepositoryImpl implements GroupsRepository {
     DocumentSnapshot? lastDocument,
   }) async {
     try {
-      final (groups, lastDoc) = await remoteDataSource.getGroups(
-        teacherId: teacherId,
-        grade: grade,
-        status: status,
-        limit: limit,
-        lastDocument: lastDocument,
-      );
-      return Right((groups, lastDoc));
+      // Try network first if connected
+      if (await networkInfo.isConnected) {
+        try {
+          final (groups, lastDoc) = await remoteDataSource.getGroups(
+            teacherId: teacherId,
+            grade: grade,
+            status: status,
+            limit: limit,
+            lastDocument: lastDocument,
+          );
+          
+          // Cache groups for offline use
+          await localDataSource.cacheGroups(groups);
+          print('✅ Loaded ${groups.length} groups from network and cached');
+          
+          return Right((groups, lastDoc));
+        } catch (e) {
+          print('! Network fetch failed, falling back to cache: $e');
+          // Fall through to cache
+        }
+      }
+      
+      // Load from cache (offline or network failed)
+      final cachedGroups = await localDataSource.getCachedGroups(teacherId);
+      print('💾 Loaded ${cachedGroups.length} groups from cache');
+      
+      // Filter by status if needed
+      List<GroupModel> filteredGroups = cachedGroups;
+      if (status != null) {
+        if (status == GroupStatus.archived) {
+          filteredGroups = cachedGroups.where((g) => g.isArchived).toList();
+        } else {
+          filteredGroups = cachedGroups.where((g) => !g.isArchived).toList();
+        }
+      }
+      
+      // Filter by grade if needed
+      if (grade != null && grade.isNotEmpty) {
+        filteredGroups = filteredGroups.where((g) => g.grade == grade).toList();
+      }
+      
+      // Sort by createdAt descending
+      filteredGroups.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      
+      // Apply limit
+      if (filteredGroups.length > limit) {
+        filteredGroups = filteredGroups.take(limit).toList();
+      }
+      
+      return Right((filteredGroups, null)); // No lastDoc for cache
+      
     } on FirebaseException catch (e) {
+      print('❌ Firebase error in getGroups: ${e.message}');
       return Left(ServerFailure(e.message ?? 'فشل في تحميل المجموعات'));
     } catch (e) {
-      return Left(ServerFailure('حدث خطأ، حاول مرة أخرى'));
+      print('❌ Error in getGroups: $e');
+      return Left(CacheFailure('خطأ في تحميل البيانات'));
     }
   }
 

@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // ✅ For SystemNavigator
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -119,8 +120,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
         if (didPop) return;
         
         final shouldPop = await _showExitConfirmationDialog(context);
-        if (shouldPop == true && context.mounted) {
-          Navigator.of(context).pop();
+        if (shouldPop == true) {
+          // ✅ Exit the app properly
+          SystemNavigator.pop();
         }
       },
       child: MultiBlocProvider(

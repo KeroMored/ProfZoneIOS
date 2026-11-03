@@ -170,14 +170,22 @@ class AuthCubit extends Cubit<AuthState> {
     // ✅ Check if already closed
     if (isClosed) return;
     
-    // 🔔 Delete FCM token before sign out
+    // 🔔 Unsubscribe from topics and delete FCM token before sign out
     final currentState = state;
     if (currentState is AuthAuthenticated) {
       try {
+        // If user is student, unsubscribe from all topics
+        if (currentState.user.role.name == 'student') {
+          await FCMService().unsubscribeStudentFromAllTopics(currentState.user.id);
+          AppLogger.info('✅ Student unsubscribed from all topics');
+        }
+        
+        // Delete FCM token
         await FCMService().deleteTokenFromFirestore(currentState.user.id);
+        AppLogger.info('✅ FCM token deleted');
       } catch (e) {
-        AppLogger.error('Failed to delete FCM token', e);
-        // Continue with sign out even if token deletion fails
+        AppLogger.error('Failed to cleanup FCM', e);
+        // Continue with sign out even if FCM cleanup fails
       }
     }
     
@@ -191,16 +199,24 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
   
-  /// 🔔 Helper method to save FCM token
+  /// 🔔 Helper method to save FCM token and subscribe to topics
   Future<void> _saveFCMToken(String userId, String role) async {
     try {
+      // Save FCM token to Firestore
       await FCMService().saveTokenToFirestore(
         userId: userId,
         role: role,
       );
       AppLogger.info('🔔 FCM token saved for user: $userId');
+      
+      // If user is a student, subscribe to teachers' topics
+      if (role == 'student') {
+        AppLogger.info('👨‍🎓 User is student, subscribing to teacher topics...');
+        await FCMService().subscribeStudentToTeachersTopics(userId);
+        AppLogger.info('✅ Student subscribed to all teacher topics');
+      }
     } catch (e) {
-      AppLogger.error('❌ Failed to save FCM token', e);
+      AppLogger.error('❌ Failed to save FCM token or subscribe to topics', e);
       // Don't throw - FCM is not critical for auth
     }
   }

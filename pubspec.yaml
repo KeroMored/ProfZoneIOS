@@ -2,7 +2,7 @@ name: profzone
 description: "Production-ready educational platform - ProfZone"
 publish_to: 'none'
 
-version: 1.0.2+11
+version: 1.0.2+12
 
 environment:
   sdk: '>=3.0.0 <4.0.0'
@@ -25,6 +25,7 @@ dependencies:
   firebase_messaging: ^15.1.5
   firebase_analytics: ^11.3.8
   firebase_crashlytics: ^4.1.8
+  cloud_functions: ^5.1.5
   
   # State Management
   flutter_bloc: ^8.1.6
@@ -138,6 +139,16 @@ flutter:
           weight: 900
         - asset: assets/fonts/Zain-ExtraLight.ttf
           weight: 200
+    
+    - family: Cairo
+      fonts:
+        - asset: assets/fonts/Cairo-Bold.ttf
+          weight: 700
+    
+    - family: NotoSansArabic
+      fonts:
+        - asset: assets/fonts/NotoSansArabic_Condensed-Bold.ttf
+          weight: 700
 
 # Native Splash Screen Configuration
 flutter_native_splash:

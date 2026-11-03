@@ -1,4 +1,5 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_functions/cloud_functions.dart';
 
 import '../../../../core/constants/firebase_constants.dart';
 import '../../../../core/errors/failures.dart';
@@ -48,10 +49,12 @@ abstract class AdminRepository {
 class AdminRepositoryImpl implements AdminRepository {
   final FirebaseFirestore firestore;
   final AuthRemoteDataSource authDataSource;
+  final FirebaseFunctions firebaseFunctions;
 
   AdminRepositoryImpl({
     required this.firestore,
     required this.authDataSource,
+    required this.firebaseFunctions,
   });
 
   @override
@@ -200,12 +203,36 @@ class AdminRepositoryImpl implements AdminRepository {
 
       await batch.commit();
 
-      // Update email and/or password in Firebase Auth if changed
+      // Update email and/or password in Firebase Auth using Cloud Function
       if (email.toLowerCase() != await _getOriginalEmail(teacherId) || password != null) {
-        // Note: Changing email/password requires re-authentication
-        // For admin panel, we'll need to use Firebase Admin SDK or Cloud Function
-        // For now, we'll skip this and show a warning message
-        AppLogger.warning('Email/Password update requires Admin SDK - skipping Firebase Auth update');
+        try {
+          // استدعاء Cloud Functions لتحديث البيانات في Firebase Auth
+          if (password != null) {
+            final passwordResult = await firebaseFunctions
+                .httpsCallable('updateTeacherPassword')
+                .call({
+              'teacherId': teacherId,
+              'newPassword': password,
+            });
+            
+            AppLogger.info('Password updated successfully: ${passwordResult.data}');
+          }
+          
+          if (email.toLowerCase() != await _getOriginalEmail(teacherId)) {
+            final emailResult = await firebaseFunctions
+                .httpsCallable('updateTeacherEmail')
+                .call({
+              'teacherId': teacherId,
+              'newEmail': email,
+            });
+            
+            AppLogger.info('Email updated successfully: ${emailResult.data}');
+          }
+        } catch (e) {
+          AppLogger.error('Failed to update Auth credentials via Cloud Function', e);
+          // لا نرمي خطأ هنا لأن بيانات Firestore تم تحديثها بنجاح
+          // فقط Firebase Auth لم يتم تحديثه
+        }
       }
 
       return (failure: null);

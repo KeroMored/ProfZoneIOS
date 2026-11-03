@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart'; // ✅ For SystemNavigator
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -137,8 +138,9 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         if (didPop) return;
         
         final shouldPop = await _showExitConfirmationDialog(context);
-        if (shouldPop == true && context.mounted) {
-          Navigator.of(context).pop();
+        if (shouldPop == true) {
+          // ✅ Exit the app properly
+          SystemNavigator.pop();
         }
       },
       child: MultiBlocProvider(
@@ -201,11 +203,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               // Close progress dialog if shown
               if (_isSyncDialogShowing) {
                 _isSyncDialogShowing = false;
-                Navigator.of(context).pop();
+                // ✅ Check if widget is still mounted before popping
+                if (mounted && Navigator.canPop(context)) {
+                  Navigator.of(context).pop();
+                }
               }
               
-              // Show result dialog
-              SyncProgressDialog.showResult(context, state.result);
+              // ✅ Show result dialog only if mounted
+              if (mounted) {
+                SyncProgressDialog.showResult(context, state.result);
+              }
               
               // Reload unsynced count
               _attendanceCubit.loadUnsyncedCount();
@@ -215,38 +222,50 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               // Close progress dialog if shown
               if (_isSyncDialogShowing) {
                 _isSyncDialogShowing = false;
-                Navigator.of(context).pop();
+                // ✅ Check if widget is still mounted before popping
+                if (mounted && Navigator.canPop(context)) {
+                  Navigator.of(context).pop();
+                }
               }
               
-              // Show error message
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.message),
-                  backgroundColor: Colors.red,
-                  duration: const Duration(seconds: 3),
-                ),
-              );
+              // ✅ Show error message only if mounted
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: Colors.red,
+                    duration: const Duration(seconds: 3),
+                  ),
+                );
+              }
             } else if (state is AttendanceError) {
               print('⚠️ Attendance error: ${state.message}');
               
               // Close progress dialog if shown (in case error happens during sync)
               if (_isSyncDialogShowing) {
                 _isSyncDialogShowing = false;
-                try {
-                  Navigator.of(context).pop();
-                } catch (_) {}
+                // ✅ Safe navigation pop with mounted check
+                if (mounted && Navigator.canPop(context)) {
+                  try {
+                    Navigator.of(context).pop();
+                  } catch (e) {
+                    print('⚠️ Error popping navigator: $e');
+                  }
+                }
               }
               
-              // Handle error messages (no sessions, no service, etc.)
-              ScaffoldMessenger.of(context).showSnackBar(
-                SnackBar(
-                  content: Text(state.message),
-                  backgroundColor: state.message.contains('لا توجد حصص')
-                      ? Colors.blue
-                      : Colors.red,
-                  duration: const Duration(seconds: 2),
-                ),
-              );
+              // ✅ Handle error messages only if mounted
+              if (mounted) {
+                ScaffoldMessenger.of(context).showSnackBar(
+                  SnackBar(
+                    content: Text(state.message),
+                    backgroundColor: state.message.contains('لا توجد حصص')
+                        ? Colors.blue
+                        : Colors.red,
+                    duration: const Duration(seconds: 2),
+                  ),
+                );
+              }
             } else if (state is OfflineMode) {
               // Store the total sessions count for progress dialog
               _syncTotalSessions = state.unsyncedCount;
@@ -258,10 +277,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             }
           },
         ),
-          ],
-          child: Scaffold(
-            backgroundColor: Colors.white,
-            appBar: AppBar(
+      ],
+      child: Scaffold(
+        backgroundColor: Colors.white,
+        appBar: AppBar(
               title: Text(
                 _getAppBarTitle(),
                 style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),

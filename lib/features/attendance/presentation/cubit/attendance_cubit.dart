@@ -383,8 +383,10 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   Future<void> loadUnsyncedCount() async {
     final count = await _getUnsyncedCount();
     print('📊 Unsynced count: $count');
-    // Always emit OfflineMode state with the count (even if 0)
-    emit(OfflineMode(count));
+    // ✅ Always check if cubit is still active before emitting
+    if (!isClosed) {
+      emit(OfflineMode(count));
+    }
   }
 
   /// Bulk sync all unsynced sessions using BulkSyncService
@@ -427,6 +429,12 @@ class AttendanceCubit extends Cubit<AttendanceState> {
 
       print('✅ Sync completed: ${result.successCount}/${result.totalSessions}');
       
+      // ✅ Check if cubit is still active before emitting
+      if (isClosed) {
+        print('⚠️ Cubit closed, skipping state emit');
+        return;
+      }
+      
       // ✅ Check if sync had any success
       if (result.successCount == 0 && result.failedCount > 0) {
         // All failed - show error with retry option
@@ -440,15 +448,11 @@ class AttendanceCubit extends Cubit<AttendanceState> {
         emit(BulkSyncCompleted(result));
       }
 
-      // Reload current view to update unsynced count
-      if (_currentSessionId != null) {
-        loadActiveSession(_currentSessionId!);
-      } else if (_currentTeacherId != null) {
-        loadSessions(teacherId: _currentTeacherId!);
-      } else {
-        // Just reload the unsynced count
-        loadUnsyncedCount();
-      }
+      // ✅ IMPORTANT: Do NOT reload here - let the UI handle it
+      // The UI should listen to BulkSyncCompleted and refresh if needed
+      // Reloading here causes crashes if user navigates away during sync
+      
+      print('✅ Sync state emitted successfully');
     } catch (e, stackTrace) {
       print('❌ Sync failed: $e');
       print('📚 Stack trace: $stackTrace');
@@ -466,9 +470,13 @@ class AttendanceCubit extends Cubit<AttendanceState> {
         errorMessage += e.toString();
       }
       
-      emit(SyncFailed(errorMessage));
-      // Reload to show updated unsynced count
-      loadUnsyncedCount();
+      // ✅ Check if cubit is still active before emitting error
+      if (!isClosed) {
+        emit(SyncFailed(errorMessage));
+      }
+      
+      // ✅ Do NOT reload here - let the UI handle it after sync completes
+      print('⚠️ Sync error handled: $errorMessage');
     }
   }
 

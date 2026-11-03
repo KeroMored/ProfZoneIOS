@@ -115,6 +115,12 @@ class SyncProgressDialog extends StatelessWidget {
     BuildContext context,
     SyncResult result,
   ) {
+    // ✅ Check if context is still valid before showing dialog
+    if (!context.mounted) {
+      print('⚠️ Context not mounted, skipping result dialog');
+      return;
+    }
+    
     String title;
     String message;
     IconData icon;
@@ -140,7 +146,8 @@ class SyncProgressDialog extends StatelessWidget {
 
     showDialog(
       context: context,
-      builder: (context) => AlertDialog(
+      barrierDismissible: true, // ✅ Allow dismissing by tapping outside
+      builder: (dialogContext) => AlertDialog(
         title: Row(
           children: [
             Icon(icon, color: color, size: context.icon(6)),
@@ -157,18 +164,32 @@ class SyncProgressDialog extends StatelessWidget {
         content: Text(message, style: TextStyle(fontSize: context.f(3.5))),
         actions: [
           TextButton(
-            onPressed: () => Navigator.of(context).pop(),
+            onPressed: () {
+              // ✅ Use dialogContext to close dialog safely
+              if (Navigator.canPop(dialogContext)) {
+                Navigator.of(dialogContext).pop();
+              }
+            },
             child: Text('حسناً', style: TextStyle(fontSize: context.f(3.5))),
           ),
         ],
       ),
-    );
+    ).then((_) {
+      // ✅ Dialog dismissed callback (safe)
+      print('✅ Sync result dialog dismissed');
+    }).catchError((error) {
+      // ✅ Handle any errors in showing dialog
+      print('⚠️ Error showing sync result dialog: $error');
+    });
 
     // Auto-dismiss after 2 seconds for complete success
     if (result.isComplete) {
+      // ✅ Capture navigator reference before async gap
+      final navigator = Navigator.of(context);
       Future.delayed(const Duration(seconds: 2), () {
-        if (context.mounted) {
-          Navigator.of(context).pop();
+        // ✅ Check if navigator can still pop
+        if (navigator.canPop()) {
+          navigator.pop();
         }
       });
     }
