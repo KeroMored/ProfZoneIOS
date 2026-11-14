@@ -241,12 +241,13 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                     title: 'الأسئلة (${_questions.length})',
                     icon: Icons.help_outline_rounded,
                     children: [
+                      // ✅ زرار إضافة سؤال جديد في الأول (فوق)
+                      _buildAddQuestionButton(),
+                      const SizedBox(height: 16),
                       if (_questions.isEmpty)
                         _buildEmptyQuestionsState()
                       else
                         _buildQuestionsList(),
-                      const SizedBox(height: 16),
-                      _buildAddQuestionButton(),
                     ],
                   ),
 

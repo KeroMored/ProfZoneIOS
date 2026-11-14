@@ -246,4 +246,14 @@ class ExamModel {
     
     return 'متاح';
   }
+
+  // ✅ Override == and hashCode to fix duplicate exams issue
+  @override
+  bool operator ==(Object other) {
+    if (identical(this, other)) return true;
+    return other is ExamModel && other.id == id;
+  }
+
+  @override
+  int get hashCode => id.hashCode;
 }
