@@ -73,8 +73,42 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
         setState(() {
           _elapsedTime = DateTime.now().difference(_startTime!);
         });
+        
+        // ✅ Auto-submit when exam end time is reached
+        _checkAndAutoSubmit();
       }
     });
+  }
+  
+  void _checkAndAutoSubmit() {
+    // Only check if exam has schedule with end time
+    if (!widget.exam.hasSchedule || widget.exam.endTime == null) return;
+    
+    final now = DateTime.now();
+    final examEndTime = widget.exam.endTime!;
+    
+    // Create today's end time from exam's end time
+    final todayEndTime = DateTime(
+      now.year, 
+      now.month, 
+      now.day, 
+      examEndTime.hour, 
+      examEndTime.minute
+    );
+    
+    // ✅ If current time >= end time, auto-submit
+    if (now.isAfter(todayEndTime) || now.isAtSameMomentAs(todayEndTime)) {
+      print('⏰ Exam time expired! Auto-submitting...');
+      _autoSubmitExam();
+    }
+  }
+  
+  Future<void> _autoSubmitExam() async {
+    if (_isSubmitting) return; // Prevent multiple submissions
+    
+    setState(() => _isSubmitting = true);
+    
+    await _submitExam(isAutoSubmit: true);
   }
 
   @override
@@ -107,39 +141,42 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
     }
   }
 
-  Future<void> _submitExam() async {
-    // Check if all questions are answered
-    if (_selectedAnswers.length < widget.exam.questions.length) {
-      final unanswered = widget.exam.questions.length - _selectedAnswers.length;
-      
-      final shouldSubmit = await showDialog<bool>(
-        context: context,
-        builder: (context) => AlertDialog(
-          title: const Text(
-            'تأكيد الإرسال',
-            style: TextStyle(letterSpacing: 0),
-          ),
-          content: Text(
-            'لم تقم بالإجابة على $unanswered سؤال. هل تريد إرسال الامتحان؟',
-            style: const TextStyle(letterSpacing: 0),
-          ),
-          actions: [
-            TextButton(
-              onPressed: () => Navigator.pop(context, false),
-              child: const Text('إلغاء'),
+  Future<void> _submitExam({bool isAutoSubmit = false}) async {
+    // ✅ Skip confirmation dialog if auto-submit
+    if (!isAutoSubmit) {
+      // Check if all questions are answered
+      if (_selectedAnswers.length < widget.exam.questions.length) {
+        final unanswered = widget.exam.questions.length - _selectedAnswers.length;
+        
+        final shouldSubmit = await showDialog<bool>(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text(
+              'تأكيد الإرسال',
+              style: TextStyle(letterSpacing: 0),
             ),
-            ElevatedButton(
-              onPressed: () => Navigator.pop(context, true),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: AppColors.primary,
+            content: Text(
+              'لم تقم بالإجابة على $unanswered سؤال. هل تريد إرسال الامتحان؟',
+              style: const TextStyle(letterSpacing: 0),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context, false),
+                child: const Text('إلغاء'),
               ),
-              child: const Text('إرسال'),
-            ),
-          ],
-        ),
-      );
+              ElevatedButton(
+                onPressed: () => Navigator.pop(context, true),
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: AppColors.primary,
+                ),
+                child: const Text('إرسال'),
+              ),
+            ],
+          ),
+        );
 
-      if (shouldSubmit != true) return;
+        if (shouldSubmit != true) return;
+      }
     }
 
     setState(() => _isSubmitting = true);
@@ -185,6 +222,58 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
     } else {
       return '${seconds}ث';
     }
+  }
+
+  // ✅ Get timer text based on exam type
+  String _getTimerText() {
+    if (widget.exam.hasSchedule && widget.exam.endTime != null) {
+      // Countdown mode
+      final now = DateTime.now();
+      final examEndTime = widget.exam.endTime!;
+      final todayEndTime = DateTime(
+        now.year, 
+        now.month, 
+        now.day, 
+        examEndTime.hour, 
+        examEndTime.minute
+      );
+      
+      final remaining = todayEndTime.difference(now);
+      
+      if (remaining.isNegative) {
+        return 'انتهى الوقت';
+      }
+      
+      return _formatDuration(remaining);
+    } else {
+      // Elapsed time mode
+      return _formatDuration(_elapsedTime);
+    }
+  }
+  
+  // ✅ Get timer color based on remaining time
+  Color _getTimerColor() {
+    if (widget.exam.hasSchedule && widget.exam.endTime != null) {
+      final now = DateTime.now();
+      final examEndTime = widget.exam.endTime!;
+      final todayEndTime = DateTime(
+        now.year, 
+        now.month, 
+        now.day, 
+        examEndTime.hour, 
+        examEndTime.minute
+      );
+      
+      final remaining = todayEndTime.difference(now);
+      
+      if (remaining.isNegative) {
+        return Colors.red;
+      } else if (remaining.inMinutes <= 5) {
+        return Colors.orange;
+      }
+    }
+    
+    return AppColors.primary;
   }
 
   @override
@@ -537,24 +626,24 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
             ],
           ),
           actions: [
-            // Timer
+            // Timer & Countdown
             Container(
               margin: const EdgeInsets.only(left: 16),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: AppColors.primary.withValues(alpha: 0.1),
+                color: _getTimerColor().withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
                 children: [
-                  Icon(Icons.timer, size: 16, color: AppColors.primary),
+                  Icon(Icons.timer, size: 16, color: _getTimerColor()),
                   const SizedBox(width: 6),
                   Text(
-                    _formatDuration(_elapsedTime),
+                    _getTimerText(),
                     style: TextStyle(
                       fontSize: 14,
                       fontWeight: FontWeight.bold,
-                      color: AppColors.primary,
+                      color: _getTimerColor(),
                       letterSpacing: 0,
                     ),
                   ),
@@ -983,4 +1072,3 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
     );
   }
 }
-
