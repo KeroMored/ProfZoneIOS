@@ -29,10 +29,14 @@ class StudentBottomNav extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final double pillHeight = context.h(8.4);
+    final double pillHeight = context.h(7.8);
 
-    return Container(
-      color: Colors.transparent,
+    // NOTE: this sits in the Scaffold's bottomNavigationBar slot, which hands
+    // its child the full screen height as a maximum. Anything that expands
+    // (Center, Align without a factor, Expanded) therefore makes the bar take
+    // the whole screen and the pill ends up floating in the middle of the page.
+    // The pill must size itself to its own height, so no Center here.
+    return Padding(
       padding: EdgeInsets.fromLTRB(
         context.w(4),
         0,
@@ -41,29 +45,35 @@ class StudentBottomNav extends StatelessWidget {
       ),
       child: SafeArea(
         top: false,
-        child: Center(
-          child: Container(
-            height: pillHeight,
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(pillHeight / 2),
-              border: Border.all(color: AppColors.border),
-              boxShadow: AppTheme.floatShadow,
+        child: Row(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 560),
+              child: Container(
+                height: pillHeight,
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(pillHeight / 2),
+                  border: Border.all(color: AppColors.border),
+                  boxShadow: AppTheme.floatShadow,
+                ),
+                padding: EdgeInsets.symmetric(horizontal: context.w(1.5)),
+                child: Row(
+                  children: List.generate(_items.length, (index) {
+                    final isActive = index == currentIndex;
+                    return Expanded(
+                      child: _NavButton(
+                        item: _items[index],
+                        isActive: isActive,
+                        onTap: () => onTap(index),
+                      ),
+                    );
+                  }),
+                ),
+              ),
             ),
-            padding: EdgeInsets.symmetric(horizontal: context.w(1.5)),
-            child: Row(
-              children: List.generate(_items.length, (index) {
-                final isActive = index == currentIndex;
-                return Expanded(
-                  child: _NavButton(
-                    item: _items[index],
-                    isActive: isActive,
-                    onTap: () => onTap(index),
-                  ),
-                );
-              }),
-            ),
-          ),
+          ],
         ),
       ),
     );
