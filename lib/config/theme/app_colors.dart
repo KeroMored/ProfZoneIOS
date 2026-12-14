@@ -1,65 +1,89 @@
 import 'package:flutter/material.dart';
 
+/// ProfZone palette — premium light.
+///
+/// Everything here is warm, calm and low-contrast: cream paper instead of
+/// cold grey, one deep teal as the only strong colour, and a muted bronze
+/// used only for highlights. Names are unchanged from the previous version,
+/// so every existing screen keeps compiling.
 class AppColors {
   AppColors._();
 
-  // Brand Colors from Logo (ألوان الشعار)
-  // Primary: #153d6e - Deep Blue (أزرق غامق)
-  static const Color primary = Color(0xFF153d6e);
-  static const Color primaryLight = Color(0xFF2a5a8f);
-  static const Color primaryDark = Color(0xFF0d2847);
+  // ---------------------------------------------------------------------
+  // Brand
+  // ---------------------------------------------------------------------
+  // Deep teal replaces the old navy. To go back to the logo navy, set
+  // primary to 0xFF153D6E, primaryLight to 0xFF2A5A8F and primaryDark to
+  // 0xFF0D2847 — nothing else needs to change.
+  static const Color primary = Color(0xFF0F5A54);
+  static const Color primaryLight = Color(0xFF1E7A72);
+  static const Color primaryDark = Color(0xFF083F3B);
 
-  // Secondary: #ec8345 - Orange (برتقالي)
-  static const Color secondary = Color(0xFFec8345);
-  static const Color secondaryLight = Color(0xFFf0a070);
-  static const Color secondaryDark = Color(0xFFd96b2e);
+  // Muted bronze, used for prices, ratings and small highlights only.
+  static const Color secondary = Color(0xFFB9863C);
+  static const Color secondaryLight = Color(0xFFD3A463);
+  static const Color secondaryDark = Color(0xFF8F6526);
 
-  // Accent: #2f828d - Teal (أخضر مزرق)
-  static const Color accent = Color(0xFF2f828d);
-  static const Color accentLight = Color(0xFF4ba5b3);
-  static const Color accentDark = Color(0xFF1f5a63);
+  // Calm green, the second voice of the app.
+  static const Color accent = Color(0xFF2E8B6F);
+  static const Color accentLight = Color(0xFF4FAA8D);
+  static const Color accentDark = Color(0xFF1E6B54);
 
-  // Status Colors
-  static const Color error = Color(0xFFF44336);
-  static const Color errorLight = Color(0xFFFFEBEE);
+  // ---------------------------------------------------------------------
+  // Status
+  // ---------------------------------------------------------------------
+  static const Color error = Color(0xFFCE4B3F);
+  static const Color errorLight = Color(0xFFFBEAE7);
 
-  static const Color warning = Color(0xFFec8345); // Using secondary color
-  static const Color warningLight = Color(0xFFFFF3E0);
+  static const Color warning = Color(0xFFB9863C);
+  static const Color warningLight = Color(0xFFFAF1E2);
 
-  static const Color success = Color(0xFF2f828d); // Using accent color
-  static const Color successLight = Color(0xFFE0F2F4);
+  static const Color success = Color(0xFF2E8B6F);
+  static const Color successLight = Color(0xFFE4F1EC);
 
-  static const Color info = Color(0xFF153d6e); // Using primary color
-  static const Color infoLight = Color(0xFFE3F2FD);
+  static const Color info = Color(0xFF0F5A54);
+  static const Color infoLight = Color(0xFFE6EFEE);
 
-  // UI Colors
-  static const Color background = Color(0xFFFAFAFA);
+  // ---------------------------------------------------------------------
+  // Surfaces — warm paper, never pure cold grey
+  // ---------------------------------------------------------------------
+  static const Color background = Color(0xFFFBF8F3);
   static const Color surface = Color(0xFFFFFFFF);
-  static const Color surfaceVariant = Color(0xFFF5F5F5);
+  static const Color surfaceVariant = Color(0xFFF4F0E8);
+  static const Color surfaceTint = Color(0xFFEDF3F1);
 
-  // Text Colors
-  static const Color textPrimary = Color(0xFF212121);
-  static const Color textSecondary = Color(0xFF757575);
-  static const Color textDisabled = Color(0xFFBDBDBD);
-  static const Color hint = Color(0xFF9E9E9E);
+  // ---------------------------------------------------------------------
+  // Text
+  // ---------------------------------------------------------------------
+  static const Color textPrimary = Color(0xFF14211E);
+  static const Color textSecondary = Color(0xFF68766F);
+  static const Color textDisabled = Color(0xFFA9B3AE);
+  static const Color hint = Color(0xFF9AA5A0);
 
-  // Borders & Dividers
-  static const Color border = Color(0xFFE0E0E0);
-  static const Color divider = Color(0xFFEEEEEE);
+  // ---------------------------------------------------------------------
+  // Lines and shadows
+  // ---------------------------------------------------------------------
+  static const Color border = Color(0xFFE9E3D7);
+  static const Color divider = Color(0xFFF0EBE1);
 
-  static const Color shadow = Color(0x1A000000);
+  static const Color shadow = Color(0x140F2E2B);
+  static const Color shadowSoft = Color(0x0A0F2E2B);
 
-  // Attendance Status Colors
-  static const Color present = Color(0xFF2f828d); // Accent
-  static const Color absent = Color(0xFFF44336);
-  static const Color late = Color(0xFFec8345); // Secondary
-  static const Color excused = Color(0xFF153d6e); // Primary
+  // ---------------------------------------------------------------------
+  // Attendance status
+  // ---------------------------------------------------------------------
+  static const Color present = Color(0xFF2E8B6F);
+  static const Color absent = Color(0xFFCE4B3F);
+  static const Color late = Color(0xFFB9863C);
+  static const Color excused = Color(0xFF3E6E9E);
 
-  // Task Status Colors
-  static const Color pending = Color(0xFFec8345); // Secondary
-  static const Color completed = Color(0xFF2f828d); // Accent
-  static const Color cancelled = Color(0xFFF44336);
-  static const Color inProgress = Color(0xFF153d6e); // Primary
+  // ---------------------------------------------------------------------
+  // Task status
+  // ---------------------------------------------------------------------
+  static const Color pending = Color(0xFFB9863C);
+  static const Color completed = Color(0xFF2E8B6F);
+  static const Color cancelled = Color(0xFFCE4B3F);
+  static const Color inProgress = Color(0xFF0F5A54);
 
   static Color withAlpha(Color color, int alpha) {
     return color.withAlpha(alpha);
