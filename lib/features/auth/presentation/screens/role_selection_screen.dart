@@ -275,7 +275,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
 
                                   // Slogan
                                   Text(
-                                    '🏆 احلم… 💡 اسعى… 💪 انجح',
+                                    'احلم 💡... اسعى 💪... انجح 🏆',
                                     style: TextStyle(
                                       fontSize: 18,
                                       color: Colors.grey[700],

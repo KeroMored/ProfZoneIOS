@@ -124,7 +124,7 @@ class _SplashScreenState extends State<SplashScreen> {
             
             // Slogan
             const Text(
-              '🏆 احلم… 💡 اسعى… 💪 انجح',
+              'احلم 💡... اسعى 💪... انجح 🏆',
               style: TextStyle(
                 fontSize: 16,
                 color: Color(0xFF6B7280),

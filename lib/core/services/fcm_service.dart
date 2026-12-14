@@ -165,34 +165,28 @@ class FCMService {
     // TODO: Navigate to notifications screen
   }
 
-  /// Save/Update FCM token in Firestore
-  Future<void> saveTokenToFirestore({
+  /// Auto-subscribe to topics based on user role and teachers
+  /// Called once on app start if user is logged in
+  Future<void> autoSubscribeToTopics({
     required String userId,
-    required String role, // 'teacher' or 'student'
+    required String role,
   }) async {
-    if (_fcmToken == null) {
-      debugPrint('⚠️ FCM token is null');
-      return;
-    }
-
     try {
-      final deviceInfo = await _getDeviceInfo();
+      debugPrint('🔔 Auto-subscribing to topics for user: $userId (role: $role)');
 
-      await FirebaseFirestore.instance
-          .collection('fcm_tokens')
-          .doc(userId)
-          .set({
-        'userId': userId,
-        'token': _fcmToken,
-        'platform': Platform.isAndroid ? 'android' : 'ios',
-        'role': role,
-        'updatedAt': FieldValue.serverTimestamp(),
-        'deviceInfo': deviceInfo,
-      }, SetOptions(merge: true));
+      // Subscribe to "all_users" topic for everyone
+      await subscribeToTopic('all_users');
+      debugPrint('✅ Subscribed to all_users topic');
 
-      debugPrint('✅ FCM token saved for user: $userId');
+      // If student, subscribe to their teachers' topics
+      if (role == 'student') {
+        await subscribeStudentToTeachersTopics(userId);
+      }
+
+      debugPrint('🎉 Auto-subscribe completed successfully');
     } catch (e) {
-      debugPrint('❌ Error saving FCM token: $e');
+      debugPrint('❌ Error auto-subscribing to topics: $e');
+      // Don't throw - FCM subscription failure shouldn't block app
     }
   }
 

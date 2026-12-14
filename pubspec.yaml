@@ -2,7 +2,7 @@ name: profzone
 description: "Production-ready educational platform - ProfZone"
 publish_to: 'none'
 
-version: 1.0.2+12
+version: 1.0.2+14
 
 environment:
   sdk: '>=3.0.0 <4.0.0'

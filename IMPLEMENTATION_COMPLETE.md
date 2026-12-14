@@ -146,7 +146,8 @@
 `com.mored.profzone`
 
 ### الشعار
-🏆 احلم… 💡 اسعى… 💪 انجح
+احلم 💡... اسعى 💪... انجح 🏆 
+
 
 ### الأدوار
 1. **Admin** - `kerolesmored@gmail.com`

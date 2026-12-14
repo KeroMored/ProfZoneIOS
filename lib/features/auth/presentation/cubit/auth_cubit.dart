@@ -61,8 +61,8 @@ class AuthCubit extends Cubit<AuthState> {
     } else if (result.user != null) {
       emit(AuthAuthenticated(result.user!));
       
-      // 🔔 Save FCM token after successful login
-      await _saveFCMToken(result.user!.id, result.user!.role.name);
+      // 🔔 Subscribe to FCM topics after successful login
+      await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
   }
 
@@ -92,8 +92,8 @@ class AuthCubit extends Cubit<AuthState> {
       AppLogger.info('✅ Auth successful for user: ${result.user!.name}');
       emit(AuthAuthenticated(result.user!));
       
-      // 🔔 Save FCM token after successful login
-      await _saveFCMToken(result.user!.id, result.user!.role.name);
+      // 🔔 Subscribe to FCM topics after successful login
+      await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
   }
 
@@ -114,8 +114,8 @@ class AuthCubit extends Cubit<AuthState> {
     } else if (result.user != null) {
       emit(AuthAuthenticated(result.user!));
       
-      // 🔔 Save FCM token after successful login
-      await _saveFCMToken(result.user!.id, result.user!.role.name);
+      // 🔔 Subscribe to FCM topics after successful login
+      await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
   }
 
@@ -131,8 +131,8 @@ class AuthCubit extends Cubit<AuthState> {
       // Emit authenticated state immediately
       emit(AuthAuthenticated(result.user!));
       
-      // 🔔 Save FCM token after successful login
-      await _saveFCMToken(result.user!.id, result.user!.role.name);
+      // 🔔 Subscribe to FCM topics after successful login
+      await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
   }
 
@@ -199,24 +199,23 @@ class AuthCubit extends Cubit<AuthState> {
     }
   }
   
-  /// 🔔 Helper method to save FCM token and subscribe to topics
-  Future<void> _saveFCMToken(String userId, String role) async {
+  /// 🔔 Helper method to subscribe to FCM topics
+  Future<void> _subscribeToFCMTopics(String userId, String role) async {
     try {
-      // Save FCM token to Firestore
-      await FCMService().saveTokenToFirestore(
+      print('[AUTH_CUBIT] 🔔 Starting FCM topic subscription for user: $userId, role: $role');
+      
+      // Subscribe to FCM topics (no Firestore writes)
+      await FCMService().autoSubscribeToTopics(
         userId: userId,
         role: role,
       );
-      AppLogger.info('🔔 FCM token saved for user: $userId');
       
-      // If user is a student, subscribe to teachers' topics
-      if (role == 'student') {
-        AppLogger.info('👨‍🎓 User is student, subscribing to teacher topics...');
-        await FCMService().subscribeStudentToTeachersTopics(userId);
-        AppLogger.info('✅ Student subscribed to all teacher topics');
-      }
-    } catch (e) {
-      AppLogger.error('❌ Failed to save FCM token or subscribe to topics', e);
+      print('[AUTH_CUBIT] ✅ FCM subscription completed successfully');
+      AppLogger.info('🔔 FCM subscription completed for user: $userId');
+    } catch (e, stackTrace) {
+      print('[AUTH_CUBIT] ❌ Failed to subscribe to FCM topics: $e');
+      print('[AUTH_CUBIT] Stack trace: $stackTrace');
+      AppLogger.error('❌ Failed to subscribe to FCM topics', e);
       // Don't throw - FCM is not critical for auth
     }
   }

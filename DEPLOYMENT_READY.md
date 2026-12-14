@@ -387,7 +387,8 @@ https://play.google.com/store/apps/details?id=com.mored.profzone
 
 **بالتوفيق في إطلاق ProfZone! 🚀**
 
-🏆 احلم… 💡 اسعى… 💪 انجح
+احلم 💡... اسعى 💪... انجح 🏆 
+
 
 ---
 

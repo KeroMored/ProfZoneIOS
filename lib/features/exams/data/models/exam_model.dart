@@ -205,13 +205,15 @@ class ExamModel {
       if (!examDay.isAtSameMomentAs(today)) return false;
     }
     
-    // Check time range
+    // Check time range (inclusive of start and end times)
     if (startTime != null && endTime != null) {
       final currentTime = DateTime(now.year, now.month, now.day, now.hour, now.minute);
       final start = DateTime(now.year, now.month, now.day, startTime!.hour, startTime!.minute);
       final end = DateTime(now.year, now.month, now.day, endTime!.hour, endTime!.minute);
       
-      return currentTime.isAfter(start) && currentTime.isBefore(end);
+      // ✅ Allow exam at exact start time (>=) and exact end time (<=)
+      return (currentTime.isAtSameMomentAs(start) || currentTime.isAfter(start)) && 
+             (currentTime.isAtSameMomentAs(end) || currentTime.isBefore(end));
     }
     
     return status == ExamStatus.published;
@@ -240,6 +242,7 @@ class ExamModel {
       final end = DateTime(now.year, now.month, now.day, endTime!.hour, endTime!.minute);
       
       if (currentTime.isBefore(start)) return 'لم يبدأ';
+      // ✅ Allow status message to show "متاح الآن" at exact end time
       if (currentTime.isAfter(end)) return 'انتهى';
       return 'متاح الآن';
     }
