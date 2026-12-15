@@ -3,6 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
 import '../../data/models/notification_model.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class StudentNotificationsScreen extends StatefulWidget {
   final String studentId;
@@ -353,7 +354,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                       : notification.body,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[700],
+                    color: AppColors.textPrimary,
                     height: 1.4,
                   ),
                   maxLines: 2,
@@ -365,14 +366,14 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                     Icon(
                       Icons.access_time,
                       size: 14,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                     const SizedBox(width: 4),
                     Text(
                       dateFormat.format(notification.receivedAt ?? notification.sentAt),
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[600],
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],
@@ -443,7 +444,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -451,7 +452,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
             'سيتم عرض الإشعارات هنا عند استلامها',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[600],
+              color: AppColors.textSecondary,
             ),
           ),
         ],

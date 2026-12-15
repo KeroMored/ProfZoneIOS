@@ -165,7 +165,7 @@ class _StudentSettingsContent extends StatelessWidget {
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -175,7 +175,7 @@ class _StudentSettingsContent extends StatelessWidget {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 2),
@@ -221,7 +221,7 @@ class _StudentSettingsContent extends StatelessWidget {
             width: 64,
             height: 64,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               shape: BoxShape.circle,
               image: user.profileImageUrl != null
                   ? DecorationImage(
@@ -272,7 +272,7 @@ class _StudentSettingsContent extends StatelessWidget {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
+                    color: AppColors.surface.withValues(alpha: 0.2),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: const Text(
@@ -293,7 +293,7 @@ class _StudentSettingsContent extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: AppColors.surface.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: const Icon(
@@ -316,7 +316,7 @@ class _StudentSettingsContent extends StatelessWidget {
         style: TextStyle(
           fontSize: 14,
           fontWeight: FontWeight.bold,
-          color: Colors.grey[600],
+          color: AppColors.textSecondary,
         ),
       ),
     );
@@ -360,7 +360,7 @@ class _StudentSettingsContent extends StatelessWidget {
                 subtitle,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                 ),
               )
             : null,
@@ -382,7 +382,7 @@ class _StudentSettingsContent extends StatelessWidget {
         elevation: 0,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.red[300]!),
+          side: BorderSide(color: AppColors.error!),
         ),
       ),
       icon: const Icon(Icons.logout),
@@ -497,7 +497,7 @@ class _StudentSettingsContent extends StatelessWidget {
             Container(
               padding: const EdgeInsets.all(16),
               decoration: BoxDecoration(
-                color: Colors.white,
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(color: Colors.grey[300]!, width: 2),
               ),
@@ -505,7 +505,7 @@ class _StudentSettingsContent extends StatelessWidget {
                 data: user.studentCode ?? 'N/A',
                 version: QrVersions.auto,
                 size: 200,
-                backgroundColor: Colors.white,
+                backgroundColor: AppColors.background,
                 errorCorrectionLevel: QrErrorCorrectLevel.H,
               ),
             ),
@@ -532,7 +532,7 @@ class _StudentSettingsContent extends StatelessWidget {
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 13,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
               ),
             ),
           ],

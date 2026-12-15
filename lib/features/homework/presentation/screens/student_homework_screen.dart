@@ -90,7 +90,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                         child: Container(
                           padding: const EdgeInsets.all(20),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(16),
                           ),
                           child: Column(
@@ -216,7 +216,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                           height: 18,
                           width: 140,
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(4),
                           ),
                         ),
@@ -231,7 +231,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                             child: Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(16),
                               ),
                               child: Column(
@@ -366,7 +366,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: AppColors.surface.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -497,7 +497,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
               Text(
                 'Your homework will appear here',
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
               ),
             ],
@@ -623,7 +623,7 @@ class _StudentHomeworkScreenState extends State<StudentHomeworkScreen> {
                 homework.description,
                 style: TextStyle(
                   fontSize: 14,
-                  color: Colors.grey[700],
+                  color: AppColors.textPrimary,
                 ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,

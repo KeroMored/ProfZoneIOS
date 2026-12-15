@@ -333,7 +333,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                   Container(
                     padding: const EdgeInsets.all(12),
                     decoration: BoxDecoration(
-                      color: Colors.white,
+                      color: AppColors.surface,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: const Column(
@@ -462,7 +462,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(
           toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-          backgroundColor: Colors.white,
+          backgroundColor: AppColors.background,
           elevation: 0,
           leading: IconButton(
             icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5), color: AppColors.textPrimary),
@@ -513,7 +513,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                         Container(
                           padding: const EdgeInsets.all(12),
                           decoration: BoxDecoration(
-                            color: Colors.white,
+                            color: AppColors.surface,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: const Column(
@@ -619,7 +619,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                 'السؤال ${_currentQuestionIndex + 1} من ${widget.exam.questions.length}',
                 style: TextStyle(
                   fontSize: context.isMobile ? context.f(3) : context.f(2.5),
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                   letterSpacing: 0,
                 ),
               ),
@@ -731,7 +731,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                       Container(
                         padding: const EdgeInsets.all(20),
                         decoration: BoxDecoration(
-                          color: Colors.white,
+                          color: AppColors.surface,
                           borderRadius: BorderRadius.circular(16),
                           boxShadow: [
                             BoxShadow(
@@ -815,7 +815,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                                               'جاري تحميل الصورة...',
                                               style: TextStyle(
                                                 fontSize: 12,
-                                                color: Colors.grey[600],
+                                                color: AppColors.textSecondary,
                                                 letterSpacing: 0,
                                               ),
                                             ),
@@ -836,7 +836,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                                             Icon(
                                               Icons.error_outline,
                                               size: 48,
-                                              color: Colors.red[300],
+                                              color: AppColors.error,
                                             ),
                                             const SizedBox(height: 8),
                                             const Text(
@@ -888,7 +888,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
               Container(
                 padding: const EdgeInsets.all(16),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black.withValues(alpha: 0.1),
@@ -1035,7 +1035,7 @@ class _TakeExamScreenState extends State<TakeExamScreen> {
                   child: Text(
                     labels[index],
                     style: TextStyle(
-                      color: isSelected ? Colors.white : Colors.grey[700],
+                      color: isSelected ? Colors.white : AppColors.textPrimary,
                       fontWeight: FontWeight.bold,
                       fontSize: 16,
                       letterSpacing: 0,

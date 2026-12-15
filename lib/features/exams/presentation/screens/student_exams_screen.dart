@@ -64,7 +64,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
         title: Text(
           'الامتحانات',
@@ -83,7 +83,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,
           labelStyle: TextStyle(
             fontWeight: FontWeight.bold,
@@ -129,7 +129,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: context.isMobile ? context.icon(16) : context.icon(14), color: Colors.red[300]),
+                  Icon(Icons.error_outline, size: context.isMobile ? context.icon(16) : context.icon(14), color: AppColors.error),
                   SizedBox(height: context.h(2)),
                   Text(
                     state.message,
@@ -316,7 +316,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return Container(
       margin: EdgeInsets.only(bottom: context.h(2)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: hasCompleted 
@@ -392,13 +392,13 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                 // Teacher name
                 Row(
                   children: [
-                    Icon(Icons.person, size: 16, color: Colors.grey[600]),
+                    Icon(Icons.person, size: 16, color: AppColors.textSecondary),
                     const SizedBox(width: 6),
                     Text(
                       exam.teacherName,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey[600],
+                        color: AppColors.textSecondary,
                         letterSpacing: 0,
                       ),
                     ),
@@ -457,7 +457,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                   decoration: BoxDecoration(
                     gradient: LinearGradient(
                       colors: hasCompleted
-                          ? [Colors.grey, Colors.grey.shade700]
+                          ? [Colors.grey, AppColors.textPrimary]
                           : [Colors.green, Colors.green.shade700],
                     ),
                     borderRadius: BorderRadius.circular(10),
@@ -497,7 +497,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return Container(
       margin: EdgeInsets.only(bottom: context.h(2)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
         boxShadow: [
@@ -553,13 +553,13 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
             // Teacher name
             Row(
               children: [
-                Icon(Icons.person, size: 16, color: Colors.grey[600]),
+                Icon(Icons.person, size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 6),
                 Text(
                   exam.teacherName,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -654,7 +654,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return Container(
       margin: EdgeInsets.only(bottom: context.h(2)),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(
           color: isPassed
@@ -744,13 +744,13 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
             // Teacher name
             Row(
               children: [
-                Icon(Icons.person, size: 16, color: Colors.grey[600]),
+                Icon(Icons.person, size: 16, color: AppColors.textSecondary),
                 const SizedBox(width: 6),
                 Text(
                   exam.teacherName,
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -795,13 +795,13 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                 ),
                 child: Row(
                   children: [
-                    Icon(Icons.access_time, size: 16, color: Colors.grey[700]),
+                    Icon(Icons.access_time, size: 16, color: AppColors.textPrimary),
                     const SizedBox(width: 6),
                     Text(
                       'تم التسليم: ${DateFormat('dd/MM/yyyy - hh:mm a', 'ar').format(submission.submittedAt)}',
                       style: TextStyle(
                         fontSize: 12,
-                        color: Colors.grey[700],
+                        color: AppColors.textPrimary,
                         fontWeight: FontWeight.w500,
                         letterSpacing: 0,
                       ),
@@ -1047,7 +1047,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                       'نتيجتك',
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey[700],
+                        color: AppColors.textPrimary,
                         letterSpacing: 0,
                       ),
                     ),
@@ -1070,7 +1070,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                           ' / ${exam.questions.length}',
                           style: TextStyle(
                             fontSize: 20,
-                            color: Colors.grey[600],
+                            color: AppColors.textSecondary,
                             letterSpacing: 0,
                           ),
                         ),
@@ -1155,13 +1155,13 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 18, color: Colors.grey[600]),
+        Icon(icon, size: 18, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Text(
           '$label: ',
           style: TextStyle(
             fontSize: 13,
-            color: Colors.grey[700],
+            color: AppColors.textPrimary,
             fontWeight: FontWeight.w500,
             letterSpacing: 0,
           ),
@@ -1217,7 +1217,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
               style: TextStyle(
                 fontSize: 18,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
+                color: AppColors.textPrimary,
                 letterSpacing: 0,
               ),
               textAlign: TextAlign.center,
@@ -1227,7 +1227,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
               message,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
                 letterSpacing: 0,
               ),
               textAlign: TextAlign.center,
@@ -1266,7 +1266,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
               'اضغط على زر التحديث لعرض امتحاناتك',
               style: TextStyle(
                 fontSize: 16,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
                 letterSpacing: 0,
               ),
               textAlign: TextAlign.center,

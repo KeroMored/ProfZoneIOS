@@ -126,7 +126,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
                           Container(
                             padding: EdgeInsets.all(context.isMobile ? context.w(6) : context.w(5)),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.surface,
                               borderRadius: BorderRadius.circular(context.isMobile ? context.w(5) : context.w(4)),
                               boxShadow: [
                                 BoxShadow(
@@ -169,7 +169,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
                                           'النسبة المئوية',
                                           style: TextStyle(
                                             fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                                            color: Colors.grey[600],
+                                            color: AppColors.textSecondary,
                                             letterSpacing: 0,
                                           ),
                                         ),
@@ -227,7 +227,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
                           Container(
                             padding: EdgeInsets.all(context.isMobile ? context.w(5) : context.w(4)),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: AppColors.surface,
                               borderRadius: BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
                               boxShadow: [
                                 BoxShadow(
@@ -403,7 +403,7 @@ class _ExamResultScreenState extends State<ExamResultScreen> {
           label,
           style: TextStyle(
             fontSize: context.isMobile ? context.f(3) : context.f(2.5),
-            color: Colors.grey[600],
+            color: AppColors.textSecondary,
             letterSpacing: 0,
           ),
         ),

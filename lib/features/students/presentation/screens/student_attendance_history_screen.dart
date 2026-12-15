@@ -6,6 +6,7 @@ import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerListItem;
+import '../../../../config/theme/app_colors.dart';
 
 class StudentAttendanceHistoryScreen extends StatefulWidget {
   final String studentId;
@@ -541,7 +542,7 @@ class _StudentAttendanceHistoryScreenState
               margin: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
               padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
+                color: AppColors.surface.withValues(alpha: 0.2),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
                   color: Colors.white.withValues(alpha: 0.3),
@@ -593,7 +594,7 @@ class _StudentAttendanceHistoryScreenState
             style: TextStyle(
               fontSize: 18,
               fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+              color: AppColors.textPrimary,
             ),
           ),
           const SizedBox(height: 8),
@@ -601,7 +602,7 @@ class _StudentAttendanceHistoryScreenState
             'سجل حضورك سيظهر هنا',
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[600],
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -633,7 +634,7 @@ class _StudentAttendanceHistoryScreenState
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -723,7 +724,7 @@ class _StudentAttendanceHistoryScreenState
                                 'المدرس',
                                 style: TextStyle(
                                   fontSize: 11,
-                                  color: Colors.grey[700],
+                                  color: AppColors.textPrimary,
                                   fontWeight: FontWeight.w500,
                                   letterSpacing: 0,
                                 ),
@@ -812,7 +813,7 @@ class _StudentAttendanceHistoryScreenState
                   label,
                   style: TextStyle(
                     fontSize: 10,
-                    color: Colors.grey[700],
+                    color: AppColors.textPrimary,
                     fontWeight: FontWeight.w500,
                     letterSpacing: 0,
                   ),
