@@ -252,7 +252,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                                           style: TextStyle(
                                             fontSize: 48,
                                             fontWeight: FontWeight.w900,
-                                            color: Color(0xFF153d6e),
+                                            color: Color(0xFF12305C),
                                             fontFamily: 'Cairo',
                                             height: 1.2,
                                           ),
@@ -262,7 +262,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                                           style: TextStyle(
                                             fontSize: 48,
                                             fontWeight: FontWeight.w900,
-                                            color: Color(0xFFec8345),
+                                            color: Color(0xFFEF8A38),
                                             fontFamily: 'Cairo',
                                             height: 1.2,
                                           ),

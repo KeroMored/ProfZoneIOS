@@ -287,10 +287,10 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
             Container(
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                color: const Color(0xFFEF8A38).withValues(alpha: 0.1),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                  color: const Color(0xFFEF8A38).withValues(alpha: 0.3),
                 ),
               ),
               child: Row(
@@ -298,7 +298,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                   const Icon(
                     Icons.schedule_rounded,
                     size: 20,
-                    color: Color(0xFFF59E0B),
+                    color: Color(0xFFEF8A38),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -307,7 +307,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
-                        color: Color(0xFFF59E0B),
+                        color: Color(0xFFEF8A38),
                         letterSpacing: 0,
                       ),
                     ),
@@ -566,12 +566,12 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               padding: const EdgeInsets.all(12),
               decoration: BoxDecoration(
                 color: isCorrect
-                    ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                    ? const Color(0xFF28808A).withValues(alpha: 0.1)
                     : Colors.grey[100],
                 borderRadius: BorderRadius.circular(8),
                 border: Border.all(
                   color: isCorrect
-                      ? const Color(0xFF10B981)
+                      ? const Color(0xFF28808A)
                       : Colors.grey.shade300,
                   width: isCorrect ? 2 : 1,
                 ),
@@ -584,7 +584,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color:
-                          isCorrect ? const Color(0xFF10B981) : Colors.grey[300],
+                          isCorrect ? const Color(0xFF28808A) : Colors.grey[300],
                     ),
                     child: Center(
                       child: Text(
@@ -605,7 +605,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                       style: TextStyle(
                         fontSize: 14,
                         color: isCorrect
-                            ? const Color(0xFF10B981)
+                            ? const Color(0xFF28808A)
                             : Colors.grey[800],
                         letterSpacing: 0,
                       ),
@@ -614,7 +614,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                   if (isCorrect)
                     const Icon(
                       Icons.check_circle_rounded,
-                      color: Color(0xFF10B981),
+                      color: Color(0xFF28808A),
                       size: 20,
                     ),
                 ],
@@ -642,7 +642,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
       case ExamStatus.draft:
         return Colors.orange;
       case ExamStatus.published:
-        return const Color(0xFF10B981);
+        return const Color(0xFF28808A);
       case ExamStatus.archived:
         return Colors.grey;
     }

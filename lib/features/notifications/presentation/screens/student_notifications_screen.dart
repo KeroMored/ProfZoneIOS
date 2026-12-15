@@ -132,10 +132,10 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFFBFAF7),
       appBar: AppBar(
         toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        backgroundColor: const Color(0xFFec8345),
+        backgroundColor: const Color(0xFFEF8A38),
         elevation: 0,
         title: Text(
           'الإشعارات',
@@ -278,15 +278,15 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                 decoration: BoxDecoration(
                   gradient: LinearGradient(
                     colors: [
-                      const Color(0xFFec8345).withValues(alpha: 0.2),
-                      const Color(0xFFec8345).withValues(alpha: 0.1),
+                      const Color(0xFFEF8A38).withValues(alpha: 0.2),
+                      const Color(0xFFEF8A38).withValues(alpha: 0.1),
                     ],
                   ),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
                   Icons.notifications_active,
-                  color: Color(0xFFec8345),
+                  color: Color(0xFFEF8A38),
                   size: 24,
                 ),
               ),
@@ -317,7 +317,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
-                    color: const Color(0xFF1F2937),
+                    color: const Color(0xFF0F1E33),
                   ),
                 ),
               ),

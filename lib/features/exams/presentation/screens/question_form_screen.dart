@@ -85,7 +85,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             fontSize: context.isMobile ? context.f(5) : context.f(4.5),
             fontWeight: FontWeight.bold,
             letterSpacing: 0,
-            color: const Color(0xFF1F2937),
+            color: const Color(0xFF0F1E33),
           ),
         ),
         actions: [

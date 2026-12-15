@@ -212,7 +212,7 @@ class _ModernTeacherCard extends StatelessWidget {
                           Icon(
                             Icons.star,
                             size: context.w(3.5),
-                            color: const Color(0xFFFBBF24),
+                            color: const Color(0xFFFE9844),
                           ),
                           SizedBox(width: context.w(1)),
                           Text(

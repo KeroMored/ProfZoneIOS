@@ -5,12 +5,18 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../config/theme/app_theme.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../shared/widgets/buttons/animated_button.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
 import '../../data/models/user_model.dart';
 
+/// Sign-in — premium light.
+///
+/// One calm column: the mark, a greeting, a single white card that holds the
+/// Google action and the two student ways in, and a quiet note at the end.
+/// Behaviour is unchanged: same cubit calls, same routes.
 class LoginScreen extends StatelessWidget {
   const LoginScreen({super.key});
 
@@ -22,7 +28,6 @@ class LoginScreen extends StatelessWidget {
         child: BlocConsumer<AuthCubit, AuthState>(
           listener: (context, state) {
             if (state is AuthAuthenticated) {
-              // Auto redirect based on role
               if (state.user.role == UserRole.admin) {
                 context.go('/admin-dashboard');
               } else if (state.user.isTeacher) {
@@ -43,200 +48,251 @@ class LoginScreen extends StatelessWidget {
           builder: (context, state) {
             if (state is AuthLoading) {
               return Center(
-                child: CircularProgressIndicator(
-                  color: AppColors.primary,
-                ),
+                child: CircularProgressIndicator(color: AppColors.primary),
               );
             }
 
-            return Center(
-              child: SingleChildScrollView(
-                padding: EdgeInsets.all(context.w(5)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    // App Logo/Icon
-                    Container(
-                      width: context.isMobile ? context.w(30) : context.w(25),
-                      height: context.isMobile ? context.w(30) : context.w(25),
+            return SingleChildScrollView(
+              physics: const BouncingScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                context.w(5),
+                context.h(3),
+                context.w(5),
+                context.h(4),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Center(
+                    child: Container(
+                      width: context.w(20),
+                      height: context.w(20),
+                      padding: EdgeInsets.all(context.w(2.6)),
                       decoration: BoxDecoration(
-                        color: AppColors.primary.withOpacity(0.1),
-                        shape: BoxShape.circle,
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(context.w(6)),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: AppTheme.cardShadow,
                       ),
-                      child: Icon(
-                        Icons.school,
-                        size: context.isMobile ? context.icon(16) : context.icon(13),
-                        color: AppColors.primary,
+                      child: Image.asset(
+                        'assets/images/Logo.png',
+                        fit: BoxFit.contain,
                       ),
                     ),
-
-                    SizedBox(height: context.h(3)),
-
-                    // Welcome Text
-                    Text(
-                      'مرحباً بك',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
-                        fontSize: context.isMobile ? context.f(7) : context.f(6),
-                      ),
-                      textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: context.h(2.6)),
+                  Text(
+                    'أهلاً بيك',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontWeight: FontWeight.w800,
+                      color: AppColors.textPrimary,
+                      fontSize: context.f(7.4),
+                      height: 1.1,
+                      letterSpacing: 0,
                     ),
-
-                    SizedBox(height: context.h(1)),
-
-                    Text(
-                      'منصة ملوي التعليمية',
-                      style: TextStyle(
-                        color: AppColors.textSecondary,
-                        fontSize: context.isMobile ? context.f(4.5) : context.f(4),
-                      ),
-                      textAlign: TextAlign.center,
+                  ),
+                  SizedBox(height: context.h(0.7)),
+                  Text(
+                    'منصة ملوي التعليمية',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      color: AppColors.textSecondary,
+                      fontSize: context.f(3.6),
+                      letterSpacing: 0,
                     ),
+                  ),
+                  SizedBox(height: context.h(3.4)),
 
-                    SizedBox(height: context.h(5)),
-
-                    // Google Sign-In Button
-                    AnimatedButton(
-                      onPressed: () {
-                        context.read<AuthCubit>().signInWithGoogle();
-                      },
-                      label: 'تسجيل الدخول بحساب جوجل',
-                      icon: Icons.login,
-                      isLoading: state is AuthLoading,
-                      backgroundColor: AppColors.primary,
-                      foregroundColor: Colors.white,
-                      height: context.h(7),
+                  Container(
+                    padding: EdgeInsets.all(context.w(4.5)),
+                    decoration: BoxDecoration(
+                      color: AppColors.surface,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusXLarge),
+                      border: Border.all(color: AppColors.border),
+                      boxShadow: AppTheme.cardShadow,
                     ),
-
-                    SizedBox(height: context.h(3)),
-
-                    // Divider
-                    Row(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Expanded(child: Divider()),
-                        Padding(
-                          padding: EdgeInsets.symmetric(horizontal: context.w(4)),
-                          child: Text(
-                            'أو',
-                            style: TextStyle(
-                              color: AppColors.textSecondary,
-                              fontSize: context.isMobile ? context.f(4) : context.f(3.5),
+                        AnimatedButton(
+                          onPressed: () {
+                            context.read<AuthCubit>().signInWithGoogle();
+                          },
+                          label: 'الدخول بحساب جوجل',
+                          icon: Icons.login_rounded,
+                          isLoading: state is AuthLoading,
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          height: context.h(6.6),
+                        ),
+                        SizedBox(height: context.h(2.4)),
+                        Row(
+                          children: [
+                            const Expanded(child: Divider(color: AppColors.divider)),
+                            Padding(
+                              padding: EdgeInsets.symmetric(horizontal: context.w(3)),
+                              child: Text(
+                                'أو',
+                                style: TextStyle(
+                                  color: AppColors.hint,
+                                  fontSize: context.f(3.2),
+                                  letterSpacing: 0,
+                                ),
+                              ),
                             ),
+                            const Expanded(child: Divider(color: AppColors.divider)),
+                          ],
+                        ),
+                        SizedBox(height: context.h(1.6)),
+                        Text(
+                          'دخول الطلاب',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            fontSize: context.f(3.9),
+                            letterSpacing: 0,
                           ),
                         ),
-                        const Expanded(child: Divider()),
+                        SizedBox(height: context.h(1.4)),
+                        _OptionTile(
+                          icon: Icons.qr_code_scanner_rounded,
+                          title: 'مسح رمز QR',
+                          subtitle: 'امسح الكود اللي معاك وادخل على طول',
+                          onTap: () => context.push('/qr-scanner'),
+                        ),
+                        SizedBox(height: context.h(1.2)),
+                        _OptionTile(
+                          icon: Icons.pin_rounded,
+                          title: 'كود الطالب',
+                          subtitle: 'اكتب الكود بتاعك لو معندكش QR',
+                          onTap: () => context.push('/student-code-login'),
+                        ),
                       ],
                     ),
+                  ),
 
-                    SizedBox(height: context.h(3)),
+                  SizedBox(height: context.h(2.4)),
 
-                    // Student Login Options
-                    Text(
-                      'تسجيل دخول الطلاب',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                        fontSize: context.isMobile ? context.f(4.5) : context.f(4),
-                      ),
-                      textAlign: TextAlign.center,
+                  Container(
+                    padding: EdgeInsets.all(context.w(4)),
+                    decoration: BoxDecoration(
+                      color: AppColors.surfaceTint,
+                      borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
                     ),
-
-                    SizedBox(height: context.h(2)),
-
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        context.push('/qr-scanner');
-                      },
-                      icon: Icon(
-                        Icons.qr_code_scanner,
-                        size: context.isMobile ? context.icon(6) : context.icon(5),
-                      ),
-                      label: Text(
-                        'مسح رمز QR',
-                        style: TextStyle(
-                          fontSize: context.isMobile ? context.f(4) : context.f(3.5),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(
+                          Icons.info_outline_rounded,
+                          color: AppColors.accentDark,
+                          size: context.icon(4.6),
                         ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          vertical: context.isMobile ? context.h(2) : context.h(1.5),
-                        ),
-                        foregroundColor: AppColors.secondary,
-                        side: BorderSide(
-                          color: AppColors.secondary,
-                          width: context.w(0.5),
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: context.h(1.5)),
-
-                    OutlinedButton.icon(
-                      onPressed: () {
-                        context.push('/student-code-login');
-                      },
-                      icon: Icon(
-                        Icons.school,
-                        size: context.isMobile ? context.icon(6) : context.icon(5),
-                      ),
-                      label: Text(
-                        'كود الطالب',
-                        style: TextStyle(
-                          fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-                        ),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        padding: EdgeInsets.symmetric(
-                          vertical: context.isMobile ? context.h(2) : context.h(1.5),
-                        ),
-                        foregroundColor: AppColors.secondary,
-                        side: BorderSide(
-                          color: AppColors.secondary,
-                          width: context.w(0.5),
-                        ),
-                      ),
-                    ),
-
-                    SizedBox(height: context.h(5)),
-
-                    // Note for teachers
-                    Container(
-                      padding: EdgeInsets.all(context.w(4)),
-                      decoration: BoxDecoration(
-                        color: AppColors.info.withOpacity(0.1),
-                        borderRadius: BorderRadius.circular(context.w(3)),
-                        border: Border.all(
-                          color: AppColors.info.withOpacity(0.3),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(
-                            Icons.info_outline,
-                            color: AppColors.info,
-                            size: context.isMobile ? context.icon(5) : context.icon(4.5),
-                          ),
-                          SizedBox(width: context.w(2)),
-                          Expanded(
-                            child: Text(
-                              'للمعلمين: استخدم تسجيل الدخول بجوجل\nللطلاب: استخدم رمز QR أو كود الطالب',
-                              style: TextStyle(
-                                color: AppColors.info,
-                                fontSize: context.isMobile ? context.f(3.25) : context.f(2.8),
-                                   
-                                  ),
+                        SizedBox(width: context.w(2.4)),
+                        Expanded(
+                          child: Text(
+                            'المعلمين بيدخلوا بحساب جوجل. الطلاب بيدخلوا برمز QR أو بكود الطالب.',
+                            style: TextStyle(
+                              color: AppColors.accentDark,
+                              fontSize: context.f(3.2),
+                              height: 1.6,
+                              letterSpacing: 0,
                             ),
                           ),
-                        ],
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+}
+
+class _OptionTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+
+  const _OptionTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: context.w(3.4),
+            vertical: context.h(1.6),
+          ),
+          decoration: BoxDecoration(
+            color: AppColors.background,
+            borderRadius: BorderRadius.circular(AppTheme.radiusLarge),
+            border: Border.all(color: AppColors.border),
+          ),
+          child: Row(
+            children: [
+              Container(
+                width: context.w(11),
+                height: context.w(11),
+                decoration: BoxDecoration(
+                  color: AppColors.surfaceTint,
+                  borderRadius: BorderRadius.circular(context.w(3.4)),
+                ),
+                child: Icon(
+                  icon,
+                  color: AppColors.accentDark,
+                  size: context.icon(5.4),
+                ),
+              ),
+              SizedBox(width: context.w(3)),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        fontSize: context.f(3.7),
+                        letterSpacing: 0,
+                      ),
+                    ),
+                    SizedBox(height: context.h(0.3)),
+                    Text(
+                      subtitle,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: AppColors.textSecondary,
+                        fontSize: context.f(2.9),
+                        letterSpacing: 0,
                       ),
                     ),
                   ],
                 ),
               ),
-            );
-          },
+              Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: context.icon(3.4),
+                color: AppColors.hint,
+              ),
+            ],
+          ),
         ),
       ),
     );

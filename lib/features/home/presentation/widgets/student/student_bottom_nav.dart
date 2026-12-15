@@ -30,50 +30,40 @@ class StudentBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final double pillHeight = context.h(7.8);
+    final double sideMargin = context.w(4);
 
-    // NOTE: this sits in the Scaffold's bottomNavigationBar slot, which hands
-    // its child the full screen height as a maximum. Anything that expands
-    // (Center, Align without a factor, Expanded) therefore makes the bar take
-    // the whole screen and the pill ends up floating in the middle of the page.
-    // The pill must size itself to its own height, so no Center here.
+    // This widget sits in the Scaffold's bottomNavigationBar slot, which offers
+    // the full screen height as a maximum. Two rules keep it correct:
+    //  1. nothing that expands vertically (Center / Align without a factor),
+    //     or the bar takes the whole screen and the pill floats mid-page;
+    //  2. no width of its own beyond the padded screen width, or it runs off
+    //     the edge on a narrow phone.
+    // So: a plain Padding, a bounded Row, and a pill that fills the padded width.
     return Padding(
-      padding: EdgeInsets.fromLTRB(
-        context.w(4),
-        0,
-        context.w(4),
-        context.h(1.2),
-      ),
+      padding: EdgeInsets.fromLTRB(sideMargin, 0, sideMargin, context.h(1.2)),
       child: SafeArea(
         top: false,
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 560),
-              child: Container(
-                height: pillHeight,
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(pillHeight / 2),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: AppTheme.floatShadow,
+        child: Container(
+          height: pillHeight,
+          decoration: BoxDecoration(
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(pillHeight / 2),
+            border: Border.all(color: AppColors.border),
+            boxShadow: AppTheme.floatShadow,
+          ),
+          padding: EdgeInsets.symmetric(horizontal: context.w(1.5)),
+          child: Row(
+            children: List.generate(_items.length, (index) {
+              final isActive = index == currentIndex;
+              return Expanded(
+                child: _NavButton(
+                  item: _items[index],
+                  isActive: isActive,
+                  onTap: () => onTap(index),
                 ),
-                padding: EdgeInsets.symmetric(horizontal: context.w(1.5)),
-                child: Row(
-                  children: List.generate(_items.length, (index) {
-                    final isActive = index == currentIndex;
-                    return Expanded(
-                      child: _NavButton(
-                        item: _items[index],
-                        isActive: isActive,
-                        onTap: () => onTap(index),
-                      ),
-                    );
-                  }),
-                ),
-              ),
-            ),
-          ],
+              );
+            }),
+          ),
         ),
       ),
     );

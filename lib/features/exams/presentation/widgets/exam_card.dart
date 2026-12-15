@@ -89,7 +89,7 @@ class ExamCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 18,
                                 fontWeight: FontWeight.bold,
-                                color: Color(0xFF1F2937),
+                                color: Color(0xFF0F1E33),
                                 letterSpacing: 0,
                               ),
                               maxLines: 2,
@@ -161,13 +161,13 @@ class ExamCard extends StatelessWidget {
                       _buildInfoChip(
                         icon: Icons.help_outline_rounded,
                         label: '${exam.totalQuestions} سؤال',
-                        color: const Color(0xFF3B82F6),
+                        color: const Color(0xFF3E6E9E),
                       ),
                       const SizedBox(width: 12),
                       _buildInfoChip(
                         icon: Icons.groups_rounded,
                         label: '${exam.targetGroupIds.length} مجموعة',
-                        color: const Color(0xFF10B981),
+                        color: const Color(0xFF28808A),
                       ),
                     ],
                   ),
@@ -203,10 +203,10 @@ class ExamCard extends StatelessWidget {
                     Container(
                       padding: const EdgeInsets.all(12),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
+                        color: const Color(0xFFEF8A38).withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(12),
                         border: Border.all(
-                          color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
+                          color: const Color(0xFFEF8A38).withValues(alpha: 0.3),
                         ),
                       ),
                       child: Row(
@@ -214,7 +214,7 @@ class ExamCard extends StatelessWidget {
                           const Icon(
                             Icons.schedule_rounded,
                             size: 18,
-                            color: Color(0xFFF59E0B),
+                            color: Color(0xFFEF8A38),
                           ),
                           const SizedBox(width: 8),
                           Expanded(
@@ -223,7 +223,7 @@ class ExamCard extends StatelessWidget {
                               style: const TextStyle(
                                 fontSize: 13,
                                 fontWeight: FontWeight.w600,
-                                color: Color(0xFFF59E0B),
+                                color: Color(0xFFEF8A38),
                                 letterSpacing: 0,
                               ),
                             ),
@@ -248,7 +248,7 @@ class ExamCard extends StatelessWidget {
                         _buildStatChip(
                           icon: Icons.star_rounded,
                           label: '${exam.averageScore.toStringAsFixed(1)}%',
-                          color: const Color(0xFFF59E0B),
+                          color: const Color(0xFFEF8A38),
                         ),
                       ],
                     ),
@@ -275,11 +275,11 @@ class ExamCard extends StatelessWidget {
         break;
       case ExamStatus.published:
         if (exam.isAvailableNow) {
-          color = const Color(0xFF10B981);
+          color = const Color(0xFF28808A);
           text = 'متاح الآن';
           icon = Icons.check_circle_rounded;
         } else {
-          color = const Color(0xFF3B82F6);
+          color = const Color(0xFF3E6E9E);
           text = exam.statusMessage;
           icon = Icons.schedule_rounded;
         }

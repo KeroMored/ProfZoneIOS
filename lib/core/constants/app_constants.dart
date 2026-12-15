@@ -6,11 +6,11 @@ class AppConstants {
   static const String appVersion = '1.0.0';
 
   // App Colors - Brand Colors from Logo
-  static const Color primaryColor = Color(0xFF153d6e); // Deep Blue (أزرق غامق)
-  static const Color primaryLightColor = Color(0xFF2a5a8f); // Light Blue
-  static const Color primaryDarkColor = Color(0xFF0d2847); // Dark Blue
-  static const Color secondaryColor = Color(0xFFec8345); // Orange (برتقالي)
-  static const Color accentColor = Color(0xFF2f828d); // Teal (أخضر مزرق)
+  static const Color primaryColor = Color(0xFF12305C); // Deep Blue (أزرق غامق)
+  static const Color primaryLightColor = Color(0xFF1E4C86); // Light Blue
+  static const Color primaryDarkColor = Color(0xFF0A1E3C); // Dark Blue
+  static const Color secondaryColor = Color(0xFFEF8A38); // Orange (برتقالي)
+  static const Color accentColor = Color(0xFF28808A); // Teal (أخضر مزرق)
 
   // Pagination
   static const int pageSize = 20;

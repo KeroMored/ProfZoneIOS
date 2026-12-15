@@ -494,9 +494,9 @@ class _StudentAttendanceHistoryScreenState
     // إذا كانت الصفحة مستقلة، نضيف Scaffold مع AppBar
     if (widget.showAppBar) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: const Color(0xFFFBFAF7),
         appBar: AppBar(
-          backgroundColor: const Color(0xFFec8345),
+          backgroundColor: const Color(0xFFEF8A38),
           elevation: 0,
           title: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -668,7 +668,7 @@ class _StudentAttendanceHistoryScreenState
                           style: const TextStyle(
                             fontSize: 20,
                             fontWeight: FontWeight.bold,
-                            color: Color(0xFF1F2937),
+                            color: Color(0xFF0F1E33),
                             letterSpacing: 0,
                           ),
                           maxLines: 2,
@@ -690,13 +690,13 @@ class _StudentAttendanceHistoryScreenState
                         begin: Alignment.topRight,
                         end: Alignment.bottomLeft,
                         colors: [
-                          const Color(0xFFec8345).withValues(alpha: 0.1),
-                          const Color(0xFFec8345).withValues(alpha: 0.05),
+                          const Color(0xFFEF8A38).withValues(alpha: 0.1),
+                          const Color(0xFFEF8A38).withValues(alpha: 0.05),
                         ],
                       ),
                       borderRadius: BorderRadius.circular(14),
                       border: Border.all(
-                        color: const Color(0xFFec8345).withValues(alpha: 0.2),
+                        color: const Color(0xFFEF8A38).withValues(alpha: 0.2),
                         width: 1.5,
                       ),
                     ),
@@ -705,13 +705,13 @@ class _StudentAttendanceHistoryScreenState
                         Container(
                           padding: const EdgeInsets.all(10),
                           decoration: BoxDecoration(
-                            color: const Color(0xFFec8345).withValues(alpha: 0.2),
+                            color: const Color(0xFFEF8A38).withValues(alpha: 0.2),
                             borderRadius: BorderRadius.circular(12),
                           ),
                           child: const Icon(
                             Icons.person_rounded,
                             size: 22,
-                            color: Color(0xFFec8345),
+                            color: Color(0xFFEF8A38),
                           ),
                         ),
                         const SizedBox(width: 12),
@@ -734,7 +734,7 @@ class _StudentAttendanceHistoryScreenState
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.bold,
-                                  color: Color(0xFF1F2937),
+                                  color: Color(0xFF0F1E33),
                                   letterSpacing: 0,
                                 ),
                                 maxLines: 1,
@@ -757,7 +757,7 @@ class _StudentAttendanceHistoryScreenState
                           icon: Icons.calendar_today_rounded,
                           label: 'تاريخ الحصة',
                           value: dateFormat.format(sessionDate),
-                          color: const Color(0xFF3B82F6),
+                          color: const Color(0xFF3E6E9E),
                         ),
                       ),
                       const SizedBox(width: 12),
@@ -766,7 +766,7 @@ class _StudentAttendanceHistoryScreenState
                           icon: Icons.access_time_rounded,
                           label: 'وقت الحضور',
                           value: timeFormat.format(markedAt),
-                          color: const Color(0xFF10B981),
+                          color: const Color(0xFF28808A),
                         ),
                       ),
                     ],
@@ -846,22 +846,22 @@ class _StudentAttendanceHistoryScreenState
 
     switch (status.toLowerCase()) {
       case 'present':
-        color = const Color(0xFF10B981);
+        color = const Color(0xFF28808A);
         text = 'حاضر';
         icon = Icons.check_circle_rounded;
         break;
       case 'absent':
-        color = const Color(0xFFEF4444);
+        color = const Color(0xFFCE4B3F);
         text = 'غائب';
         icon = Icons.cancel_rounded;
         break;
       case 'late':
-        color = const Color(0xFFF59E0B);
+        color = const Color(0xFFEF8A38);
         text = 'متأخر';
         icon = Icons.schedule_rounded;
         break;
       case 'excused':
-        color = const Color(0xFF3B82F6);
+        color = const Color(0xFF3E6E9E);
         text = 'بعذر';
         icon = Icons.info_rounded;
         break;
