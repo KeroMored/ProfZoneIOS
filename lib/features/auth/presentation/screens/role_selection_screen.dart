@@ -100,7 +100,11 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
-         color: Colors.white
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFFFBFAF7), Color(0xFFF2F7F7)],
+          ),
         ),
         child: Stack(
           children: [
@@ -209,7 +213,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                                 width: 140,
                                 height: 140,
                                 decoration: BoxDecoration(
-                                  color: Colors.white,
+                                  color: AppColors.surface,
                                   borderRadius: BorderRadius.circular(32),
                                   boxShadow: [
                                     BoxShadow(
@@ -278,7 +282,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
                                     '🏆 احلم… 💡 اسعى… 💪 انجح',
                                     style: TextStyle(
                                       fontSize: 18,
-                                      color: Colors.grey[700],
+                                      color: AppColors.textPrimary,
                                       fontWeight: FontWeight.w600,
                                       height: 1.5,
                                     ),
@@ -489,7 +493,7 @@ class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderState
           child: Container(
             width: double.infinity,
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
                 BoxShadow(
@@ -574,7 +578,7 @@ class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderState
                           widget.subtitle,
                           style: TextStyle(
                             fontSize: 14,
-                            color: Colors.grey[600],
+                            color: AppColors.textSecondary,
                             fontWeight: FontWeight.w500,
                           ),
                           textAlign: TextAlign.center,

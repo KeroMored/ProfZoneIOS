@@ -56,7 +56,7 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: Text(_isEditMode ? 'تعديل بيانات الطالب' : 'إضافة طالب جديد'),
         elevation: 0,

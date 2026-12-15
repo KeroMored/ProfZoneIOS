@@ -3,6 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'add_single_student_screen.dart';
 import 'import_excel_students_screen.dart';
 import 'link_existing_student_screen.dart';
+import '../../../../config/theme/app_colors.dart';
 
 /// صفحة اختيار طريقة إضافة الطالب
 /// - إضافة طالب جديد
@@ -49,7 +50,7 @@ class AddStudentMethodSelectionScreen extends StatelessWidget {
                   'يمكنك إضافة طالب جديد أو ربط طالب موجود',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -177,7 +178,7 @@ class AddStudentMethodSelectionScreen extends StatelessWidget {
                       subtitle,
                       style: TextStyle(
                         fontSize: 14,
-                        color: Colors.grey[600],
+                        color: AppColors.textSecondary,
                       ),
                     ),
                   ],

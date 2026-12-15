@@ -197,7 +197,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
-                  color: Colors.white.withOpacity(0.2),
+                  color: AppColors.surface.withOpacity(0.2),
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Icon(
@@ -251,7 +251,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -357,7 +357,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
                   DateFormat('EEEE, MMM d, y - h:mm a').format(homework.deadline),
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[700],
+                    color: AppColors.textPrimary,
                   ),
                 ),
               ],
@@ -373,7 +373,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
       margin: const EdgeInsets.all(16),
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -446,13 +446,13 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
                             _formatFileSize(attachment.size),
                             style: TextStyle(
                               fontSize: 12,
-                              color: Colors.grey[600],
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
                       ),
                     ),
-                    Icon(Icons.open_in_new, size: 20, color: Colors.grey[600]),
+                    Icon(Icons.open_in_new, size: 20, color: AppColors.textSecondary),
                   ],
                 ),
               ),
@@ -547,7 +547,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
       margin: const EdgeInsets.symmetric(horizontal: 16),
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -624,7 +624,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
             '${homework.totalAssigned > 0 ? ((homework.completedCount / homework.totalAssigned) * 100).toStringAsFixed(0) : 0}% Completion Rate',
             style: TextStyle(
               fontSize: 12,
-              color: Colors.grey[600],
+              color: AppColors.textSecondary,
             ),
           ),
         ],
@@ -650,7 +650,7 @@ class _HomeworkDetailScreenState extends State<HomeworkDetailScreen> {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey[600],
+            color: AppColors.textSecondary,
           ),
         ),
       ],

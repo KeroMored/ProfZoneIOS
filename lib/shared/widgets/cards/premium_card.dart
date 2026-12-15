@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../../../core/utils/responsive_helper.dart';
+import '../../../config/theme/app_colors.dart';
 
 /// Premium card with hover effects, animations, and depth
 class PremiumCard extends StatefulWidget {
@@ -192,7 +193,7 @@ class GlassCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return PremiumCard(
       onTap: onTap,
-      backgroundColor: Colors.white.withOpacity(opacity),
+      backgroundColor: AppColors.background.withOpacity(opacity),
       child: child,
     );
   }

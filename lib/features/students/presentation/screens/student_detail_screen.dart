@@ -224,14 +224,14 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   Icon(
                     Icons.school,
                     size: 18,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                   ),
                   const SizedBox(width: 6),
                   Text(
                     student.grade,
                     style: TextStyle(
                       fontSize: 15,
-                      color: Colors.grey[700],
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -272,7 +272,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                     children: [
                       Icon(
                         Icons.group_outlined,
-                        color: Colors.grey[600],
+                        color: AppColors.textSecondary,
                         size: 24,
                       ),
                       const SizedBox(width: 12),
@@ -291,7 +291,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                     'الطالب غير مضاف لأي مجموعة حالياً',
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -399,7 +399,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                                   grade,
                                   style: TextStyle(
                                     fontSize: 13,
-                                    color: Colors.grey[600],
+                                    color: AppColors.textSecondary,
                                   ),
                                 ),
                               ],
@@ -463,7 +463,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               Container(
                 padding: const EdgeInsets.all(20),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: AppColors.surface,
                   borderRadius: BorderRadius.circular(12),
                   border: Border.all(color: Colors.grey[300]!, width: 2),
                 ),
@@ -471,7 +471,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                   data: qrData,
                   version: QrVersions.auto,
                   size: 200,
-                  backgroundColor: Colors.white,
+                  backgroundColor: AppColors.background,
                   errorCorrectionLevel: QrErrorCorrectLevel.H,
                 ),
               ),
@@ -536,7 +536,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 'امسح QR Code للتحضير السريع',
                 style: TextStyle(
                   fontSize: 13,
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                 ),
                 textAlign: TextAlign.center,
               ),
@@ -659,7 +659,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -669,7 +669,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -737,7 +737,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 12),
         Expanded(
           child: Column(
@@ -747,7 +747,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 label,
                 style: TextStyle(
                   fontSize: 12,
-                  color: Colors.grey[600],
+                  color: AppColors.textSecondary,
                 ),
               ),
               const SizedBox(height: 4),
@@ -775,7 +775,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
             Icon(
               Icons.error_outline,
               size: 80,
-              color: Colors.red[300],
+              color: AppColors.error,
             ),
             const SizedBox(height: 16),
             const Text(
@@ -790,7 +790,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               error,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
               ),
               textAlign: TextAlign.center,
             ),
@@ -825,7 +825,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
               'تم حذف بيانات هذا الطالب',
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
               ),
             ),
           ],

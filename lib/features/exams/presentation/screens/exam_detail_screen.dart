@@ -41,7 +41,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
         toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
         leading: IconButton(
@@ -157,7 +157,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         boxShadow: [
           BoxShadow(
@@ -247,7 +247,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
+                color: AppColors.textPrimary,
                 letterSpacing: 0,
               ),
             ),
@@ -325,7 +325,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
+        Icon(icon, size: 20, color: AppColors.textSecondary),
         const SizedBox(width: 8),
         Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -334,7 +334,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               label,
               style: TextStyle(
                 fontSize: 12,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
                 letterSpacing: 0,
               ),
             ),
@@ -373,7 +373,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               '${_exam.questions.length} سؤال',
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
                 letterSpacing: 0,
               ),
             ),
@@ -400,7 +400,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(40),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
       ),
       child: Center(
@@ -416,7 +416,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               'لا توجد أسئلة بعد',
               style: TextStyle(
                 fontSize: 16,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
                 letterSpacing: 0,
               ),
             ),
@@ -443,7 +443,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(12),
         boxShadow: [
           BoxShadow(
@@ -592,7 +592,7 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                         style: TextStyle(
                           fontSize: 12,
                           fontWeight: FontWeight.bold,
-                          color: isCorrect ? Colors.white : Colors.grey[700],
+                          color: isCorrect ? Colors.white : AppColors.textPrimary,
                           letterSpacing: 0,
                         ),
                       ),

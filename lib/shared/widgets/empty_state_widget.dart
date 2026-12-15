@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/utils/responsive_helper.dart';
+import '../../config/theme/app_colors.dart';
 
 class EmptyStateWidget extends StatelessWidget {
   final IconData icon;
@@ -44,7 +45,7 @@ class EmptyStateWidget extends StatelessWidget {
               Text(
                 message!,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                       fontSize: context.f(3.5),
                     ),
                 textAlign: TextAlign.center,

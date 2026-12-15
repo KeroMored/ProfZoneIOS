@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../config/theme/app_colors.dart';
 
 /// Mixin for implementing pagination on any screen
 /// Usage:
@@ -117,7 +118,7 @@ mixin PaginationMixin<T extends StatefulWidget> on State<T> {
                 const SizedBox(height: 16),
                 Text(
                   'لا توجد بيانات',
-                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
+                  style: TextStyle(fontSize: 16, color: AppColors.textSecondary),
                 ),
               ],
             ),

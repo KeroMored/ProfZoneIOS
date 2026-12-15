@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../core/utils/responsive_helper.dart';
+import '../../config/theme/app_colors.dart';
 
 class ErrorStateWidget extends StatelessWidget {
   final String message;
@@ -24,7 +25,7 @@ class ErrorStateWidget extends StatelessWidget {
             Icon(
               Icons.error_outline,
               size: context.icon(20),
-              color: Colors.red[300],
+              color: AppColors.error,
             ),
             SizedBox(height: context.spacing.xl),
             Text(
@@ -39,7 +40,7 @@ class ErrorStateWidget extends StatelessWidget {
             Text(
               message,
               style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                     fontSize: context.f(3.5),
                   ),
               textAlign: TextAlign.center,

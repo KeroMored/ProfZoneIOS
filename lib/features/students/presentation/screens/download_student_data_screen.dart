@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../core/services/student_export_service.dart';
 import '../../../groups/data/models/group_model.dart';
+import '../../../../config/theme/app_colors.dart';
 
 /// شاشة تحميل بيانات الطلاب
 /// تسمح باختيار مجموعات متعددة وتصديرها كـ Excel أو PDF
@@ -119,7 +120,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
           children: [
             Icon(
               icon,
-              color: isSelected ? color : Colors.grey[600],
+              color: isSelected ? color : AppColors.textSecondary,
               size: 24,
             ),
             const SizedBox(width: 8),
@@ -128,7 +129,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
               style: TextStyle(
                 fontSize: 14,
                 fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
-                color: isSelected ? color : Colors.grey[700],
+                color: isSelected ? color : AppColors.textPrimary,
               ),
             ),
           ],
@@ -158,11 +159,11 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                  Icon(Icons.error_outline, size: 64, color: AppColors.error),
                   const SizedBox(height: 16),
                   Text(
                     'حدث خطأ في تحميل المجموعات',
-                    style: TextStyle(color: Colors.grey[700]),
+                    style: TextStyle(color: AppColors.textPrimary),
                   ),
                 ],
               ),
@@ -186,7 +187,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey[700],
+                      color: AppColors.textPrimary,
                     ),
                   ),
                 ],
@@ -255,7 +256,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
                     '${group.studentCount} طالب',
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                   ),
                   secondary: CircleAvatar(
@@ -314,7 +315,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         boxShadow: [
           BoxShadow(
             color: Colors.black.withValues(alpha: 0.05),
@@ -333,7 +334,7 @@ class _DownloadStudentDataScreenState extends State<DownloadStudentDataScreen> {
                   'تم تحديد ${_selectedGroupIds.length} مجموعة',
                   style: TextStyle(
                     fontSize: 14,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ),

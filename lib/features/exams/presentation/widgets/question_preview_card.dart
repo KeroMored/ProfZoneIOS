@@ -29,7 +29,7 @@ class QuestionPreviewCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
         border: Border.all(color: Colors.grey[200]!),
         boxShadow: [
@@ -208,7 +208,7 @@ class QuestionPreviewCard extends StatelessWidget {
                         child: Text(
                           labels[index],
                           style: TextStyle(
-                            color: isCorrect ? Colors.white : Colors.grey[700],
+                            color: isCorrect ? Colors.white : AppColors.textPrimary,
                             fontWeight: FontWeight.bold,
                             fontSize: 13,
                             letterSpacing: 0,

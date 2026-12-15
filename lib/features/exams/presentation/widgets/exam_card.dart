@@ -26,7 +26,7 @@ class ExamCard extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.only(bottom: 16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -190,7 +190,7 @@ class ExamCard extends StatelessWidget {
                           '+ ${exam.targetGroupNames.length - 3} مجموعات أخرى',
                           style: TextStyle(
                             fontSize: 12,
-                            color: Colors.grey[600],
+                            color: AppColors.textSecondary,
                             letterSpacing: 0,
                           ),
                         ),

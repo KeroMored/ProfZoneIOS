@@ -5,6 +5,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/homework_model.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class HomeworkCard extends StatelessWidget {
   final HomeworkModel homework;
@@ -121,7 +122,7 @@ class HomeworkCard extends StatelessWidget {
               Text(
                 homework.description,
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                      color: Colors.grey[700],
+                      color: AppColors.textPrimary,
                     ),
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
@@ -136,7 +137,7 @@ class HomeworkCard extends StatelessWidget {
                         ? Colors.red
                         : isDueSoon
                             ? Colors.orange
-                            : Colors.grey[600],
+                            : AppColors.textSecondary,
                   ),
                   const SizedBox(width: 4),
                   Text(
@@ -147,7 +148,7 @@ class HomeworkCard extends StatelessWidget {
                           ? Colors.red
                           : isDueSoon
                               ? Colors.orange
-                              : Colors.grey[600],
+                              : AppColors.textSecondary,
                       fontWeight: isOverdue || isDueSoon ? FontWeight.bold : null,
                     ),
                   ),
@@ -330,7 +331,7 @@ class HomeworkCard extends StatelessWidget {
           label,
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey[600],
+            color: AppColors.textSecondary,
           ),
         ),
       ],

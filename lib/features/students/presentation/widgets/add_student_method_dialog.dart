@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class AddStudentMethodDialog extends StatelessWidget {
   final VoidCallback onAddSingle;
@@ -64,7 +65,7 @@ class AddStudentMethodDialog extends StatelessWidget {
               'اختر طريقة إضافة الطلاب',
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[600],
+                color: AppColors.textSecondary,
               ),
             ),
             
@@ -144,7 +145,7 @@ class AddStudentMethodDialog extends StatelessWidget {
               icon: const Icon(Icons.download, size: 18),
               label: const Text('تحميل نموذج Excel'),
               style: TextButton.styleFrom(
-                foregroundColor: Colors.grey[600],
+                foregroundColor: AppColors.textSecondary,
               ),
             ),
           ],
@@ -206,7 +207,7 @@ class AddStudentMethodDialog extends StatelessWidget {
                     subtitle,
                     style: TextStyle(
                       fontSize: 13,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],

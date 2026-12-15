@@ -44,7 +44,7 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('ربط طالب موجود'),
         elevation: 0,
@@ -212,7 +212,7 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
                         'سيتم ربطه بحسابك',
                         style: TextStyle(
                           fontSize: 13,
-                          color: Colors.grey[600],
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -250,7 +250,7 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
             label,
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[600],
+              color: AppColors.textSecondary,
               fontWeight: FontWeight.w500,
             ),
           ),

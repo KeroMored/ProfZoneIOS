@@ -3,6 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/homework_submission_model.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class SubmissionCard extends StatelessWidget {
   final HomeworkSubmissionModel submission;
@@ -49,7 +50,7 @@ class SubmissionCard extends StatelessWidget {
                         'Code: ${submission.studentCode}',
                         style: TextStyle(
                           fontSize: 12,
-                          color: Colors.grey[600],
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -220,7 +221,7 @@ class SubmissionCard extends StatelessWidget {
           DateFormat('MMM d, h:mm a').format(time),
           style: TextStyle(
             fontSize: 12,
-            color: Colors.grey[600],
+            color: AppColors.textSecondary,
           ),
         ),
       ],

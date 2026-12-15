@@ -6,6 +6,7 @@ import 'package:timeago/timeago.dart' as timeago;
 import '../../../../core/di/injection.dart';
 import '../cubit/qr_login_cubit.dart';
 import '../cubit/qr_login_state.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class DeviceManagementScreen extends StatelessWidget {
   final String studentId;
@@ -43,7 +44,7 @@ class DeviceManagementScreen extends StatelessWidget {
                     Icon(
                       Icons.error_outline,
                       size: 64,
-                      color: Colors.red[300],
+                      color: AppColors.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -84,7 +85,7 @@ class DeviceManagementScreen extends StatelessWidget {
                       Text(
                         'You haven\'t bound any devices yet',
                         style: TextStyle(
-                          color: Colors.grey[600],
+                          color: AppColors.textSecondary,
                         ),
                       ),
                     ],
@@ -132,7 +133,7 @@ class DeviceManagementScreen extends StatelessWidget {
                             Text(
                               device.deviceModel,
                               style: TextStyle(
-                                color: Colors.grey[600],
+                                color: AppColors.textSecondary,
                                 fontSize: 14,
                               ),
                             ),

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class QRScannerOverlay extends StatelessWidget {
   const QRScannerOverlay({super.key});
@@ -27,7 +28,7 @@ class QRScannerOverlay extends StatelessWidget {
                   height: context.w(75),
                   width: context.w(75),
                   decoration: BoxDecoration(
-                    color: Colors.white,
+                    color: AppColors.surface,
                     borderRadius: BorderRadius.circular(context.w(6)),
                   ),
                 ),

@@ -708,7 +708,7 @@ class _FeaturedCard extends StatelessWidget {
                   vertical: context.h(0.5),
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.white.withValues(alpha: 0.92),
+                  color: AppColors.surface.withValues(alpha: 0.92),
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Row(

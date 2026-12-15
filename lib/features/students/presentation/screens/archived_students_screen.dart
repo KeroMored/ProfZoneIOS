@@ -4,6 +4,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../data/models/student_model.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerStudentCard;
+import '../../../../config/theme/app_colors.dart';
 
 class ArchivedStudentsScreen extends StatelessWidget {
   final String teacherId;
@@ -46,7 +47,7 @@ class ArchivedStudentsScreen extends StatelessWidget {
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+                  Icon(Icons.error_outline, size: 64, color: AppColors.error),
                   const SizedBox(height: 16),
                   const Text('حدث خطأ في تحميل الطلاب'),
                 ],
@@ -78,7 +79,7 @@ class ArchivedStudentsScreen extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 18,
                       fontWeight: FontWeight.bold,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -132,14 +133,14 @@ class ArchivedStudentsScreen extends StatelessWidget {
                           Icon(
                             Icons.phone,
                             size: 14,
-                            color: Colors.grey[600],
+                            color: AppColors.textSecondary,
                           ),
                           const SizedBox(width: 4),
                           Text(
                             student.phone,
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[600],
+                              color: AppColors.textSecondary,
                             ),
                           ),
                         ],
@@ -150,14 +151,14 @@ class ArchivedStudentsScreen extends StatelessWidget {
                         Icon(
                           Icons.school,
                           size: 14,
-                          color: Colors.grey[600],
+                          color: AppColors.textSecondary,
                         ),
                         const SizedBox(width: 4),
                         Text(
                           student.grade,
                           style: TextStyle(
                             fontSize: 13,
-                            color: Colors.grey[600],
+                            color: AppColors.textSecondary,
                           ),
                         ),
                       ],

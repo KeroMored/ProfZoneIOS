@@ -6,6 +6,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import '../../../../core/di/injection.dart';
 import '../cubit/qr_login_cubit.dart';
 import '../cubit/qr_login_state.dart';
+import '../../../../config/theme/app_colors.dart';
 
 class StudentQRDisplayScreen extends StatelessWidget {
   final String studentId;
@@ -47,7 +48,7 @@ class StudentQRDisplayScreen extends StatelessWidget {
                     Icon(
                       Icons.error_outline,
                       size: 64,
-                      color: Colors.red[300],
+                      color: AppColors.error,
                     ),
                     const SizedBox(height: 16),
                     Text(
@@ -126,7 +127,7 @@ class StudentQRDisplayScreen extends StatelessWidget {
                             Container(
                               padding: const EdgeInsets.all(16),
                               decoration: BoxDecoration(
-                                color: Colors.white,
+                                color: AppColors.surface,
                                 borderRadius: BorderRadius.circular(16),
                                 border: Border.all(
                                   color: Colors.grey[300]!,
@@ -137,7 +138,7 @@ class StudentQRDisplayScreen extends StatelessWidget {
                                 data: state.qrCode.qrData,
                                 version: QrVersions.auto,
                                 size: 250,
-                                backgroundColor: Colors.white,
+                                backgroundColor: AppColors.background,
                               ),
                             ),
                             const SizedBox(height: 24),

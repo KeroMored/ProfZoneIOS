@@ -135,7 +135,7 @@ class _StudentCodeLoginScreenState extends State<StudentCodeLoginScreen> with Si
                                   alignment: Alignment.centerLeft,
                                   child: Container(
                                     decoration: BoxDecoration(
-                                      color: Colors.white.withValues(alpha: 0.15),
+                                      color: AppColors.surface.withValues(alpha: 0.15),
                                       borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: IconButton(
@@ -153,7 +153,7 @@ class _StudentCodeLoginScreenState extends State<StudentCodeLoginScreen> with Si
                                     width: 120,
                                     height: 120,
                                     decoration: BoxDecoration(
-                                      color: Colors.white,
+                                      color: AppColors.surface,
                                       shape: BoxShape.circle,
                                       boxShadow: [
                                         BoxShadow(
@@ -204,7 +204,7 @@ class _StudentCodeLoginScreenState extends State<StudentCodeLoginScreen> with Si
                                 Container(
                                   padding: const EdgeInsets.all(28),
                                   decoration: BoxDecoration(
-                                    color: Colors.white,
+                                    color: AppColors.surface,
                                     borderRadius: BorderRadius.circular(24),
                                     boxShadow: [
                                       BoxShadow(
@@ -265,7 +265,7 @@ class _StudentCodeLoginScreenState extends State<StudentCodeLoginScreen> with Si
                                                     'البقاء متصلاً على هذا الجهاز',
                                                     style: TextStyle(
                                                       fontSize: 13,
-                                                      color: Colors.grey[600],
+                                                      color: AppColors.textSecondary,
                                                     ),
                                                   ),
                                                 ],

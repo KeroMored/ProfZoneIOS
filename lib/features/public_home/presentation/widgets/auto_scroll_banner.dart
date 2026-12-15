@@ -246,7 +246,7 @@ class _BannerCard extends StatelessWidget {
                               vertical: AppSpacing.xxs,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.2),
+                              color: AppColors.surface.withValues(alpha: 0.2),
                               borderRadius: BorderRadius.circular(AppRadius.xs),
                             ),
                             child: Text(

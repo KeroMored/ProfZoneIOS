@@ -44,7 +44,7 @@ class _ExamsListScreenState extends State<ExamsListScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
         elevation: 0,
         toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
         title: Text(
@@ -65,7 +65,7 @@ class _ExamsListScreenState extends State<ExamsListScreen>
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,
           labelStyle: TextStyle(
             fontWeight: FontWeight.bold,
@@ -294,7 +294,7 @@ class _ExamsTabState extends State<_ExamsTab>
                   _getEmptyMessage(),
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                   ),
                 ),
               ],

@@ -356,7 +356,7 @@ class _QRLoginScreenState extends State<QRLoginScreen> with WidgetsBindingObserv
                                       icon: const Icon(Icons.arrow_back),
                                       label: const Text('رجوع'),
                                       style: ElevatedButton.styleFrom(
-                                        backgroundColor: Colors.grey[700],
+                                        backgroundColor: AppColors.textPrimary,
                                         padding: const EdgeInsets.symmetric(
                                           horizontal: 24,
                                           vertical: 12,

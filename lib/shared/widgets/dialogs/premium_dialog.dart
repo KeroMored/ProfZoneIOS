@@ -275,7 +275,7 @@ class LoadingDialog {
           child: Container(
             padding: EdgeInsets.all(context.spacing.xl),
             decoration: BoxDecoration(
-              color: Colors.white,
+              color: AppColors.surface,
               borderRadius: BorderRadius.circular(context.w(4)),
             ),
             child: Column(

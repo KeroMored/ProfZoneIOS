@@ -40,7 +40,7 @@ class _GuestRegisterScreenState extends State<GuestRegisterScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.transparent,
         elevation: 0,
@@ -92,7 +92,7 @@ class _GuestRegisterScreenState extends State<GuestRegisterScreen> {
                       : 'لمشاهدة الفيديوهات التعليمية',
                   style: TextStyle(
                     fontSize: 16,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                   ),
                   textAlign: TextAlign.center,
                 ),
@@ -217,7 +217,7 @@ class _GuestRegisterScreenState extends State<GuestRegisterScreen> {
                   'بالتسجيل، أنت توافق على استخدام بياناتك لتحسين تجربتك التعليمية',
                   style: TextStyle(
                     fontSize: 12,
-                    color: Colors.grey[600],
+                    color: AppColors.textSecondary,
                     height: 1.4,
                   ),
                   textAlign: TextAlign.center,

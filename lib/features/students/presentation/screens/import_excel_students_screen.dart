@@ -37,7 +37,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
         title: const Text('استيراد من Excel'),
         elevation: 0,
@@ -183,7 +183,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
               text,
               style: TextStyle(
                 fontSize: 14,
-                color: Colors.grey[700],
+                color: AppColors.textPrimary,
               ),
             ),
           ),
@@ -220,7 +220,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
               style: TextStyle(
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
+                color: AppColors.textPrimary,
               ),
             ),
             const SizedBox(height: 8),
@@ -278,7 +278,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
                     _getFileSize(_selectedFile!),
                     style: TextStyle(
                       fontSize: 14,
-                      color: Colors.grey[600],
+                      color: AppColors.textSecondary,
                     ),
                   ),
                 ],
@@ -351,7 +351,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
                 style: TextStyle(
                   fontSize: 14,
                   fontWeight: FontWeight.bold,
-                  color: Colors.grey[700],
+                  color: AppColors.textPrimary,
                 ),
               ),
               const SizedBox(height: 8),
@@ -371,7 +371,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
                             error,
                             style: TextStyle(
                               fontSize: 13,
-                              color: Colors.grey[700],
+                              color: AppColors.textPrimary,
                             ),
                           ),
                         ),
@@ -411,7 +411,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
             label,
             style: TextStyle(
               fontSize: 14,
-              color: Colors.grey[700],
+              color: AppColors.textPrimary,
             ),
           ),
           Text(
