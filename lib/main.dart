@@ -86,7 +86,7 @@ void main() async {
     // 🔔 Auto-subscribe to FCM topics if user is logged in
     await _autoSubscribeToFCMTopics();
     
-    // Enable Firestore offline persistence for better UX
+    // ✅ Enable Firestore offline persistence for better UX
     FirebaseFirestore.instance.settings = const Settings(
       persistenceEnabled: true,
       cacheSizeBytes: Settings.CACHE_SIZE_UNLIMITED,

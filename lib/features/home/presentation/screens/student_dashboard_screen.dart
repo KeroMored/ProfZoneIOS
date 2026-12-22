@@ -4,12 +4,13 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // ✅ For SystemNavigator
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:qr_flutter/qr_flutter.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:cloud_firestore/cloud_firestore.dart'; // Still needed for _loadParentPhone
 
 import '../../../../config/theme/app_colors.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerSettingsCard;
+import '../../../../shared/widgets/notifications/optimized_notification_bell.dart'; // ✅ Optimized notification bell
 import '../../../auth/data/models/user_model.dart';
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
@@ -376,73 +377,25 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
     );
   }
 
-  /// 🔔 Build notification bell icon with badge
+  /// 🔔 Build notification bell icon with badge (Optimized with polling)
   Widget _buildNotificationBell(BuildContext context) {
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('user_notifications')
-          .doc(widget.studentId)
-          .collection('notifications')
-          .where('isRead', isEqualTo: false)
-          .limit(50) // ✅ Limit notifications for badge (enough for display)
-          .snapshots(),
-      builder: (context, snapshot) {
-        final unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
-
-        return Stack(
-          children: [
-            IconButton(
-              icon: Icon(
-                Icons.notifications,
-                color: AppColors.primary,
-                size: context.isMobile ? context.icon(6) : context.icon(5),
-              ),
-              onPressed: () {
-                print('🔔 Notification bell pressed for student: ${widget.studentId}');
-                Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (context) => StudentNotificationsScreen(
-                      studentId: widget.studentId,
-                    ),
-                  ),
-                ).then((_) {
-                  print('✅ Returned from notifications screen');
-                });
-              },
+    return OptimizedNotificationBell(
+      userId: widget.studentId,
+      userName: widget.studentName,
+      userRole: UserRole.student,
+      iconSize: context.isMobile ? context.icon(6) : context.icon(5),
+      onPressed: () {
+        print('🔔 Notification bell pressed for student: ${widget.studentId}');
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => StudentNotificationsScreen(
+              studentId: widget.studentId,
             ),
-            if (unreadCount > 0)
-              Positioned(
-                right: context.w(2),
-                top: context.h(1),
-                child: Container(
-                  padding: EdgeInsets.all(context.w(1)),
-                  decoration: BoxDecoration(
-                    color: Colors.red,
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: Colors.white,
-                      width: context.w(0.5),
-                    ),
-                  ),
-                  constraints: BoxConstraints(
-                    minWidth: context.w(5),
-                    minHeight: context.w(5),
-                  ),
-                  child: Center(
-                    child: Text(
-                      unreadCount > 99 ? '99+' : '$unreadCount',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: context.f(2.5),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-              ),
-          ],
-        );
+          ),
+        ).then((_) {
+          print('✅ Returned from notifications screen');
+        });
       },
     );
   }

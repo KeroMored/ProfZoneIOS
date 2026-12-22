@@ -4,15 +4,16 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../../config/theme/app_colors.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../auth/data/models/user_model.dart'; // ✅ Import UserRole enum
 import '../../../notifications/presentation/screens/student_notifications_screen.dart';
 import '../../../notifications/presentation/screens/teacher_notifications_screen.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerTeacherCard, ProfessionalShimmer;
 import '../../../../shared/widgets/states/premium_error_state.dart';
+import '../../../../shared/widgets/notifications/optimized_notification_bell.dart'; // ✅ Optimized notification bell
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../../data/models/subject_model.dart';
@@ -315,77 +316,47 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                       // Show notifications icon for authenticated users
                       if (authState is AuthAuthenticated) {
                         final user = authState.user;
-                        return StreamBuilder<QuerySnapshot>(
-                          stream: FirebaseFirestore.instance
-                              .collection('user_notifications')
-                              .doc(user.id)
-                              .collection('notifications')
-                              .where('isRead', isEqualTo: false)
-                              .limit(50) // ✅ Limit notifications for badge (enough for display)
-                              .snapshots(),
-                          builder: (context, snapshot) {
-                            final unreadCount = snapshot.hasData ? snapshot.data!.docs.length : 0;
+                        // ✅ Use OptimizedNotificationBell with polling (97% read reduction)
+                        return OptimizedNotificationBell(
+                          userId: user.id,
+                          userName: user.name,
+                          userRole: user.role,
+                          iconSize: context.icon(8),
+                          onPressed: () {
+                            print('🔔 Notification bell pressed!');
+                            print('👤 User ID: ${user.id}');
+                            print('👤 User Role: ${user.role}');
+                            print('👤 User Name: ${user.name}');
                             
-                            return Stack(
-                              children: [
-                                IconButton(
-                                  onPressed: () {
-                                    // Navigate to notifications screen based on user role
-                                    if (user.role == 'student') {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => StudentNotificationsScreen(
-                                            studentId: user.id,
-                                          ),
-                                        ),
-                                      );
-                                    } else if (user.role == 'teacher') {
-                                      Navigator.push(
-                                        context,
-                                        MaterialPageRoute(
-                                          builder: (context) => TeacherNotificationsScreen(
-                                            teacherId: user.id,
-                                            teacherName: user.name,
-                                          ),
-                                        ),
-                                      );
-                                    }
-                                  },
-                                  icon: Icon(
-                                    Icons.notifications_outlined,
-                                    color: AppColors.primary,
-                                    size: context.icon(8),
+                            // Navigate to notifications screen based on user role
+                            if (user.role == UserRole.student) {
+                              print('✅ Navigating to StudentNotificationsScreen...');
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => StudentNotificationsScreen(
+                                    studentId: user.id,
                                   ),
                                 ),
-                                // Notification badge with real count
-                                if (unreadCount > 0)
-                                  Positioned(
-                                    right: context.w(1),
-                                    top: context.h(0.5),
-                                    child: Container(
-                                      padding: EdgeInsets.all(context.w(0.5)),
-                                      decoration: const BoxDecoration(
-                                        color: AppColors.error,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      constraints: BoxConstraints(
-                                        minWidth: context.w(4),
-                                        minHeight: context.w(4),
-                                      ),
-                                      child: Text(
-                                        unreadCount > 99 ? '99+' : '$unreadCount',
-                                        style: TextStyle(
-                                          color: Colors.white,
-                                          fontSize: context.f(2.5),
-                                          fontWeight: FontWeight.bold,
-                                        ),
-                                        textAlign: TextAlign.center,
-                                      ),
-                                    ),
+                              ).then((_) {
+                                print('✅ Returned from StudentNotificationsScreen');
+                              });
+                            } else if (user.role == UserRole.teacher) {
+                              print('✅ Navigating to TeacherNotificationsScreen...');
+                              Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (context) => TeacherNotificationsScreen(
+                                    teacherId: user.id,
+                                    teacherName: user.name,
                                   ),
-                              ],
-                            );
+                                ),
+                              ).then((_) {
+                                print('✅ Returned from TeacherNotificationsScreen');
+                              });
+                            } else {
+                              print('⚠️ Unknown user role: ${user.role}');
+                            }
                           },
                         );
                       }

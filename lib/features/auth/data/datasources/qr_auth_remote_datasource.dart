@@ -191,6 +191,7 @@ class QRAuthRemoteDataSourceImpl implements QRAuthRemoteDataSource {
           .collection('device_bindings')
           .where('studentId', isEqualTo: student.id)
           .where('isActive', isEqualTo: true)
+          .limit(1)  // ✅ OPTIMIZATION: We only need to check if one exists
           .get();
 
       // If student has a bound device and it's NOT this device, REJECT
@@ -329,6 +330,7 @@ class QRAuthRemoteDataSourceImpl implements QRAuthRemoteDataSource {
           .collection('device_bindings')
           .where('studentId', isEqualTo: student.id)
           .where('isActive', isEqualTo: true)
+          .limit(1)  // ✅ OPTIMIZATION: We only need to check if one exists
           .get();
 
       // If student has a bound device and it's NOT this device, REJECT
