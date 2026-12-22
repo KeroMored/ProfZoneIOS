@@ -25,6 +25,9 @@ class ExamsLoaded extends ExamsState {
 
   @override
   List<Object?> get props => [exams, drafts];
+  
+  @override
+  String toString() => 'ExamsLoaded(exams: ${exams.length}, drafts: ${drafts.length})';
 }
 
 class ExamDetailLoaded extends ExamsState {
@@ -34,6 +37,9 @@ class ExamDetailLoaded extends ExamsState {
 
   @override
   List<Object?> get props => [exam];
+  
+  @override
+  String toString() => 'ExamDetailLoaded(examId: ${exam.id})';
 }
 
 class ExamCreating extends ExamsState {}
@@ -93,6 +99,9 @@ class DraftLoaded extends ExamsState {
 
   @override
   List<Object?> get props => [exam];
+  
+  @override
+  String toString() => 'DraftLoaded(examId: ${exam.id})';
 }
 
 // Student exams states
@@ -109,6 +118,9 @@ class StudentExamsLoaded extends ExamsState {
 
   @override
   List<Object?> get props => [availableExams, upcomingExams, completedExams];
+  
+  @override
+  String toString() => 'StudentExamsLoaded(available: ${availableExams.length}, upcoming: ${upcomingExams.length}, completed: ${completedExams.length})';
 }
 
 // Exam submission states
@@ -121,4 +133,7 @@ class ExamSubmitted extends ExamsState {
 
   @override
   List<Object?> get props => [submission];
+  
+  @override
+  String toString() => 'ExamSubmitted(submissionId: ${submission.id})';
 }

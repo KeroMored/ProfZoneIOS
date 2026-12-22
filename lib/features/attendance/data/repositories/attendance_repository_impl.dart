@@ -315,29 +315,38 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     String sessionId,
   ) async {
     try {
-      // Get from local database
-      final localRecords =
-          await localDataSource.getSessionRecords(sessionId);
-      final records = localRecords;
-
-      // Fetch from server if connected (background refresh)
+      // ✅ ALWAYS get local records first
+      final localRecords = await localDataSource.getSessionRecords(sessionId);
+      
+      // ✅ Merge with server if connected
       if (await networkInfo.isConnected) {
         try {
-          final remoteRecords =
-              await remoteDataSource.getSessionRecords(sessionId);
+          final remoteRecords = await remoteDataSource.getSessionRecords(sessionId);
 
-          // Update local cache
+          // ✅ Create a map to merge records (local overrides remote)
+          final Map<String, AttendanceRecordModel> recordsMap = {};
+          
+          // Add remote records first
           for (final record in remoteRecords) {
+            recordsMap[record.studentId] = record;
+            // Update local cache
             await localDataSource.saveRecord(record);
           }
+          
+          // ✅ Override with local records (these are newer/unsynced)
+          for (final record in localRecords) {
+            recordsMap[record.studentId] = record;
+          }
 
-          return Right(remoteRecords);
+          return Right(recordsMap.values.toList());
         } catch (e) {
           // Return local data if remote fails
+          print('⚠️ Remote fetch failed, using local records: $e');
         }
       }
 
-      return Right(records);
+      // Return local records (offline or remote failed)
+      return Right(localRecords);
     } catch (e) {
       return Left(CacheFailure(e.toString()));
     }

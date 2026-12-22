@@ -135,15 +135,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             create: (context) => getIt<ExamsCubit>(),
           ),
         ],
-        child: BlocListener<AuthCubit, AuthState>(
-          listener: (context, state) {
-            if (state is AuthAuthenticated) {
-              setState(() {
-                _currentUser = state.user;
+        child: BlocBuilder<AuthCubit, AuthState>(
+          builder: (context, authState) {
+            // Update _currentUser when auth state changes
+            if (authState is AuthAuthenticated && _currentUser?.id != authState.user.id) {
+              WidgetsBinding.instance.addPostFrameCallback((_) {
+                if (mounted) {
+                  setState(() {
+                    _currentUser = authState.user;
+                  });
+                }
               });
             }
-          },
-          child: Scaffold(
+            
+            return Scaffold(
             backgroundColor: AppColors.background,
             appBar: _currentIndex == 3 // Settings (كان 4)
                 ? AppBar(
@@ -261,7 +266,8 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 print('========================================');
               },
             ),
-          ),
+          );
+        },
         ),
       ),
     );

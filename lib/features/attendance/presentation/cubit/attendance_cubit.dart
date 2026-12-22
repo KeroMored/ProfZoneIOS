@@ -92,6 +92,7 @@ class AttendanceCubit extends Cubit<AttendanceState> {
   }
 
   Future<void> loadActiveSession(String sessionId) async {
+    _currentSessionId = sessionId;
     emit(AttendanceLoading());
 
     final sessionResult = await repository.getSession(sessionId);

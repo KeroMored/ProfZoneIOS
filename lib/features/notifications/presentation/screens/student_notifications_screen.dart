@@ -468,14 +468,8 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
           .doc(notificationId)
           .update({'isRead': true});
       
-      // Update local state to refresh UI
-      setState(() {
-        final index = _notifications.indexWhere((doc) => doc.id == notificationId);
-        if (index != -1) {
-          // Force rebuild by updating the list
-          _notifications[index] = _notifications[index];
-        }
-      });
+      // ✅ Reload the page to reflect changes
+      await _loadFirstPage();
     } catch (e) {
       debugPrint('❌ Error marking notification as read: $e');
     }
