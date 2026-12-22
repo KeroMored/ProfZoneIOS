@@ -457,18 +457,11 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
       await batch.commit();
       print('✅ Batch committed successfully');
 
-      // ============ PHASE 2: Clean up SQLite ============
-      // ✅ Only happens if Firestore upload succeeded
-      // ✅ If this fails (crash/kill), next sync will be idempotent (no duplicates)
+      // ============ PHASE 2: Mark as synced ============
+      // ✅ FIX: DON'T delete records - keep them for display
+      // Records stay in SQLite, getSessionRecords will show them
+      // Only mark session as synced to prevent re-uploading
       
-      print('🗑️ Deleting ${unsyncedRecords.length} records from SQLite...');
-      for (final record in unsyncedRecords) {
-        await (db.delete(db.attendanceRecords)
-              ..where((tbl) => tbl.recordId.equals(record.recordId)))
-            .go();
-      }
-      print('✅ Records deleted from SQLite');
-
       // Mark session as synced
       final now = DateTime.now();
       await (db.update(db.attendanceSessions)
@@ -479,7 +472,7 @@ class AttendanceLocalDataSourceImpl implements AttendanceLocalDataSource {
         updatedAt: Value(now),
       ));
       
-      print('✅ Session marked as synced');
+      print('✅ Session marked as synced (records kept in SQLite)');
     } catch (e, stackTrace) {
       print('❌ Sync failed for session $sessionId: $e');
       print('📚 Stack trace: $stackTrace');

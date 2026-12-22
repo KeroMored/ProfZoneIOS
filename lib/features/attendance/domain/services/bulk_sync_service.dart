@@ -99,10 +99,9 @@ class BulkSyncService {
         // Mark session as synced
         await localDataSource.markSessionSynced(session.id);
         
-        // DELETE records after successful sync (save space)
-        for (final record in records) {
-          await localDataSource.deleteRecord(record.id);
-        }
+        // ✅ FIX: DON'T delete records - keep them for display
+        // Records stay in SQLite, getSessionRecords will merge local+remote
+        // This way teacher can see old records even after sync
         
         successCount++;
         onProgress(successCount + failedCount, totalSessions);
