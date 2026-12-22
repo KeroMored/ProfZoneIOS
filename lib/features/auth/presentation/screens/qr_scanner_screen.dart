@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print
 
 import 'package:flutter/material.dart';
+import 'package:profzone/features/auth/presentation/cubit/auth_cubit.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -120,7 +121,7 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
             if (state is QRLoginSuccess) {
               print('✅ QR Login Success! User: ${state.user.name}');
               
-              // Stop camera and dispose controller before navigation
+              // Stop camera first
               try {
                 cameraController.stop();
                 print('📷 Camera stopped successfully');
@@ -128,23 +129,43 @@ class _QRScannerScreenState extends State<QRScannerScreen> {
                 print('⚠️ Error stopping camera: $e');
               }
               
-              // Schedule navigation for next frame to allow cubit cleanup
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) {
-                  try {
-                    print('🚀 Navigating to student home...');
-                    context.go('/student-home', extra: state.user);
-                  } catch (e) {
-                    print('❌ Navigation error: $e');
-                    // Fallback: try without extra
+              // ✅ Update AuthCubit FIRST, then navigate
+              try {
+                // Get AuthCubit instance
+                final authCubit = context.read<AuthCubit>();
+                print('✅ Calling checkAuthStatus...');
+                authCubit.checkAuthStatus();
+                print('✅ checkAuthStatus called');
+                
+                // Wait a bit for auth state to update, then navigate
+                Future.delayed(const Duration(milliseconds: 500), () {
+                  if (mounted) {
                     try {
-                      context.go('/student-home');
-                    } catch (e2) {
-                      print('❌ Fallback navigation also failed: $e2');
+                      print('🚀 Navigating to student home...');
+                      context.go('/student-home', extra: state.user);
+                    } catch (e) {
+                      print('❌ Navigation error: $e');
+                      try {
+                        context.go('/student-home');
+                      } catch (e2) {
+                        print('❌ Fallback navigation also failed: $e2');
+                      }
                     }
                   }
-                }
-              });
+                });
+              } catch (e) {
+                print('⚠️ Error with AuthCubit: $e');
+                // Navigate anyway
+                Future.delayed(const Duration(milliseconds: 300), () {
+                  if (mounted) {
+                    try {
+                      context.go('/student-home', extra: state.user);
+                    } catch (e) {
+                      context.go('/student-home');
+                    }
+                  }
+                });
+              }
             } else if (state is QRLoginError) {
               print('❌ QR Login Error: ${state.message}');
               if (mounted) {

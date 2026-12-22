@@ -333,6 +333,12 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
     setState(() => _isSending = true);
 
     try {
+      debugPrint('📤 Starting notification send...');
+      debugPrint('Teacher ID: ${widget.teacherId}');
+      debugPrint('Teacher Name: ${widget.teacherName}');
+      debugPrint('Target Type: $_targetType');
+      debugPrint('Body: ${_bodyController.text.trim()}');
+
       final notification = NotificationModel(
         id: '', // Will be auto-generated
         senderId: widget.teacherId,
@@ -345,10 +351,15 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         imageUrl: null, // TODO: Add app logo URL
       );
 
+      debugPrint('📝 Notification model created');
+      debugPrint('Model data: ${notification.toFirestore()}');
+
       // Save to Firestore - Cloud Function will handle sending
-      await FirebaseFirestore.instance
+      final docRef = await FirebaseFirestore.instance
           .collection('notifications')
           .add(notification.toFirestore());
+
+      debugPrint('✅ Notification saved to Firestore with ID: ${docRef.id}');
 
       if (!mounted) return;
 
@@ -357,18 +368,22 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         const SnackBar(
           content: Text('✅ تم إرسال الإشعار بنجاح'),
           backgroundColor: Colors.green,
+          duration: Duration(seconds: 3),
         ),
       );
 
       // Go back
       Navigator.pop(context, true);
     } catch (e) {
+      debugPrint('❌ Error sending notification: $e');
+      
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ خطأ في الإرسال: $e'),
           backgroundColor: Colors.red,
+          duration: const Duration(seconds: 5),
         ),
       );
     } finally {
@@ -376,6 +391,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         setState(() => _isSending = false);
       }
     }
+  }
+
+  void debugPrint(String message) {
+    // ignore: avoid_print
+    print('[SendNotification] $message');
   }
 }
 

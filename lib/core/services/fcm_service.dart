@@ -1,5 +1,6 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
@@ -167,12 +168,25 @@ class FCMService {
 
   /// Auto-subscribe to topics based on user role and teachers
   /// Called once on app start if user is logged in
+  /// ALSO saves FCM token to Firestore!
   Future<void> autoSubscribeToTopics({
     required String userId,
     required String role,
   }) async {
     try {
       debugPrint('🔔 Auto-subscribing to topics for user: $userId (role: $role)');
+
+      // ✅ SAVE FCM TOKEN TO FIRESTORE FIRST!
+      if (_fcmToken != null) {
+        await saveFCMToken(
+          userId: userId,
+          token: _fcmToken!,
+          role: role,
+        );
+        debugPrint('💾 FCM token saved to Firestore');
+      } else {
+        debugPrint('⚠️ No FCM token available yet');
+      }
 
       // Subscribe to "all_users" topic for everyone
       await subscribeToTopic('all_users');
@@ -190,11 +204,63 @@ class FCMService {
     }
   }
 
+  /// Save/Update FCM token in Firestore
+  /// Called on token refresh or login
+  Future<void> saveFCMToken({
+    required String userId,
+    required String token,
+    String? role,
+  }) async {
+    try {
+      final deviceInfo = await _getDeviceInfo();
+      final platform = Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : 'unknown';
+
+      await FirebaseFirestore.instance
+          .collection('fcm_tokens')
+          .doc(userId)
+          .set({
+        'token': token,
+        'platform': platform,
+        'deviceInfo': deviceInfo,
+        'role': role,
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      debugPrint('💾 FCM token saved to Firestore for user: $userId');
+    } catch (e) {
+      debugPrint('❌ Error saving FCM token to Firestore: $e');
+      // Don't throw - token saving failure shouldn't block the app
+    }
+  }
+
   /// Update token in Firestore (called on token refresh)
   Future<void> updateTokenInFirestore(String newToken) async {
-    // TODO: Get current user ID and role from your auth system
-    // For now, we'll skip this until we have the user context
-    debugPrint('🔄 Token needs update in Firestore: $newToken');
+    try {
+      // Get current user from Firebase Auth
+      final currentUser = FirebaseAuth.instance.currentUser;
+      if (currentUser == null) {
+        debugPrint('⚠️ No user logged in, cannot update token');
+        return;
+      }
+
+      // Get user role from Firestore
+      final userDoc = await FirebaseFirestore.instance
+          .collection('users')
+          .doc(currentUser.uid)
+          .get();
+
+      final role = userDoc.data()?['role'] as String?;
+
+      await saveFCMToken(
+        userId: currentUser.uid,
+        token: newToken,
+        role: role,
+      );
+
+      debugPrint('🔄 Token updated in Firestore: $newToken');
+    } catch (e) {
+      debugPrint('❌ Error updating token in Firestore: $e');
+    }
   }
 
   /// Delete FCM token from Firestore (on logout)

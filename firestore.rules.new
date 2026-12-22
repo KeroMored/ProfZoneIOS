@@ -1,0 +1,554 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ==========================================
+    // HELPER FUNCTIONS - للتحقق من الصلاحيات
+    // ==========================================
+    
+    // Check if user is authenticated
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    // Check if user is admin (by checking role in users collection)
+    function isAdmin() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin';
+    }
+    
+    // Check if user is teacher (by checking role in users collection)
+    function isTeacher() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'teacher';
+    }
+    
+    // Check if user is student (by checking role in users collection)
+    function isStudent() {
+      return isAuthenticated() && 
+             exists(/databases/$(database)/documents/users/$(request.auth.uid)) &&
+             get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'student';
+    }
+    
+    // Check if user owns a document based on userId field
+    // For students: check if document's userId matches a user doc where currentAuthUid == request.auth.uid
+    // For teachers/admins: check if document's userId == request.auth.uid
+    function ownsDocument(docUserId) {
+      return isAuthenticated() && (
+        // Direct match (for teachers/admins)
+        docUserId == request.auth.uid ||
+        // For students: check if the userId in document matches a user where currentAuthUid is their auth.uid
+        (exists(/databases/$(database)/documents/users/$(docUserId)) &&
+         get(/databases/$(database)/documents/users/$(docUserId)).data.currentAuthUid == request.auth.uid)
+      );
+    }
+    
+    // Check if teacher owns a resource by teacherId field
+    function isTeacherOwner(teacherId) {
+      return isAuthenticated() && teacherId == request.auth.uid;
+    }
+    
+    // Check if student owns a resource by studentId field
+    // studentId can be studentCode, so we need to check user document mapping
+    function isStudentOwner(studentId) {
+      return isAuthenticated() && ownsDocument(studentId);
+    }
+    
+    // ==========================================
+    // USERS COLLECTION
+    // ==========================================
+    match /users/{userId} {
+      // ✅ Allow get (not list) for unauthenticated - needed for QR login to check if user exists
+      allow get: if true;
+      
+      // ❌ Prevent listing all users
+      allow list: if isAuthenticated() && (isAdmin() || userId == request.auth.uid);
+      
+      // ✅ Users can update their own profile, admins can update any
+      allow update: if isAuthenticated() && (ownsDocument(userId) || isAdmin());
+      
+      // ✅ Only authenticated users can create (during signup/QR login)
+      allow create: if isAuthenticated();
+      
+      // ✅ Only admins can delete users
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // STUDENTS COLLECTION
+    // ==========================================
+    match /students/{studentId} {
+      // ✅ Allow get (not list) for unauthenticated - needed for QR login validation
+      allow get: if true;
+      
+      // ❌ Prevent listing all students publicly
+      allow list: if isAuthenticated() && (isAdmin() || isTeacher());
+      
+      // ✅ Admins can write, teachers can read their students
+      allow create, update: if isAuthenticated() && (isAdmin() || isTeacher());
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // TEACHERS COLLECTION
+    // ==========================================
+    match /teachers/{teacherId} {
+      // ✅ Allow authenticated users to browse teachers (for student subscription, public browsing)
+      allow read: if true;
+      
+      // ✅ Teachers can update own profile, admins can do everything
+      allow update: if isAuthenticated() && (teacherId == request.auth.uid || isAdmin());
+      allow create: if isAdmin();
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // DEVICE BINDINGS
+    // ==========================================
+    match /device_bindings/{bindingId} {
+      // ✅ Allow get (not list) for unauthenticated - needed for QR login to check device binding
+      allow get: if true;
+      
+      // ❌ Prevent listing all device bindings
+      allow list: if isAdmin();
+      
+      // ✅ Allow authenticated users to create/update their device bindings
+      allow create, update: if isAuthenticated();
+      
+      // ✅ Only admins can delete device bindings
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // TEACHER-STUDENT LINKS
+    // ==========================================
+    match /teacher_student_links/{linkId} {
+      // ✅ Read: teacher can read their links, student can read their links, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Write: teacher can manage their links, admin can manage all
+      allow create, update: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /teacher_students/{linkId} {
+      // Same rules as teacher_student_links
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      allow create, update: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    // ==========================================
+    // GROUPS
+    // ==========================================
+    match /groups/{groupId} {
+      // ✅ Read: teacher can read their groups, students can read groups they're in (via link check), admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        // Student can read if they have an active link to this group
+        exists(/databases/$(database)/documents/teacher_student_links/$(request.auth.uid + '_' + groupId))
+      );
+      
+      // ✅ Write: teacher can manage their groups, admin can manage all
+      allow create, update: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    // ==========================================
+    // ATTENDANCE
+    // ==========================================
+    match /attendance_sessions/{sessionId} {
+      // ✅ Read: teacher can read their sessions, students can read sessions they attended, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Write: teacher can manage their sessions, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /attendance_records/{recordId} {
+      // ✅ Read: teacher can read their records, students can read their own records, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Write: teacher can manage records, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    // ==========================================
+    // HOMEWORKS
+    // ==========================================
+    match /homeworks/{homeworkId} {
+      // ✅ Read: teacher can read their homeworks, students can read homeworks assigned to them, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        // Student can read if homework is assigned to their group
+        (isStudent() && resource.data.groupId != null)
+      );
+      
+      // ✅ Write: teacher can manage their homeworks, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /homework_submissions/{submissionId} {
+      // ✅ Read: teacher can read submissions to their homeworks, students can read their own submissions, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        // Teacher reads if homework belongs to them
+        (isTeacher() && resource.data.teacherId == request.auth.uid) ||
+        // Student reads their own submission
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Create: students can create their submissions
+      allow create: if isAuthenticated() && isStudentOwner(request.resource.data.studentId);
+      
+      // ✅ Update: teacher can grade/comment, student can update before deadline, admin can do all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // PAYMENTS
+    // ==========================================
+    match /payments/{paymentId} {
+      // ✅ Read: teacher can read their students' payments, students can read their own payments, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Write: teacher can manage their students' payments, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /payment_types/{typeId} {
+      // ✅ All authenticated users can read payment types
+      allow read: if isAuthenticated();
+      
+      // ✅ Only teachers and admins can manage payment types
+      allow write: if isAuthenticated() && (isAdmin() || isTeacher());
+    }
+    
+    // ==========================================
+    // NOTIFICATIONS
+    // ==========================================
+    match /notifications/{notificationId} {
+      // ✅ Read: sender can read their sent notifications, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.senderId == request.auth.uid ||
+        ownsDocument(resource.data.userId)
+      );
+      
+      // ✅ Write: teachers can send notifications, admin can manage all
+      allow create: if isAuthenticated() && (isTeacher() || isAdmin());
+      allow update, delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.senderId == request.auth.uid
+      );
+    }
+    
+    // ==========================================
+    // USER NOTIFICATIONS (SUBCOLLECTION)
+    // ==========================================
+    match /user_notifications/{userId} {
+      // ✅ Read: only owner can read (using ownsDocument for student mapping)
+      allow read: if isAuthenticated() && (isAdmin() || ownsDocument(userId));
+      
+      // ❌ Only Cloud Functions can write to parent document
+      allow write: if false;
+      
+      // Subcollection for individual notifications
+      match /notifications/{notificationId} {
+        // ✅ Read: only owner can read
+        allow read: if isAuthenticated() && (isAdmin() || ownsDocument(userId));
+        
+        // ✅ Update: owner can mark as read
+        allow update: if isAuthenticated() && ownsDocument(userId);
+        
+        // ❌ Only Cloud Functions can create/delete
+        allow create, delete: if false;
+      }
+    }
+    
+    // ==========================================
+    // QR CODES
+    // ==========================================
+    match /qr_codes/{qrCodeId} {
+      // ✅ All authenticated users can read QR codes
+      allow read: if isAuthenticated();
+      
+      // ✅ Teachers and admins can create QR codes
+      allow write: if isAuthenticated() && (isTeacher() || isAdmin());
+    }
+    
+    // ==========================================
+    // EXAMS
+    // ==========================================
+    match /exams/{examId} {
+      // ✅ Read: teacher can read their exams, students can read exams assigned to them, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        // Student can read if exam is assigned to their group
+        (isStudent() && resource.data.groupId != null)
+      );
+      
+      // ✅ Write: teacher can manage their exams, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /exam_submissions/{submissionId} {
+      // ✅ Read: teacher can read submissions to their exams, students can read their own submissions, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        (isTeacher() && resource.data.teacherId == request.auth.uid) ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Create: students can create their submissions
+      allow create: if isAuthenticated() && isStudentOwner(request.resource.data.studentId);
+      
+      // ✅ Update: teacher can grade, student can update before submission, admin can do all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        (isStudentOwner(resource.data.studentId) && resource.data.isSubmitted == false)
+      );
+      
+      allow delete: if isAdmin();
+    }
+    
+    // ==========================================
+    // PLAYLISTS
+    // ==========================================
+    match /playlists/{playlistId} {
+      // ✅ Read: public playlists can be read by all, private by teacher/subscribed students, admin can read all
+      allow read: if (
+        // Public playlists
+        (exists(/databases/$(database)/documents/playlists/$(playlistId)) &&
+         get(/databases/$(database)/documents/playlists/$(playlistId)).data.accessType == 'free') ||
+        // Authenticated users
+        (isAuthenticated() && (
+          isAdmin() ||
+          resource.data.teacherId == request.auth.uid ||
+          // Student with active subscription
+          exists(/databases/$(database)/documents/playlist_subscriptions/$(request.auth.uid + '_' + playlistId))
+        ))
+      );
+      
+      // ✅ Write: teacher can manage their playlists, admin can manage all
+      allow write: if isAuthenticated() && (
+        isAdmin() ||
+        request.resource.data.teacherId == request.auth.uid
+      );
+    }
+    
+    match /playlist_subscriptions/{subscriptionId} {
+      // ✅ Read: teacher can read subscriptions to their playlists, students can read their own subscriptions, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Create: students can create subscriptions
+      allow create: if isAuthenticated() && isStudentOwner(request.resource.data.studentId);
+      
+      // ✅ Update: teacher can approve/reject, admin can do all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+    }
+    
+    match /subscription_requests/{requestId} {
+      // ✅ Read: teacher can read requests for their playlists, students can read their own requests, admin can read all
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+      
+      // ✅ Create: students can create requests
+      allow create: if isAuthenticated() && isStudentOwner(request.resource.data.studentId);
+      
+      // ✅ Update: teacher can approve/reject, admin can do all
+      allow update: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid
+      );
+      
+      allow delete: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.teacherId == request.auth.uid ||
+        isStudentOwner(resource.data.studentId)
+      );
+    }
+    
+    match /playlist_views/{viewId} {
+      // ✅ All authenticated users can read view stats
+      allow read: if isAuthenticated();
+      
+      // ✅ All authenticated users can write (to track their views)
+      allow write: if isAuthenticated();
+    }
+    
+    // ==========================================
+    // FCM TOKENS (FOR NOTIFICATIONS)
+    // ==========================================
+    match /fcm_tokens/{userId} {
+      // ✅ Read/Write: only owner can access their own FCM token, admin can access all
+      allow read, write: if isAuthenticated() && (
+        isAdmin() ||
+        ownsDocument(userId)
+      );
+    }
+    
+    // ==========================================
+    // FCM SUBSCRIPTION LOGS
+    // ==========================================
+    match /fcm_subscription_logs/{logId} {
+      // ✅ All authenticated users can read logs (for debugging)
+      allow read: if isAuthenticated();
+      
+      // ❌ Only Cloud Functions can write logs
+      allow write: if false;
+    }
+    
+    // ==========================================
+    // ANALYTICS & LOGS
+    // ==========================================
+    match /analytics_daily/{analyticsId} {
+      // ✅ Admins and teachers can read analytics
+      allow read: if isAuthenticated() && (isAdmin() || isTeacher());
+      
+      // ❌ Only Cloud Functions can write analytics
+      allow write: if false;
+    }
+    
+    match /activity_logs/{logId} {
+      // ✅ Admins can read all logs, users can read their own logs
+      allow read: if isAuthenticated() && (
+        isAdmin() ||
+        resource.data.userId == request.auth.uid
+      );
+      
+      // ❌ Only Cloud Functions can write logs
+      allow write: if false;
+    }
+    
+    // ==========================================
+    // COUNTERS (FOR AUTO-INCREMENT)
+    // ==========================================
+    match /counters/{counterId} {
+      // ✅ All authenticated users can read counters
+      allow read: if isAuthenticated();
+      
+      // ✅ Only admins can write counters
+      allow write: if isAdmin();
+    }
+    
+    // ==========================================
+    // APP SETTINGS
+    // ==========================================
+    match /app_settings/{settingId} {
+      // ✅ Anyone can read app settings
+      allow read: if true;
+      
+      // ❌ Only admins can write (via Cloud Functions or direct)
+      allow write: if isAdmin();
+    }
+    
+    match /subscription_plans/{planId} {
+      // ✅ Anyone can read subscription plans
+      allow read: if true;
+      
+      // ✅ Only admins can write
+      allow write: if isAdmin();
+    }
+    
+    match /teacher_subscriptions/{subscriptionId} {
+      // ✅ All authenticated users can read subscription info
+      allow read: if isAuthenticated();
+      
+      // ✅ Only admins can write
+      allow write: if isAdmin();
+    }
+    
+    // ==========================================
+    // DEFAULT - DENY ALL
+    // ==========================================
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

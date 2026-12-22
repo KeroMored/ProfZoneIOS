@@ -1,12 +1,13 @@
-# Compiled JavaScript files
-**/*.js
-**/*.js.map
-
-# TypeScript v1 declaration files
-typings/
-
-# Node.js dependency directory
+# Node
 node_modules/
+npm-debug.log
+yarn-error.log
 
-# Firebase config
-.runtimeconfig.json
+# Firebase
+.firebase/
+firebase-debug.log
+firebase-debug.*.log
+
+# Environment
+.env
+.env.local

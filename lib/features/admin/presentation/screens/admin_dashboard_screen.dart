@@ -19,6 +19,7 @@ import '../cubit/admin_cubit.dart';
 import '../cubit/admin_state.dart';
 import '../widgets/add_teacher_dialog.dart';
 import '../widgets/edit_teacher_dialog.dart';
+import 'fcm_management_screen.dart';
 
 class AdminDashboardScreen extends StatelessWidget {
   const AdminDashboardScreen({super.key});
@@ -141,6 +142,34 @@ class _AdminDashboardContent extends StatelessWidget {
 
               return Column(
                 children: [
+                  // FCM Management Button
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(AppSpacing.md, AppSpacing.md, AppSpacing.md, 0),
+                    child: ElevatedButton.icon(
+                      onPressed: () {
+                        Navigator.push(
+                          context,
+                          MaterialPageRoute(
+                            builder: (_) => const FcmManagementScreen(),
+                          ),
+                        );
+                      },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: Colors.blue,
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: AppSpacing.lg,
+                          vertical: AppSpacing.md,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(AppRadius.lg),
+                        ),
+                      ),
+                      icon: const Icon(Icons.cloud_sync),
+                      label: const Text('إدارة إشعارات FCM'),
+                    ),
+                  ),
+                  
                   // Stats Card
                   Container(
                     margin: const EdgeInsets.all(AppSpacing.md),
