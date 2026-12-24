@@ -1,15 +1,16 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../data/models/live_attendance_model.dart';
 import '../../data/models/live_session_model.dart';
-import '../cubit/live_streaming_cubit.dart';
 
 /// حضور البث — بيتقري من lives/{liveId}/attendance/{uid}
 /// اللي بتكتبه Cloud Functions من أحداث LiveKit.
+///
+/// القائمة متقسّمة صفحات (10 في المرة)، والعدد الكلي بيتجاب بـ count()
+/// من غير ما نقرا كل المستندات.
 class LiveAttendanceScreen extends StatefulWidget {
   final LiveSessionModel liveSession;
 
@@ -20,12 +21,122 @@ class LiveAttendanceScreen extends StatefulWidget {
 }
 
 class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
+  static const int _pageSize = 10;
+
   final Map<String, String> _nameCache = {};
+  final ScrollController _scrollController = ScrollController();
+  final List<LiveAttendanceModel> _items = [];
+
+  DocumentSnapshot<Map<String, dynamic>>? _lastDoc;
+  bool _isLoadingFirstPage = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  int _totalCount = 0;
+  String? _error;
+
+  CollectionReference<Map<String, dynamic>> get _attendance =>
+      FirebaseFirestore.instance
+          .collection('lives')
+          .doc(widget.liveSession.id)
+          .collection('attendance');
 
   @override
   void initState() {
     super.initState();
-    context.read<LiveStreamingCubit>().loadAttendance(widget.liveSession.id);
+    _scrollController.addListener(_onScroll);
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadMore();
+    }
+  }
+
+  // ==================== القراءة ====================
+
+  Future<void> _loadFirstPage() async {
+    if (mounted) {
+      setState(() {
+        _isLoadingFirstPage = _items.isEmpty;
+        _error = null;
+      });
+    }
+
+    try {
+      // العدد الكلي بـ aggregation — قراءة واحدة، مش مستند لكل طالب.
+      final countSnapshot = await _attendance.count().get();
+
+      final snapshot =
+          await _attendance.orderBy('joinedAt').limit(_pageSize).get();
+
+      if (!mounted) return;
+      setState(() {
+        _totalCount = countSnapshot.count ?? 0;
+        _items
+          ..clear()
+          ..addAll(snapshot.docs.map(
+            (doc) => LiveAttendanceModel.fromFirestore(
+              widget.liveSession.id,
+              doc,
+            ),
+          ));
+        _lastDoc = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoadingFirstPage = false;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingFirstPage = false;
+        _isLoadingMore = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoadingMore || !_hasMore || _lastDoc == null) return;
+
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final snapshot = await _attendance
+          .orderBy('joinedAt')
+          .startAfterDocument(_lastDoc!)
+          .limit(_pageSize)
+          .get();
+
+      if (!mounted) return;
+      setState(() {
+        _items.addAll(snapshot.docs.map(
+          (doc) => LiveAttendanceModel.fromFirestore(
+            widget.liveSession.id,
+            doc,
+          ),
+        ));
+        if (snapshot.docs.isNotEmpty) {
+          _lastDoc = snapshot.docs.last;
+        }
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoadingMore = false;
+        _error = e.toString();
+      });
+    }
   }
 
   // ==================== الأسماء ====================
@@ -152,65 +263,94 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh_rounded, color: Colors.white70),
-            onPressed: () => context
-                .read<LiveStreamingCubit>()
-                .loadAttendance(widget.liveSession.id),
+            onPressed: _loadFirstPage,
           ),
         ],
       ),
-      body: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
-        builder: (context, state) {
-          if (state.isLoadingAttendance && state.attendance.isEmpty) {
-            return const Center(
-              child: CircularProgressIndicator(color: Colors.white70),
-            );
-          }
-
-          final items = [...state.attendance]..sort((a, b) {
-              final aTime = a.joinedAt?.millisecondsSinceEpoch ?? 0;
-              final bTime = b.joinedAt?.millisecondsSinceEpoch ?? 0;
-              return aTime.compareTo(bTime);
-            });
-
-          return RefreshIndicator(
-            color: AppColors.accentLight,
-            backgroundColor: const Color(0xFF161C24),
-            onRefresh: () async => context
-                .read<LiveStreamingCubit>()
-                .loadAttendance(widget.liveSession.id),
-            child: ListView(
-              padding: EdgeInsets.fromLTRB(
-                context.w(4),
-                context.h(1.5),
-                context.w(4),
-                context.h(3),
-              ),
-              children: [
-                _buildSummaryCard(items.length),
-                SizedBox(height: context.h(2)),
-                if (items.isEmpty)
-                  _buildEmptyState()
-                else ...[
-                  Text(
-                    'قائمة الحضور',
-                    style: TextStyle(
-                      color: Colors.white70,
-                      fontSize: context.sp(12),
-                      fontWeight: FontWeight.w600,
+      body: _isLoadingFirstPage
+          ? const Center(
+              child: CircularProgressIndicator(color: Colors.white70))
+          : RefreshIndicator(
+              color: AppColors.accentLight,
+              backgroundColor: const Color(0xFF161C24),
+              onRefresh: _loadFirstPage,
+              child: ListView(
+                controller: _scrollController,
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: EdgeInsets.fromLTRB(
+                  context.w(4),
+                  context.h(1.5),
+                  context.w(4),
+                  context.h(3),
+                ),
+                children: [
+                  _buildSummaryCard(),
+                  SizedBox(height: context.h(2)),
+                  if (_error != null && _items.isEmpty)
+                    _buildErrorState()
+                  else if (_totalCount == 0)
+                    _buildEmptyState()
+                  else ...[
+                    Text(
+                      'قائمة الحضور',
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: context.sp(12),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: context.h(1)),
-                  ...items.map(_buildAttendanceCard),
+                    SizedBox(height: context.h(1)),
+                    ..._items.map(_buildAttendanceCard),
+                    if (_isLoadingMore)
+                      Padding(
+                        padding: EdgeInsets.symmetric(vertical: context.h(2)),
+                        child: const Center(
+                          child: SizedBox(
+                            width: 22,
+                            height: 22,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: Colors.white54,
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (!_hasMore && _items.isNotEmpty)
+                      Padding(
+                        padding: EdgeInsets.only(top: context.h(1.5)),
+                        child: Center(
+                          child: Text(
+                            'كل الحضور اتعرضوا',
+                            style: TextStyle(
+                              color: Colors.white24,
+                              fontSize: context.sp(10.5),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_error != null)
+                      Padding(
+                        padding: EdgeInsets.only(top: context.h(1.5)),
+                        child: Center(
+                          child: TextButton.icon(
+                            onPressed: _loadFirstPage,
+                            icon: const Icon(Icons.refresh_rounded, size: 16),
+                            label:
+                                const Text('مش قادر أجيب الباقي — حاول تاني'),
+                            style: TextButton.styleFrom(
+                              foregroundColor: AppColors.accentLight,
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ],
-              ],
+              ),
             ),
-          );
-        },
-      ),
     );
   }
 
-  Widget _buildSummaryCard(int attendees) {
+  Widget _buildSummaryCard() {
     final liveDuration = _liveDuration();
 
     return Container(
@@ -269,7 +409,7 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
                 child: _summaryStat(
                   icon: Icons.people_alt_rounded,
                   label: 'عدد الحضور',
-                  value: attendees == 0 ? 'مفيش' : '$attendees طالب',
+                  value: _totalCount == 0 ? 'مفيش' : '$_totalCount طالب',
                 ),
               ),
               Container(
@@ -326,6 +466,43 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
           ),
         ),
       ],
+    );
+  }
+
+  Widget _buildErrorState() {
+    return Padding(
+      padding: EdgeInsets.symmetric(vertical: context.h(6)),
+      child: Column(
+        children: [
+          const Icon(Icons.error_outline_rounded,
+              size: 52, color: Colors.white24),
+          SizedBox(height: context.h(2)),
+          Text(
+            'مش قادر أجيب الحضور',
+            style: TextStyle(
+              color: Colors.white,
+              fontSize: context.sp(14),
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          SizedBox(height: context.h(1)),
+          Padding(
+            padding: EdgeInsets.symmetric(horizontal: context.w(8)),
+            child: SelectableText(
+              _error ?? '',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white38, fontSize: context.sp(10)),
+            ),
+          ),
+          SizedBox(height: context.h(2)),
+          TextButton.icon(
+            onPressed: _loadFirstPage,
+            icon: const Icon(Icons.refresh_rounded, size: 18),
+            label: const Text('حاول تاني'),
+            style: TextButton.styleFrom(foregroundColor: AppColors.accentLight),
+          ),
+        ],
+      ),
     );
   }
 
