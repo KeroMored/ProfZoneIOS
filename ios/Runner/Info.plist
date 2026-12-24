@@ -41,7 +41,11 @@
 			<string>UIInterfaceOrientationLandscapeLeft</string>
 			<string>UIInterfaceOrientationLandscapeRight</string>
 		</array>
-		<key>CADisableMinimumFrameDurationOnPhone</key>
+		<key>RTCScreenSharingExtension</key>
+	<string>com.mored.profzone.BroadcastExtension</string>
+	<key>RTCAppGroupIdentifier</key>
+	<string>group.com.mored.profzone</string>
+	<key>CADisableMinimumFrameDurationOnPhone</key>
 		<true/>
 		<key>UIApplicationSupportsIndirectInputEvents</key>
 		<true/>

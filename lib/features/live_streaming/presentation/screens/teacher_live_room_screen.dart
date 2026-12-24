@@ -288,19 +288,18 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       return;
     }
 
-    if (defaultTargetPlatform == TargetPlatform.iOS) {
-      _snack('مشاركة الشاشة على الآيفون محتاجة Broadcast Extension — على الأندرويد شغالة');
-      return;
-    }
-
     setState(() => _isStartingShare = true);
     try {
-      // الخدمة لازم تكون شغالة قبل طلب الـ MediaProjection.
+      // الخدمة لازم تكون شغالة قبل طلب الـ MediaProjection (أندرويد بس).
       await _startCaptureService();
 
+      // على الآيفون المشاركة بتم عن طريق Broadcast Upload Extension،
+      // ومعرّف الإكستنشن والـ App Group متسجلين في ios/Runner/Info.plist
+      // (RTCScreenSharingExtension و RTCAppGroupIdentifier).
       await localParticipant.setScreenShareEnabled(
         true,
         screenShareCaptureOptions: ScreenShareCaptureOptions(
+          useiOSBroadcastExtension: true,
           params: VideoParametersPresets.screenShareH1080FPS15,
         ),
       );
@@ -310,7 +309,13 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         _isScreenSharing = true;
         _isStartingShare = false;
       });
-      _snack('الشاشة بتتشير — افتح الـ PDF من برّه التطبيق وهيتشير معاك');
+      if (defaultTargetPlatform == TargetPlatform.iOS) {
+        _snack(
+          'افتح مركز التحكم، اضغط مطوّل على زرار التسجيل، اختار ProfZone، وبعدها «بدء البث»',
+        );
+      } else {
+        _snack('الشاشة بتتشير — افتح الـ PDF من برّه التطبيق وهيتشير معاك');
+      }
     } catch (e) {
       await _stopCaptureService();
       if (!mounted) return;
@@ -341,6 +346,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       return;
     }
 
+    final isIos = defaultTargetPlatform == TargetPlatform.iOS;
+
     showDialog<void>(
       context: context,
       builder: (dialogContext) => AlertDialog(
@@ -350,8 +357,10 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
             crossAxisAlignment: CrossAxisAlignment.start,
             mainAxisSize: MainAxisSize.min,
             children: [
-              const Text(
-                'النظام رفض بدء المشاركة. ابعت الرسالة اللي تحت دي عشان نعرف السبب بالظبط:',
+              Text(
+                isIos
+                    ? 'التطبيق مش لاقي الـ Broadcast Extension. اتأكد إن الإكستنشن مضاف في Xcode بنفس الـ bundle id: com.mored.profzone.BroadcastExtension، والـ App Group: group.com.mored.profzone. وابعت الرسالة دي:'
+                    : 'النظام رفض بدء المشاركة. ابعت الرسالة اللي تحت دي عشان نعرف السبب بالظبط:',
               ),
               const SizedBox(height: 12),
               Container(
