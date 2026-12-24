@@ -49,11 +49,21 @@ app.*.map.json
 .firebase/
 firebase-debug.log
 
-# Keystore files - NEVER commit these!
+# Keystore files - NEVER commit these! (كل المسارات، وكل الامتدادات بما فيها .backup)
 *.jks
+*.jks.backup
 *.keystore
-key.properties
+*.keystore.backup
+*.bks
+*.p12
+*.pfx
 upload-keystore.jks
+key.properties
+**/key.properties
+**/*.jks
+**/*.jks.backup
+**/*.keystore
+**/*.keystore.backup
 android/key.properties
 android/*.jks
 android/*.keystore

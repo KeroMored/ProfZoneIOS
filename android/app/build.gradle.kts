@@ -9,12 +9,26 @@ plugins {
     id("dev.flutter.flutter-gradle-plugin")
 }
 
-// قراءة ملف key.properties بشكل مباشر وآمن للـ DSL الجديد
+// بيانات التوقيع بتتقرا من android/key.properties — الملف ده مش مرفوع على الريبو
 val keystoreProperties = Properties()
 val keystorePropertiesFile = rootProject.file("key.properties")
 if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.inputStream().use { keystoreProperties.load(it) }
 }
+
+// مسار ملف الكي: من storeFile في key.properties، وإلا بندور في المكانين المعتادين
+val keystoreCandidates = mutableListOf<java.io.File>()
+if (keystorePropertiesFile.exists()) {
+    val configured = (keystoreProperties["storeFile"] as String?)?.trim().orEmpty()
+    if (configured.isNotEmpty()) keystoreCandidates.add(rootProject.file(configured))
+}
+keystoreCandidates.add(rootProject.file("upload-keystore.jks"))
+keystoreCandidates.add(file("upload-keystore.jks"))
+val releaseKeystore = keystoreCandidates.firstOrNull { it.exists() }
+
+// لو مفيش key.properties أو مفيش ملف كي، الـ release يتبني من غير توقيع
+// بدل ما الـ build يقع على جهاز مفيهوش المفاتيح.
+val hasReleaseSigning = keystorePropertiesFile.exists() && releaseKeystore != null
 
 android {
     namespace = "com.mored.profzone"
@@ -47,20 +61,24 @@ android {
 
      signingConfigs {
         create("release") {
-            // اكتب بياناتك هنا مباشرة لتفادي أي NullPointerException
-            keyAlias = "upload"
-            keyPassword = "123456"
-            storePassword = "123456"
-            
-            // الكي موجود في مجلد android الرئيسي مباشرة
-            storeFile = rootProject.file("upload-keystore.jks")
+            // القيم دي بتيجي من android/key.properties (keyAlias / keyPassword /
+            // storePassword / storeFile) — مفيش أي قيمة مكتوبة في الكود.
+            val keystore = releaseKeystore
+            if (keystore != null && keystorePropertiesFile.exists()) {
+                keyAlias = keystoreProperties["keyAlias"] as String
+                keyPassword = keystoreProperties["keyPassword"] as String
+                storePassword = keystoreProperties["storePassword"] as String
+                storeFile = keystore
+            }
         }
     }
 
     buildTypes {
         release {
-            // ربط الـ release بالـ signing config بشكل صريح
-            signingConfig = signingConfigs.getByName("release")
+            // ربط الـ release بالـ signing config لما يكون فيه كي متاح
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
 
             isMinifyEnabled = true
             isShrinkResources = true
