@@ -5,6 +5,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+import '../../../../core/di/injection.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/cubit/auth_state.dart';
 import '../cubit/live_streaming_cubit.dart';
 import '../../data/models/live_session_model.dart';
 
@@ -32,11 +35,16 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
   VideoQuality _videoQuality = VideoQuality.HIGH;
+  String? _myName;
 
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable();
+    final authState = getIt<AuthCubit>().state;
+    if (authState is AuthAuthenticated) {
+      _myName = authState.user.name;
+    }
     _stateSub = context.read<LiveStreamingCubit>().stream.listen(_onLiveStateChanged);
     _initializeRoom();
   }
@@ -171,7 +179,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
     try {
       if (next) {
-        await cubit.raiseHand(widget.liveId);
+        await cubit.raiseHand(widget.liveId, studentName: _myName);
       } else {
         await cubit.lowerHand(widget.liveId);
       }

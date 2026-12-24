@@ -174,8 +174,8 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
   }
 
   /// Raise hand
-  Future<void> raiseHand(String liveId) async {
-    final result = await repository.raiseHand(liveId);
+  Future<void> raiseHand(String liveId, {String? studentName}) async {
+    final result = await repository.raiseHand(liveId, studentName: studentName);
 
     result.fold(
       (error) => emit(state.copyWith(error: error)),

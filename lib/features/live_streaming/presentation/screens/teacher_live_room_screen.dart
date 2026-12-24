@@ -1067,7 +1067,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
                           return _HandTile(
                             uid: uid,
                             hasMic: hasMic,
-                            nameFuture: _studentName(uid),
+                            nameFuture: _studentName(live.id, uid),
                             onGrant: () => context
                                 .read<LiveStreamingCubit>()
                                 .grantMic(live.roomName, uid),
@@ -1087,20 +1087,37 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     );
   }
 
-  Future<String> _studentName(String uid) {
+  Future<String> _studentName(String liveId, String uid) {
     final cached = _studentNames[uid];
     if (cached != null) return Future.value(cached);
-    return _resolveStudentName(uid).then((name) {
+    return _resolveStudentName(liveId, uid).then((name) {
       _studentNames[uid] = name;
       return name;
     }).catchError((_) => 'طالب');
   }
 
-  /// الطالب بيدخل بـ anonymous auth، فالـ uid اللي في raisedHands مش
-  /// بالضرورة هو الـ doc id بتاعه في users (المستند بيبقى بـ studentCode).
-  /// فبندور بالـ currentAuthUid الأول، وبعدها بالـ uid مباشرة.
-  Future<String> _resolveStudentName(String uid) async {
+  /// بنجرّب بالترتيب:
+  /// 1) الاسم اللي الطالب كتبه بنفسه وقت رفع الإيد (lives/{id}/hand_names/{uid})
+  /// 2) users where currentAuthUid == uid  (الطالب بيدخل anonymous، فالـ uid
+  ///    مش هو doc id؛ المستند في users متسجل بـ studentCode)
+  /// 3) users/{uid}  (حسابات الإيميل/الباسورد)
+  /// 4) «طالب»
+  Future<String> _resolveStudentName(String liveId, String uid) async {
     final firestore = FirebaseFirestore.instance;
+
+    try {
+      final handName = await firestore
+          .collection('lives')
+          .doc(liveId)
+          .collection('hand_names')
+          .doc(uid)
+          .get();
+      final reported = (handName.data()?['name'] ?? '') as String;
+      if (reported.trim().isNotEmpty) return reported.trim();
+    } catch (e) {
+      debugPrint('hand_names lookup failed: $e');
+    }
+
     Map<String, dynamic>? data;
 
     final byAuthUid = await firestore
@@ -1116,7 +1133,11 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       if (direct.exists) data = direct.data();
     }
 
-    final rawName = (data?['name'] ?? data?['displayName'] ?? '') as String;
+    final rawName = (data?['name'] ??
+        data?['studentName'] ??
+        data?['fullName'] ??
+        data?['displayName'] ??
+        '') as String;
     final name = rawName.trim();
     return name.isEmpty ? 'طالب' : name;
   }

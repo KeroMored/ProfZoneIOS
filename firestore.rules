@@ -82,6 +82,12 @@ service cloud.firestore {
                       .difference(request.resource.data.raisedHands.toSet())
                       .hasOnly([request.auth.uid]);
 
+      // أسماء اللي رفعوا إيدهم — كل طالب بيكتب مستنده هو بس
+      match /hand_names/{studentUid} {
+        allow read: if request.auth != null;
+        allow write: if request.auth != null && request.auth.uid == studentUid;
+      }
+
       // Attendance - الحضور
       match /attendance/{studentId} {
         // المدرس يقرا كل الحضور، الطالب يقرا حضوره بس

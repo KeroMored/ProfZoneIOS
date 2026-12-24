@@ -410,7 +410,7 @@ exports.subscribeStudentToTeacherTopic = functions.firestore
 // 🎥 LIVEKIT LIVE STREAMING FUNCTIONS
 // ============================================
 
-const { AccessToken, TrackSource } = require('livekit-server-sdk');
+const { AccessToken, TrackSource, WebhookReceiver } = require('livekit-server-sdk');
 const crypto = require('crypto');
 
 /**
@@ -792,27 +792,44 @@ exports.livekitWebhook = functions.https.onRequest(async (req, res) => {
       return res.status(500).send('Configuration error');
     }
 
-    // Get signature from header
-    const signature = req.headers['livekit-signature'];
-    if (!signature) {
-      console.error('❌ [LIVEKIT-WEBHOOK] Missing signature');
-      return res.status(401).send('Unauthorized');
+    // LiveKit 1.x بيبعت JWT في هيدر Authorization، والنسخ القديمة كانت
+    // بتبعت HMAC في livekit-signature. بنقبل الاتنين.
+    const rawBody = req.rawBody
+      ? req.rawBody.toString('utf8')
+      : JSON.stringify(req.body);
+
+    const authHeader = req.headers['authorization'] || req.headers['Authorization'];
+    const legacySignature = req.headers['livekit-signature'];
+
+    let event = null;
+
+    if (authHeader) {
+      try {
+        const receiver = new WebhookReceiver(livekitApiKey, livekitApiSecret);
+        const token = String(authHeader).replace(/^Bearer\s+/i, '').trim();
+        event = await receiver.receive(rawBody, token);
+      } catch (e) {
+        console.error('❌ [LIVEKIT-WEBHOOK] Authorization header rejected:', e.message);
+      }
     }
 
-    // Verify signature
-    const rawBody = req.rawBody || JSON.stringify(req.body);
-    const hash = crypto
-      .createHmac('sha256', livekitApiSecret)
-      .update(rawBody)
-      .digest('base64');
+    if (!event && legacySignature) {
+      const hash = crypto
+        .createHmac('sha256', livekitApiSecret)
+        .update(rawBody)
+        .digest('base64');
 
-    if (hash !== signature) {
-      console.error('❌ [LIVEKIT-WEBHOOK] Invalid signature');
-      return res.status(401).send('Unauthorized');
+      if (hash === legacySignature) {
+        event = req.body;
+      } else {
+        console.error('❌ [LIVEKIT-WEBHOOK] Invalid livekit-signature');
+      }
     }
 
-    // Process event
-    const event = req.body;
+    if (!event) {
+      console.error('❌ [LIVEKIT-WEBHOOK] Unauthorized: no valid signature');
+      return res.status(401).send('Unauthorized');
+    }
     console.log(`📋 [LIVEKIT-WEBHOOK] Event type: ${event.event}`);
 
     switch (event.event) {
@@ -851,12 +868,15 @@ async function handleParticipantJoined(event) {
 
     console.log(`👤 [JOIN] Participant ${participantId} joined room ${roomName}`);
 
+    // roomName مش هو الـ document id — لازم نجيب المستند الحقيقي
+    const liveDoc = await findLiveByRoomName(roomName);
+    if (!liveDoc) {
+      console.error(`❌ [JOIN] No live document with roomName=${roomName}`);
+      return;
+    }
+
     // Update attendance
-    const attendanceRef = admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .collection('attendance')
-      .doc(participantId);
+    const attendanceRef = liveDoc.ref.collection('attendance').doc(participantId);
 
     const attendanceDoc = await attendanceRef.get();
 
@@ -875,12 +895,9 @@ async function handleParticipantJoined(event) {
     }
 
     // Update viewer count
-    await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .update({
-        viewerCount: admin.firestore.FieldValue.increment(1),
-      });
+    await liveDoc.ref.update({
+      viewerCount: admin.firestore.FieldValue.increment(1),
+    });
 
     console.log(`✅ [JOIN] Attendance updated for ${participantId}`);
 
@@ -900,12 +917,14 @@ async function handleParticipantLeft(event) {
 
     console.log(`👋 [LEAVE] Participant ${participantId} left room ${roomName}`);
 
+    const liveDoc = await findLiveByRoomName(roomName);
+    if (!liveDoc) {
+      console.error(`❌ [LEAVE] No live document with roomName=${roomName}`);
+      return;
+    }
+
     // Update attendance
-    const attendanceRef = admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .collection('attendance')
-      .doc(participantId);
+    const attendanceRef = liveDoc.ref.collection('attendance').doc(participantId);
 
     const attendanceDoc = await attendanceRef.get();
 
@@ -927,12 +946,9 @@ async function handleParticipantLeft(event) {
     }
 
     // Update viewer count
-    await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .update({
-        viewerCount: admin.firestore.FieldValue.increment(-1),
-      });
+    await liveDoc.ref.update({
+      viewerCount: admin.firestore.FieldValue.increment(-1),
+    });
 
   } catch (error) {
     console.error('❌ [LEAVE] Error:', error);
@@ -949,14 +965,17 @@ async function handleRoomFinished(event) {
 
     console.log(`🏁 [FINISH] Room ${roomName} finished`);
 
+    const liveDoc = await findLiveByRoomName(roomName);
+    if (!liveDoc) {
+      console.error(`❌ [FINISH] No live document with roomName=${roomName}`);
+      return;
+    }
+
     // Update live status
-    await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .update({
-        status: 'ended',
-        endedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+    await liveDoc.ref.update({
+      status: 'ended',
+      endedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
 
     console.log(`✅ [FINISH] Live ${roomName} marked as ended`);
 

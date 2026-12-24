@@ -35,7 +35,7 @@ abstract class LiveStreamingRepository {
   });
 
   /// Raise hand
-  Future<Either<String, void>> raiseHand(String liveId);
+  Future<Either<String, void>> raiseHand(String liveId, {String? studentName});
 
   /// Lower hand
   Future<Either<String, void>> lowerHand(String liveId);

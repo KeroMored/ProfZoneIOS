@@ -104,9 +104,10 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
   }
 
   @override
-  Future<Either<String, void>> raiseHand(String liveId) async {
+  Future<Either<String, void>> raiseHand(String liveId,
+      {String? studentName}) async {
     try {
-      await remoteDataSource.raiseHand(liveId);
+      await remoteDataSource.raiseHand(liveId, studentName: studentName);
       return const Right(null);
     } catch (e) {
       return Left(e.toString());

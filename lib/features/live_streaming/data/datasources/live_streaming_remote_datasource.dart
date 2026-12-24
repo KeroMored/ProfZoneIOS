@@ -35,7 +35,7 @@ abstract class LiveStreamingRemoteDataSource {
   });
 
   /// Raise hand
-  Future<void> raiseHand(String liveId);
+  Future<void> raiseHand(String liveId, {String? studentName});
 
   /// Lower hand
   Future<void> lowerHand(String liveId);
@@ -206,7 +206,7 @@ class LiveStreamingRemoteDataSourceImpl
   }
 
   @override
-  Future<void> raiseHand(String liveId) async {
+  Future<void> raiseHand(String liveId, {String? studentName}) async {
     final user = auth.currentUser;
     if (user == null) throw Exception('User not authenticated');
 
@@ -214,6 +214,25 @@ class LiveStreamingRemoteDataSourceImpl
       'raisedHands': FieldValue.arrayUnion([user.uid]),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    // بنسجّل اسم الطالب جنب الإيد عشان المدرس يشوفه من غير أي lookup.
+    // لو فشل مش بنوقف رفع اليد.
+    final name = (studentName ?? '').trim();
+    if (name.isNotEmpty) {
+      try {
+        await firestore
+            .collection('lives')
+            .doc(liveId)
+            .collection('hand_names')
+            .doc(user.uid)
+            .set({
+          'name': name,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } catch (e) {
+        print('⚠️ Could not save raised-hand name: $e');
+      }
+    }
   }
 
   @override
@@ -225,6 +244,17 @@ class LiveStreamingRemoteDataSourceImpl
       'raisedHands': FieldValue.arrayRemove([user.uid]),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+
+    try {
+      await firestore
+          .collection('lives')
+          .doc(liveId)
+          .collection('hand_names')
+          .doc(user.uid)
+          .delete();
+    } catch (e) {
+      print('⚠️ Could not delete raised-hand name: $e');
+    }
   }
 
   @override
