@@ -59,21 +59,6 @@ class _StudentSettingsContent extends StatelessWidget {
           const SizedBox(height: 24),
           _buildSectionTitle('عام'),
           _buildAccountInfoCard(context),
-          const SizedBox(height: 16),
-          _buildSettingsTile(
-            context,
-            icon: Icons.language,
-            title: 'اللغة',
-            subtitle: 'العربية',
-            onTap: () => _showLanguageDialog(context),
-          ),
-          _buildSettingsTile(
-            context,
-            icon: Icons.palette,
-            title: 'المظهر',
-            subtitle: 'النظام',
-            onTap: () => _showThemeDialog(context),
-          ),
           const SizedBox(height: 24),
 /*           _buildSectionTitle('معلومات'),
           _buildSettingsTile(
@@ -391,93 +376,6 @@ class _StudentSettingsContent extends StatelessWidget {
         style: TextStyle(
           fontSize: 16,
           fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  void _showLanguageDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر اللغة'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('English'),
-              leading: Radio<String>(
-                value: 'english',
-                groupValue: 'arabic',
-                onChanged: (value) {
-                  Navigator.pop(dialogContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('قريباً')),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('العربية'),
-              leading: Radio<String>(
-                value: 'arabic',
-                groupValue: 'arabic',
-                onChanged: (value) {
-                  Navigator.pop(dialogContext);
-                },
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showThemeDialog(BuildContext context) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر المظهر'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('فاتح'),
-              leading: Radio<String>(
-                value: 'light',
-                groupValue: 'system',
-                onChanged: (value) {
-                  Navigator.pop(dialogContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('قريباً')),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('داكن'),
-              leading: Radio<String>(
-                value: 'dark',
-                groupValue: 'system',
-                onChanged: (value) {
-                  Navigator.pop(dialogContext);
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(content: Text('قريباً')),
-                  );
-                },
-              ),
-            ),
-            ListTile(
-              title: const Text('النظام'),
-              leading: Radio<String>(
-                value: 'system',
-                groupValue: 'system',
-                onChanged: (value) {
-                  Navigator.pop(dialogContext);
-                },
-              ),
-            ),
-          ],
         ),
       ),
     );

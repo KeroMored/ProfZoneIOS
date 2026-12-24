@@ -66,6 +66,10 @@ import '../../features/playlists/domain/repositories/unlocks_repository.dart';
 import '../../features/playlists/presentation/cubit/playlists_cubit.dart';
 import '../../features/playlists/presentation/cubit/videos_cubit.dart';
 import '../../features/playlists/presentation/cubit/unlocks_cubit.dart';
+import '../../features/live_streaming/data/datasources/live_streaming_remote_datasource.dart';
+import '../../features/live_streaming/data/repositories/live_streaming_repository_impl.dart';
+import '../../features/live_streaming/domain/repositories/live_streaming_repository.dart';
+import '../../features/live_streaming/presentation/cubit/live_streaming_cubit.dart';
 import '../network/network_info.dart';
 import '../database/app_database.dart';
 
@@ -493,6 +497,27 @@ Future<void> setupInjection() async {
 
   getIt.registerFactory(
     () => UnlocksCubit(
+      repository: getIt(),
+    ),
+  );
+
+  // Live Streaming Feature
+  getIt.registerLazySingleton<LiveStreamingRemoteDataSource>(
+    () => LiveStreamingRemoteDataSourceImpl(
+      firestore: getIt(),
+      functions: getIt(),
+      auth: getIt(),
+    ),
+  );
+
+  getIt.registerLazySingleton<LiveStreamingRepository>(
+    () => LiveStreamingRepositoryImpl(
+      remoteDataSource: getIt(),
+    ),
+  );
+
+  getIt.registerFactory(
+    () => LiveStreamingCubit(
       repository: getIt(),
     ),
   );

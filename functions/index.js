@@ -9,8 +9,14 @@
 
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
+const { defineString } = require('firebase-functions/params');
 
 admin.initializeApp();
+
+// Define LiveKit environment parameters
+const LIVEKIT_URL = defineString('LIVEKIT_URL');
+const LIVEKIT_API_KEY = defineString('LIVEKIT_API_KEY');
+const LIVEKIT_API_SECRET = defineString('LIVEKIT_API_SECRET');
 
 /**
  * Send notification to FCM Topic when new notification is created
@@ -399,3 +405,495 @@ exports.subscribeStudentToTeacherTopic = functions.firestore
       };
     }
   });
+
+// ============================================
+// 🎥 LIVEKIT LIVE STREAMING FUNCTIONS
+// ============================================
+
+const { AccessToken } = require('livekit-server-sdk');
+const crypto = require('crypto');
+
+/**
+ * Create LiveKit access token for joining a live session
+ * 
+ * @param {string} roomName - The room name (live session ID)
+ * @param {string} role - 'teacher' or 'student'
+ * @param {string} uid - User ID
+ * @returns {object} - { token, wsUrl }
+ */
+exports.createLiveToken = functions.https.onCall(async (data, context) => {
+  try {
+    // Check authentication
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        'unauthenticated',
+        'المستخدم غير مسجل دخول'
+      );
+    }
+
+    const { roomName, role } = data;
+    const uid = context.auth.uid;
+
+    console.log(`🎥 [LIVEKIT] Token request: roomName=${roomName}, role=${role}, uid=${uid}`);
+
+    // Validate inputs
+    if (!roomName || !role) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'roomName و role مطلوبان'
+      );
+    }
+
+    if (role !== 'teacher' && role !== 'student') {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'role يجب أن يكون teacher أو student'
+      );
+    }
+
+    // Get LiveKit credentials from environment
+    const livekitUrl = LIVEKIT_URL.value();
+    const livekitApiKey = LIVEKIT_API_KEY.value();
+    const livekitApiSecret = LIVEKIT_API_SECRET.value();
+
+    if (!livekitUrl || !livekitApiKey || !livekitApiSecret) {
+      console.error('❌ [LIVEKIT] Missing environment variables');
+      throw new functions.https.HttpsError(
+        'failed-precondition',
+        'LiveKit configuration missing'
+      );
+    }
+
+    // Get live session from Firestore using roomName field
+    const liveSnapshot = await admin.firestore()
+      .collection('lives')
+      .where('roomName', '==', roomName)
+      .limit(1)
+      .get();
+
+    if (liveSnapshot.empty) {
+      throw new functions.https.HttpsError(
+        'not-found',
+        'جلسة اللايف غير موجودة'
+      );
+    }
+
+    const liveDoc = liveSnapshot.docs[0];
+    const liveData = liveDoc.data();
+
+    // Verify teacher owns this live
+    if (role === 'teacher' && liveData.teacherId !== uid) {
+      throw new functions.https.HttpsError(
+        'permission-denied',
+        'أنت لست صاحب هذه الجلسة'
+      );
+    }
+
+    // For students, verify they are in an allowed group
+    if (role === 'student') {
+      // Get student's groups from teacher_student_links
+      const linksSnapshot = await admin.firestore()
+        .collection('teacher_student_links')
+        .where('studentId', '==', uid)
+        .get();
+
+      const studentGroupIds = linksSnapshot.docs
+        .map(doc => doc.data().groupId)
+        .filter(gid => gid != null && gid !== '');
+
+      // Check if student is in any of the allowed groups
+      const allowedGroups = liveData.groupIds || [];
+      const hasPermission = studentGroupIds.some(gid => allowedGroups.includes(gid));
+
+      if (!hasPermission) {
+        throw new functions.https.HttpsError(
+          'permission-denied',
+          'أنت غير مسموح لك بالدخول لهذا Live'
+        );
+      }
+    }
+
+    // Create LiveKit Access Token
+    const at = new AccessToken(livekitApiKey, livekitApiSecret, {
+      identity: uid,
+      ttl: '2h', // 2 hours
+    });
+
+    // Set permissions based on role
+    if (role === 'teacher') {
+      // Teacher: can publish video + audio, is room admin
+      at.addGrant({
+        roomJoin: true,
+        room: roomName,
+        canPublish: true,
+        canPublishData: true,
+        canSubscribe: true,
+        roomAdmin: true,
+      });
+    } else {
+      // Student: can only subscribe (watch), mic off by default
+      at.addGrant({
+        roomJoin: true,
+        room: roomName,
+        canPublish: false, // Will be enabled by teacher if needed
+        canPublishData: true, // For chat/hand raise
+        canSubscribe: true,
+      });
+    }
+
+    const token = await at.toJwt();
+
+    console.log(`✅ [LIVEKIT] Token created for ${role}: ${uid}`);
+
+    return {
+      token,
+      wsUrl: livekitUrl,
+      roomName,
+    };
+
+  } catch (error) {
+    console.error('❌ [LIVEKIT] Error creating token:', error);
+    throw error;
+  }
+});
+
+/**
+ * Grant mic permission to a student
+ * Teacher only
+ */
+exports.grantMic = functions.https.onCall(async (data, context) => {
+  try {
+    // Check authentication
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        'unauthenticated',
+        'المستخدم غير مسجل دخول'
+      );
+    }
+
+    const { roomName, studentUid } = data;
+    const teacherUid = context.auth.uid;
+
+    console.log(`🎤 [LIVEKIT] Grant mic: room=${roomName}, student=${studentUid}, teacher=${teacherUid}`);
+
+    // Validate inputs
+    if (!roomName || !studentUid) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'roomName و studentUid مطلوبان'
+      );
+    }
+
+    // Verify teacher owns this live
+    const liveDoc = await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .get();
+
+    if (!liveDoc.exists) {
+      throw new functions.https.HttpsError(
+        'not-found',
+        'جلسة اللايف غير موجودة'
+      );
+    }
+
+    const liveData = liveDoc.data();
+
+    if (liveData.teacherId !== teacherUid) {
+      throw new functions.https.HttpsError(
+        'permission-denied',
+        'أنت لست صاحب هذه الجلسة'
+      );
+    }
+
+    // Update participant permissions in LiveKit
+    // Note: This requires LiveKit Admin API - will be handled in Flutter app
+    // Here we just update Firestore to track who has mic permission
+
+    await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .update({
+        [`micPermissions.${studentUid}`]: true,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+    console.log(`✅ [LIVEKIT] Mic granted to ${studentUid}`);
+
+    return {
+      success: true,
+      studentUid,
+      hasMicPermission: true,
+    };
+
+  } catch (error) {
+    console.error('❌ [LIVEKIT] Error granting mic:', error);
+    throw error;
+  }
+});
+
+/**
+ * Revoke mic permission from a student
+ * Teacher only
+ */
+exports.revokeMic = functions.https.onCall(async (data, context) => {
+  try {
+    // Check authentication
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        'unauthenticated',
+        'المستخدم غير مسجل دخول'
+      );
+    }
+
+    const { roomName, studentUid } = data;
+    const teacherUid = context.auth.uid;
+
+    console.log(`🎤 [LIVEKIT] Revoke mic: room=${roomName}, student=${studentUid}, teacher=${teacherUid}`);
+
+    // Validate inputs
+    if (!roomName || !studentUid) {
+      throw new functions.https.HttpsError(
+        'invalid-argument',
+        'roomName و studentUid مطلوبان'
+      );
+    }
+
+    // Verify teacher owns this live
+    const liveDoc = await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .get();
+
+    if (!liveDoc.exists) {
+      throw new functions.https.HttpsError(
+        'not-found',
+        'جلسة اللايف غير موجودة'
+      );
+    }
+
+    const liveData = liveDoc.data();
+
+    if (liveData.teacherId !== teacherUid) {
+      throw new functions.https.HttpsError(
+        'permission-denied',
+        'أنت لست صاحب هذه الجلسة'
+      );
+    }
+
+    // Update participant permissions
+    await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .update({
+        [`micPermissions.${studentUid}`]: false,
+        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+    console.log(`✅ [LIVEKIT] Mic revoked from ${studentUid}`);
+
+    return {
+      success: true,
+      studentUid,
+      hasMicPermission: false,
+    };
+
+  } catch (error) {
+    console.error('❌ [LIVEKIT] Error revoking mic:', error);
+    throw error;
+  }
+});
+
+/**
+ * LiveKit Webhook Handler
+ * 
+ * Handles events from LiveKit server:
+ * - participant_joined
+ * - participant_left
+ * - room_finished
+ */
+exports.livekitWebhook = functions.https.onRequest(async (req, res) => {
+  try {
+    console.log('🔔 [LIVEKIT-WEBHOOK] Received event');
+
+    // Verify webhook signature
+    const livekitApiKey = LIVEKIT_API_KEY.value();
+    const livekitApiSecret = LIVEKIT_API_SECRET.value();
+
+    if (!livekitApiSecret) {
+      console.error('❌ [LIVEKIT-WEBHOOK] Missing API secret');
+      return res.status(500).send('Configuration error');
+    }
+
+    // Get signature from header
+    const signature = req.headers['livekit-signature'];
+    if (!signature) {
+      console.error('❌ [LIVEKIT-WEBHOOK] Missing signature');
+      return res.status(401).send('Unauthorized');
+    }
+
+    // Verify signature
+    const rawBody = req.rawBody || JSON.stringify(req.body);
+    const hash = crypto
+      .createHmac('sha256', livekitApiSecret)
+      .update(rawBody)
+      .digest('base64');
+
+    if (hash !== signature) {
+      console.error('❌ [LIVEKIT-WEBHOOK] Invalid signature');
+      return res.status(401).send('Unauthorized');
+    }
+
+    // Process event
+    const event = req.body;
+    console.log(`📋 [LIVEKIT-WEBHOOK] Event type: ${event.event}`);
+
+    switch (event.event) {
+      case 'participant_joined':
+        await handleParticipantJoined(event);
+        break;
+
+      case 'participant_left':
+        await handleParticipantLeft(event);
+        break;
+
+      case 'room_finished':
+        await handleRoomFinished(event);
+        break;
+
+      default:
+        console.log(`ℹ️ [LIVEKIT-WEBHOOK] Unhandled event: ${event.event}`);
+    }
+
+    return res.status(200).send('OK');
+
+  } catch (error) {
+    console.error('❌ [LIVEKIT-WEBHOOK] Error:', error);
+    return res.status(500).send('Internal error');
+  }
+});
+
+/**
+ * Handle participant joined event
+ */
+async function handleParticipantJoined(event) {
+  try {
+    const { room, participant } = event;
+    const roomName = room.name;
+    const participantId = participant.identity;
+
+    console.log(`👤 [JOIN] Participant ${participantId} joined room ${roomName}`);
+
+    // Update attendance
+    const attendanceRef = admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .collection('attendance')
+      .doc(participantId);
+
+    const attendanceDoc = await attendanceRef.get();
+
+    if (!attendanceDoc.exists) {
+      // First join
+      await attendanceRef.set({
+        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
+        joins: [admin.firestore.FieldValue.serverTimestamp()],
+        totalMinutes: 0,
+      });
+    } else {
+      // Rejoined
+      await attendanceRef.update({
+        joins: admin.firestore.FieldValue.arrayUnion(admin.firestore.FieldValue.serverTimestamp()),
+      });
+    }
+
+    // Update viewer count
+    await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .update({
+        viewerCount: admin.firestore.FieldValue.increment(1),
+      });
+
+    console.log(`✅ [JOIN] Attendance updated for ${participantId}`);
+
+  } catch (error) {
+    console.error('❌ [JOIN] Error:', error);
+  }
+}
+
+/**
+ * Handle participant left event
+ */
+async function handleParticipantLeft(event) {
+  try {
+    const { room, participant } = event;
+    const roomName = room.name;
+    const participantId = participant.identity;
+
+    console.log(`👋 [LEAVE] Participant ${participantId} left room ${roomName}`);
+
+    // Update attendance
+    const attendanceRef = admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .collection('attendance')
+      .doc(participantId);
+
+    const attendanceDoc = await attendanceRef.get();
+
+    if (attendanceDoc.exists) {
+      const data = attendanceDoc.data();
+      const joinedAt = data.joinedAt?.toDate();
+      
+      if (joinedAt) {
+        const leftAt = new Date();
+        const durationMinutes = Math.floor((leftAt - joinedAt) / 60000);
+
+        await attendanceRef.update({
+          leftAt: admin.firestore.FieldValue.serverTimestamp(),
+          totalMinutes: admin.firestore.FieldValue.increment(durationMinutes),
+        });
+
+        console.log(`✅ [LEAVE] Duration: ${durationMinutes} minutes`);
+      }
+    }
+
+    // Update viewer count
+    await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .update({
+        viewerCount: admin.firestore.FieldValue.increment(-1),
+      });
+
+  } catch (error) {
+    console.error('❌ [LEAVE] Error:', error);
+  }
+}
+
+/**
+ * Handle room finished event
+ */
+async function handleRoomFinished(event) {
+  try {
+    const { room } = event;
+    const roomName = room.name;
+
+    console.log(`🏁 [FINISH] Room ${roomName} finished`);
+
+    // Update live status
+    await admin.firestore()
+      .collection('lives')
+      .doc(roomName)
+      .update({
+        status: 'ended',
+        endedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+    console.log(`✅ [FINISH] Live ${roomName} marked as ended`);
+
+  } catch (error) {
+    console.error('❌ [FINISH] Error:', error);
+  }
+}

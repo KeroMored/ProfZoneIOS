@@ -104,8 +104,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2: // Students
         // TODO: Load students
         break;
-      case 3: // Analytics
-        // TODO: Show analytics
+      case 3: // Exams
+        // TODO: Load exams
         break;
       case 4: // Settings
         // Load current user for settings
@@ -350,7 +350,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2:
         return 'الطلاب';
       case 3:
-        return 'التحليلات';
+        return 'الامتحانات';
       case 4:
         return 'المزيد';
       default:
@@ -367,7 +367,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2:
         return _buildStudentsTab();
       case 3:
-        return _buildAnalyticsTab();
+        return _buildExamsTab();
       case 4:
         return _buildSettingsTab();
       default:
@@ -532,12 +532,61 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return TeacherStudentsScreen(teacherId: widget.teacherId);
   }
 
-  // Tab 3: Analytics (Coming Soon)
-  Widget _buildAnalyticsTab() {
-    return const PremiumEmptyState(
-      icon: Icons.analytics,
-      title: 'التحليلات',
-      subtitle: 'قريباً - إحصائيات وتقارير شاملة',
+  // Tab 3: Exams
+  Widget _buildExamsTab() {
+    // Navigate to exams list screen
+    return Container(
+      padding: EdgeInsets.all(context.w(4)),
+      child: Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.quiz_rounded,
+              size: context.icon(20),
+              color: const Color(0xFF4ECDC4),
+            ),
+            SizedBox(height: context.h(2)),
+            Text(
+              'الامتحانات',
+              style: TextStyle(
+                fontSize: context.f(5),
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            SizedBox(height: context.h(1)),
+            Text(
+              'قم بإنشاء وإدارة امتحاناتك',
+              style: TextStyle(
+                fontSize: context.f(4),
+                color: Colors.grey,
+              ),
+              textAlign: TextAlign.center,
+            ),
+            SizedBox(height: context.h(3)),
+            ElevatedButton.icon(
+              onPressed: () {
+                context.push(
+                  '/exams-list',
+                  extra: {
+                    'teacherId': widget.teacherId,
+                    'teacherName': widget.teacherName,
+                  },
+                );
+              },
+              icon: const Icon(Icons.arrow_forward),
+              label: const Text('الذهاب إلى الامتحانات'),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: const Color(0xFF4ECDC4),
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.w(6),
+                  vertical: context.h(1.5),
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 
@@ -609,24 +658,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         _buildQuickActionsSection(),
         SizedBox(height: context.h(2.5)),
 
-        // Settings Section
-        _buildSettingsSectionTitle('الإعدادات'),
-        _buildSettingsTile(
-          icon: Icons.language,
-          title: 'اللغة',
-          subtitle: 'العربية',
-          onTap: () => _showLanguageDialog(),
-        ),
-        _buildSettingsTile(
-          icon: Icons.palette,
-          title: 'المظهر',
-          subtitle: 'النظام',
-          onTap: () => _showThemeDialog(),
-        ),
-
-        const SizedBox(height: 24),
-
-        // Logout Button (Last)
+        // Logout Button
         _buildSettingsLogoutButton(cubit),
         SizedBox(height: context.h(3)),
       ],
@@ -767,17 +799,11 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             SizedBox(width: context.w(3)),
             Expanded(
               child: _buildActionCard(
-                icon: Icons.quiz,
-                title: 'الامتحانات',
-                color: const Color(0xFF4ECDC4),
+                icon: Icons.video_call,
+                title: 'Lives',
+                color: const Color(0xFF9B59B6),
                 onTap: () {
-                  context.push(
-                    '/exams-list',
-                    extra: {
-                      'teacherId': widget.teacherId,
-                      'teacherName': widget.teacherName,
-                    },
-                  );
+                  context.push('/teacher-lives');
                 },
               ),
             ),
@@ -976,74 +1002,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           Icons.chevron_right,
           color: Colors.grey[400],
           size: context.isMobile ? context.icon(5) : context.icon(4.5),
-        ),
-      ),
-    );
-  }
-
-  void _showLanguageDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر اللغة'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('English'),
-              leading: const Icon(Icons.check_circle_outline),
-              onTap: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('قريباً')),
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('العربية'),
-              leading: const Icon(Icons.check_circle),
-              onTap: () => Navigator.pop(dialogContext),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  void _showThemeDialog() {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('اختر المظهر'),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            ListTile(
-              title: const Text('فاتح'),
-              leading: const Icon(Icons.light_mode),
-              onTap: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('قريباً')),
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('داكن'),
-              leading: const Icon(Icons.dark_mode),
-              onTap: () {
-                Navigator.pop(dialogContext);
-                ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(content: Text('قريباً')),
-                );
-              },
-            ),
-            ListTile(
-              title: const Text('النظام'),
-              leading: const Icon(Icons.settings_system_daydream),
-              onTap: () => Navigator.pop(dialogContext),
-            ),
-          ],
         ),
       ),
     );

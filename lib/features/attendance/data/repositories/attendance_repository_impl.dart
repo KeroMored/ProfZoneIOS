@@ -76,19 +76,13 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     AttendanceSessionModel session,
   ) async {
     try {
-      // Save locally first (offline-first)
+      // ✅ ALWAYS save locally ONLY (true offline-first)
+      // No auto-sync even if connected - sync only on manual button press
       final localSession = session;
       await localDataSource.saveSession(localSession);
 
-      // Try to sync online if connected
-      if (await networkInfo.isConnected) {
-        try {
-          await remoteDataSource.createSession(session);
-          await localDataSource.markSessionSynced(session.id);
-        } catch (e) {
-          // Keep in sync queue if upload fails
-        }
-      }
+      // ✅ DO NOT sync to Firebase here
+      // Session will sync later when user presses "مزامنة الآن" button
 
       return Right(session);
     } catch (e) {
@@ -221,14 +215,8 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
         await localDataSource.saveSession(updatedSession);
       }
 
-      if (await networkInfo.isConnected) {
-        try {
-          await remoteDataSource.completeSession(sessionId);
-          await localDataSource.markSessionSynced(sessionId);
-        } catch (e) {
-          // Keep in sync queue
-        }
-      }
+      // ✅ DO NOT sync to Firebase here
+      // Will sync later on manual button press
 
       return const Right(null);
     } catch (e) {
@@ -262,22 +250,16 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     AttendanceRecordModel record,
   ) async {
     try {
-      // Save locally first (offline-first)
+      // ✅ ALWAYS save locally ONLY (true offline-first)
+      // No auto-sync even if connected - sync only on manual button press
       final localRecord = record;
       await localDataSource.saveRecord(localRecord);
 
       // Update session counts locally
       await _updateSessionCountsLocally(record.sessionId);
 
-      // Try to sync online if connected
-      if (await networkInfo.isConnected) {
-        try {
-          await remoteDataSource.createRecord(record);
-          await localDataSource.markRecordSynced(record.id);
-        } catch (e) {
-          // Keep in sync queue
-        }
-      }
+      // ✅ DO NOT sync to Firebase here
+      // Records will sync later when user presses "مزامنة الآن" button
 
       return Right(record);
     } catch (e) {
@@ -290,19 +272,14 @@ class AttendanceRepositoryImpl implements AttendanceRepository {
     AttendanceRecordModel record,
   ) async {
     try {
+      // ✅ ALWAYS save locally ONLY (true offline-first)
       final localRecord = record;
       await localDataSource.saveRecord(localRecord);
 
       await _updateSessionCountsLocally(record.sessionId);
 
-      if (await networkInfo.isConnected) {
-        try {
-          await remoteDataSource.updateRecord(record);
-          await localDataSource.markRecordSynced(record.id);
-        } catch (e) {
-          // Keep in sync queue
-        }
-      }
+      // ✅ DO NOT sync to Firebase here
+      // Will sync later on manual button press
 
       return const Right(null);
     } catch (e) {

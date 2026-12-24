@@ -3,27 +3,81 @@ rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
     
-    // Allow student login (read students + users for verification)
-    match /students/{studentId} {
-      allow read: if true;  // Need to allow unauthenticated read for login
+    // ===== Public Access للصفحة الرئيسية =====
+    
+    // Teachers - أي حد يقدر يشوف المدرسين (للصفحة العامة)
+    match /teachers/{teacherId} {
+      allow read: if true;  // Public read for home page
+      allow write: if request.auth != null && request.auth.uid == teacherId;
+      
+      // Playlists - أي حد يقدر يشوف البلايليستات العامة
+      match /playlists/{playlistId} {
+        allow read: if true;  // Public read for guest access
+        allow write: if request.auth != null && request.auth.uid == teacherId;
+        
+        // Videos داخل الـ playlist
+        match /videos/{videoId} {
+          allow read: if true;  // Public read
+          allow write: if request.auth != null && request.auth.uid == teacherId;
+        }
+      }
+    }
+    
+    // Subjects - أي حد يقدر يشوف المواد
+    match /subjects/{subjectId} {
+      allow read: if true;  // Public read
       allow write: if request.auth != null;
     }
     
+    // ===== Auth Collections =====
+    
+    // Students - للـLogin
+    match /students/{studentId} {
+      allow read: if true;  // Need for login
+      allow write: if request.auth != null;
+    }
+    
+    // Users - للـLogin
     match /users/{userId} {
-      allow read: if true;  // Need to allow unauthenticated read for login
+      allow read: if true;  // Need for login
       allow write: if request.auth != null && request.auth.uid == userId;
     }
     
-    // Allow QR code device bindings (needed for student login)
+    // Device Bindings - للـQR Login
     match /device_bindings/{bindingId} {
       allow read: if true;
       allow write: if request.auth != null;
     }
     
+    // ===== Default Rule =====
     // Everything else - must be logged in
     match /{document=**} {
       allow read: if request.auth != null;
       allow write: if request.auth != null;
+    }
+    
+    // Lives collection - اللايفات
+    match /lives/{liveId} {
+      // أي حد مسجل دخول يقدر يقرا اللايفات
+      allow read: if request.auth != null;
+      
+      // المدرس بس يقدر ينشئ لايف
+      allow create: if request.auth != null && 
+                    request.auth.uid == request.resource.data.teacherId;
+      
+      // المدرس بس يقدر يعدل أو يحذف لايفه
+      allow update, delete: if request.auth != null && 
+                             request.auth.uid == resource.data.teacherId;
+
+      // Attendance - الحضور
+      match /attendance/{studentId} {
+        // المدرس يقرا كل الحضور، الطالب يقرا حضوره بس
+        allow read: if request.auth != null && 
+                    (request.auth.uid == get(/databases/$(database)/documents/lives/$(liveId)).data.teacherId ||
+                     request.auth.uid == studentId);
+        // الكتابة عن طريق Cloud Functions بس
+        allow write: if false;
+      }
     }
   }
 }

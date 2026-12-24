@@ -1,5 +1,7 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
-import '../../../../core/utils/responsive_helper.dart';
+import '../../../../core/services/app_update_service.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -24,6 +26,10 @@ class _SplashScreenState extends State<SplashScreen> {
 
   Future<void> _initializeApp() async {
     try {
+      // Silently check Play Store for a newer version and download it in
+      // the background while the splash runs (Android + Play Store only).
+      unawaited(AppUpdateService.checkAndDownloadUpdate());
+
       final authCubit = context.read<AuthCubit>();
       
       // Start both auth check and minimum splash duration in parallel

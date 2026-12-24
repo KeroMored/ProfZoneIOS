@@ -3,6 +3,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart'; // ✅ For SystemNavigator
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:go_router/go_router.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Still needed for _loadParentPhone
 
@@ -16,6 +17,8 @@ import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../../../exams/presentation/cubit/exams_cubit.dart';
 import '../../../exams/presentation/screens/student_exams_screen.dart';
+import '../../../live_streaming/presentation/cubit/live_streaming_cubit.dart';
+import '../../../live_streaming/presentation/screens/student_lives_screen.dart';
 import '../../../notifications/presentation/screens/student_notifications_screen.dart';
 import '../../../public_home/presentation/screens/public_home_screen.dart';
 import '../../../students/presentation/screens/student_attendance_history_screen.dart';
@@ -41,13 +44,23 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   UserModel? _currentUser;
   List<String> _studentGroupIds = []; // لتخزين مجموعات الطالب
   bool _hasLoadedExams = false; // Track if we've loaded exams for this session
+  bool _hasLoadedLives = false; // Track if we've loaded lives for this session
   String? _parentPhone; // لتخزين رقم ولي الأمر
+  LiveStreamingCubit? _liveStreamingCubit; // Store cubit reference
 
   @override
   void initState() {
     super.initState();
     _loadStudentGroups();
     _loadParentPhone();
+    // Create LiveStreamingCubit but don't load data yet
+    _liveStreamingCubit = getIt<LiveStreamingCubit>();
+  }
+
+  @override
+  void dispose() {
+    _liveStreamingCubit?.close();
+    super.dispose();
   }
 
   Future<void> _loadParentPhone() async {
@@ -102,6 +115,26 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
           final teacherId = data['teacherId'] as String? ?? 'Unknown';
           print('  - Group: $groupName (ID: $groupId, Teacher: $teacherId)');
         }
+
+        // ✅ FIX: If user is already on exams tab, load exams now
+        if (_currentIndex == 1 && !_hasLoadedExams && _studentGroupIds.isNotEmpty) {
+          _hasLoadedExams = true;
+          print('🔄 Groups loaded while on exams tab - loading exams now...');
+          print('📊 Student ID: ${widget.studentId}');
+          print('📊 Group IDs: $_studentGroupIds');
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (mounted) {
+              try {
+                context.read<ExamsCubit>().loadStudentExams(
+                      studentId: widget.studentId,
+                      groupIds: _studentGroupIds,
+                    );
+              } catch (e) {
+                print('❌ Error calling loadStudentExams: $e');
+              }
+            }
+          });
+        }
       }
     } catch (e) {
       print('❌ Error loading student groups: $e');
@@ -150,7 +183,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             
             return Scaffold(
             backgroundColor: AppColors.background,
-            appBar: _currentIndex == 3 // Settings (كان 4)
+            appBar: _currentIndex == 4 // Settings
                 ? AppBar(
                     backgroundColor: AppColors.surface,
                     elevation: 0,
@@ -164,7 +197,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       ),
                     ),
                   )
-                : _currentIndex == 2 // Attendance (كان 3)
+                : _currentIndex == 3 // Attendance
                     ? AppBar(
                         backgroundColor: AppColors.surface,
                         elevation: 0,
@@ -207,14 +240,20 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                   ),
                 ),
 
-                // Attendance History Tab (index 2 now, was 3)
+                // Live Tab (new)
+                BlocProvider.value(
+                  value: _liveStreamingCubit!,
+                  child: const StudentLivesScreen(),
+                ),
+
+                // Attendance History Tab (index 3 now)
                 StudentAttendanceHistoryScreen(
                   studentId: widget.studentId,
                   studentName: widget.studentName,
                   parentPhone: _parentPhone,
                 ),
 
-                // Settings Tab (index 3 now, was 4)
+                // Settings Tab (index 4 now)
                 _currentUser != null
                     ? StudentSettingsScreen(user: _currentUser!)
                     : Padding(
@@ -231,6 +270,7 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                       ),
               ],
             ),
+
             bottomNavigationBar: StudentBottomNav(
               currentIndex: _currentIndex,
               onTap: (index) {
@@ -245,20 +285,42 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
                 });
                 
                 // Tab names for debugging
-                final tabNames = ['الرئيسية', 'الامتحانات', 'الحضور', 'الإعدادات'];
+                final tabNames = ['الرئيسية', 'الامتحانات', 'Live', 'الحضور', 'الإعدادات'];
                 print('✅ Navigated to tab: ${tabNames[index]}');
                 
                 // ✅ Load exams ONLY when user navigates to exams tab (index 1)
-                if (index == 1 && !_hasLoadedExams && _studentGroupIds.isNotEmpty) {
-                  _hasLoadedExams = true;
-                  print('🔄 User navigated to exams tab - loading exams...');
-                  // Trigger exam load
+                if (index == 1 && !_hasLoadedExams) {
+                  if (_studentGroupIds.isNotEmpty) {
+                    _hasLoadedExams = true;
+                    print('🔄 User navigated to exams tab - loading exams...');
+                    print('📊 Student ID: ${widget.studentId}');
+                    print('📊 Group IDs: $_studentGroupIds');
+                    // Trigger exam load
+                    WidgetsBinding.instance.addPostFrameCallback((_) {
+                      if (mounted) {
+                        try {
+                          context.read<ExamsCubit>().loadStudentExams(
+                                studentId: widget.studentId,
+                                groupIds: _studentGroupIds,
+                              );
+                        } catch (e) {
+                          print('❌ Error calling loadStudentExams: $e');
+                        }
+                      }
+                    });
+                  } else {
+                    print('⏳ User on exams tab but groups not loaded yet - will load when groups are ready');
+                  }
+                }
+                
+                // ✅ Load lives ONLY when user navigates to live tab (index 2)
+                if (index == 2 && !_hasLoadedLives) {
+                  _hasLoadedLives = true;
+                  print('🔄 User navigated to live tab - loading lives...');
+                  // Trigger live load
                   WidgetsBinding.instance.addPostFrameCallback((_) {
-                    if (mounted) {
-                      context.read<ExamsCubit>().loadStudentExams(
-                            studentId: widget.studentId,
-                            groupIds: _studentGroupIds,
-                          );
+                    if (mounted && _liveStreamingCubit != null) {
+                      _liveStreamingCubit!.loadStudentLiveSessions(widget.studentId);
                     }
                   });
                 }

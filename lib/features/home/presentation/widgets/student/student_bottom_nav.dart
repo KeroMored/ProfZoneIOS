@@ -17,12 +17,13 @@ class StudentBottomNav extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return AnimatedBottomNavigationBar.builder(
-      itemCount: 4, // رجعناها 4 (مسحنا الفيديوهات)
+      itemCount: 5, // أضفنا تاب الـ Live
       tabBuilder: (int index, bool isActive) {
         // Define icons and labels for each tab
         final items = [
           {'icon': Icons.home_rounded, 'label': 'الرئيسية', 'color': AppColors.primary},
           {'icon': Icons.quiz_rounded, 'label': 'الامتحانات', 'color': Colors.purple},
+          {'icon': Icons.videocam_rounded, 'label': 'Live', 'color': Colors.red},
           {'icon': Icons.qr_code_scanner_rounded, 'label': 'الحضور', 'color': AppColors.secondary},
           {'icon': Icons.settings_rounded, 'label': 'الإعدادات', 'color': AppColors.accent},
         ];

@@ -63,6 +63,10 @@ import '../../features/public_home/presentation/screens/public_home_screen.dart'
 import '../../features/public_home/presentation/screens/teachers_by_subject_screen.dart';
 import '../../features/public_home/presentation/screens/teacher_detail_view.dart';
 import '../../features/playlists/presentation/screens/playlist_videos_screen.dart';
+import '../../features/live_streaming/presentation/cubit/live_streaming_cubit.dart';
+import '../../features/live_streaming/presentation/screens/teacher_lives_screen.dart';
+import '../../features/live_streaming/presentation/screens/student_lives_screen.dart';
+import '../../features/live_streaming/presentation/screens/student_live_room_screen.dart';
 
 class AppRouter {
   static final GoRouter router = GoRouter(
@@ -735,6 +739,34 @@ class AppRouter {
             isGuest: isGuest,
             playlistTitle: extra?['playlistTitle'] as String?,
             playlistAccessType: extra?['accessType'],
+          );
+        },
+      ),
+      // Live Streaming Routes
+      GoRoute(
+        path: '/teacher-lives',
+        name: 'teacherLives',
+        builder: (context, state) => BlocProvider(
+          create: (context) => getIt<LiveStreamingCubit>(),
+          child: const TeacherLivesScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/student-lives',
+        name: 'studentLives',
+        builder: (context, state) => BlocProvider(
+          create: (context) => getIt<LiveStreamingCubit>(),
+          child: const StudentLivesScreen(),
+        ),
+      ),
+      GoRoute(
+        path: '/student-live-room/:liveId',
+        name: 'studentLiveRoom',
+        builder: (context, state) {
+          final liveId = state.pathParameters['liveId']!;
+          return BlocProvider(
+            create: (context) => getIt<LiveStreamingCubit>(),
+            child: StudentLiveRoomScreen(liveId: liveId),
           );
         },
       ),

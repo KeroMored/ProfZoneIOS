@@ -151,6 +151,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
         },
       ),
       floatingActionButton: FloatingActionButton(
+        heroTag: 'student_exams_refresh_fab', // ✅ Unique hero tag
         onPressed: () {
           _loadExams();
           ScaffoldMessenger.of(context).showSnackBar(
