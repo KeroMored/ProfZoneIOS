@@ -410,7 +410,7 @@ exports.subscribeStudentToTeacherTopic = functions.firestore
 // 🎥 LIVEKIT LIVE STREAMING FUNCTIONS
 // ============================================
 
-const { AccessToken } = require('livekit-server-sdk');
+const { AccessToken, TrackSource } = require('livekit-server-sdk');
 const crypto = require('crypto');
 
 /**
@@ -584,14 +584,22 @@ exports.createLiveToken = functions.https.onCall(async (data, context) => {
       // Student: بيتفرج بس. مسموح له ينشر المايك فقط (مش الكاميرا)،
       // والتطبيق بيخلي المايك مقفول لحد ما المدرس يفتحه من شاشة الأيدي.
       // من غير canPublish: true الطالب مش هيعرف يتكلم خالص حتى بعد إذن المدرس.
-      at.addGrant({
+      //
+      // مهم: canPublishSources لازم تكون قيم TrackSource (أرقام) من الـ SDK،
+      // مش نص. تمرير النص 'microphone' بيرمي TypeError وقت toJwt.
+      // ولو النسخة المتركّبة مفيهاش TrackSource، بنسيب الحقل خالص عشان
+      // التوكن مايفشلش أبدًا.
+      const studentGrant = {
         roomJoin: true,
         room: roomName,
         canPublish: true,
-        canPublishSources: ['microphone'],
         canPublishData: true, // For chat/hand raise
         canSubscribe: true,
-      });
+      };
+      if (TrackSource && typeof TrackSource.MICROPHONE === 'number') {
+        studentGrant.canPublishSources = [TrackSource.MICROPHONE];
+      }
+      at.addGrant(studentGrant);
     }
 
     const token = await at.toJwt();
