@@ -33,6 +33,31 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
+  /// كاميرا المدرس: 720p ب30 فريم — كفاية لورقة مكتوبة بخط واضح.
+  static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
+    cameraPosition: CameraPosition.back,
+    params: VideoParameters(
+      dimensions: VideoDimensions(1280, 720),
+      encoding: VideoEncoding(maxBitrate: 1700 * 1000, maxFramerate: 30),
+    ),
+  );
+
+  /// simulcast: بنبعت 3 طبقات، فالطالب الضعيف ياخد طبقة أخف من غير ما
+  /// الجودة تنزل على الكل.
+  static const VideoPublishOptions _publishOptions = VideoPublishOptions(
+    simulcast: true,
+    videoSimulcastLayers: [
+      VideoParameters(
+        dimensions: VideoDimensions(320, 180),
+        encoding: VideoEncoding(maxBitrate: 150 * 1000, maxFramerate: 15),
+      ),
+      VideoParameters(
+        dimensions: VideoDimensions(640, 360),
+        encoding: VideoEncoding(maxBitrate: 600 * 1000, maxFramerate: 24),
+      ),
+    ],
+  );
+
   Room? _room;
   EventsListener<RoomEvent>? _listener;
 
@@ -129,7 +154,12 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       }
 
       final room = Room(
-        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+        roomOptions: const RoomOptions(
+          adaptiveStream: true,
+          dynacast: true,
+          defaultCameraCaptureOptions: _cameraOptions,
+          defaultVideoPublishOptions: _publishOptions,
+        ),
       );
       _room = room;
       _listener = room.createListener();
@@ -163,13 +193,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       if (localParticipant != null) {
         await localParticipant.setCameraEnabled(
           true,
-          cameraCaptureOptions: const CameraCaptureOptions(
-            cameraPosition: CameraPosition.back,
-            params: VideoParameters(
-              dimensions: VideoDimensions(1280, 720),
-              encoding: VideoEncoding(maxBitrate: 900000, maxFramerate: 24),
-            ),
-          ),
+          cameraCaptureOptions: _cameraOptions,
         );
         await localParticipant.setMicrophoneEnabled(true);
       }
@@ -227,13 +251,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     try {
       await localParticipant.setCameraEnabled(
         next,
-        cameraCaptureOptions: const CameraCaptureOptions(
-          cameraPosition: CameraPosition.back,
-          params: VideoParameters(
-            dimensions: VideoDimensions(1280, 720),
-            encoding: VideoEncoding(maxBitrate: 900000, maxFramerate: 24),
-          ),
-        ),
+        cameraCaptureOptions: _cameraOptions,
       );
     } catch (e) {
       if (!mounted) return;
@@ -490,14 +508,9 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       children: [
         // الفيديو
         if (previewTrack != null)
-          Center(
-            child: AspectRatio(
-              aspectRatio: _isScreenSharing ? 16 / 9 : 9 / 16,
-              child: VideoTrackRenderer(previewTrack),
-            ),
-          )
+          Positioned.fill(child: VideoTrackRenderer(previewTrack))
         else
-          _buildNoVideo(),
+          Positioned.fill(child: _buildNoVideo()),
 
         // لمسة علوية وسفلية
         _buildTopScrim(),

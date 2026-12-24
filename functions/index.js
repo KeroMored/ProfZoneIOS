@@ -421,6 +421,22 @@ const crypto = require('crypto');
  * @param {string} uid - User ID
  * @returns {object} - { token, wsUrl }
  */
+/**
+ * بيدوّر على مستند اللايف بـ roomName.
+ * مهم: roomName مش هو الـ document id، فمينفعش نستخدم .doc(roomName).
+ * @returns {Promise<FirebaseFirestore.QueryDocumentSnapshot|null>}
+ */
+async function findLiveByRoomName(roomName) {
+  const snapshot = await admin.firestore()
+    .collection('lives')
+    .where('roomName', '==', roomName)
+    .limit(1)
+    .get();
+
+  if (snapshot.empty) return null;
+  return snapshot.docs[0];
+}
+
 exports.createLiveToken = functions.https.onCall(async (data, context) => {
   try {
     // Check authentication
@@ -646,12 +662,10 @@ exports.grantMic = functions.https.onCall(async (data, context) => {
     }
 
     // Verify teacher owns this live
-    const liveDoc = await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .get();
+    // roomName مش هو الـ document id، فبندور على المستند اللي فيه نفس roomName
+    const liveDoc = await findLiveByRoomName(roomName);
 
-    if (!liveDoc.exists) {
+    if (!liveDoc) {
       throw new functions.https.HttpsError(
         'not-found',
         'جلسة اللايف غير موجودة'
@@ -671,13 +685,10 @@ exports.grantMic = functions.https.onCall(async (data, context) => {
     // Note: This requires LiveKit Admin API - will be handled in Flutter app
     // Here we just update Firestore to track who has mic permission
 
-    await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .update({
-        [`micPermissions.${studentUid}`]: true,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+    await liveDoc.ref.update({
+      [`micPermissions.${studentUid}`]: true,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
 
     console.log(`✅ [LIVEKIT] Mic granted to ${studentUid}`);
 
@@ -721,12 +732,10 @@ exports.revokeMic = functions.https.onCall(async (data, context) => {
     }
 
     // Verify teacher owns this live
-    const liveDoc = await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .get();
+    // roomName مش هو الـ document id، فبندور على المستند اللي فيه نفس roomName
+    const liveDoc = await findLiveByRoomName(roomName);
 
-    if (!liveDoc.exists) {
+    if (!liveDoc) {
       throw new functions.https.HttpsError(
         'not-found',
         'جلسة اللايف غير موجودة'
@@ -743,13 +752,10 @@ exports.revokeMic = functions.https.onCall(async (data, context) => {
     }
 
     // Update participant permissions
-    await admin.firestore()
-      .collection('lives')
-      .doc(roomName)
-      .update({
-        [`micPermissions.${studentUid}`]: false,
-        updatedAt: admin.firestore.FieldValue.serverTimestamp(),
-      });
+    await liveDoc.ref.update({
+      [`micPermissions.${studentUid}`]: false,
+      updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+    });
 
     console.log(`✅ [LIVEKIT] Mic revoked from ${studentUid}`);
 

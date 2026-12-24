@@ -31,6 +31,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   LiveSessionModel? _liveSession;
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
+  VideoQuality _videoQuality = VideoQuality.HIGH;
 
   @override
   void initState() {
@@ -224,15 +225,36 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     }
     if (hasMic && !_micGrantNotified) {
       _micGrantNotified = true;
+      _enableMicAfterGrant();
+    }
+    if (!hasMic) _micGrantNotified = false;
+  }
+
+  /// المدرس منح المايك — بنفتحه فورًا عشان الطالب يتكلم من غير خطوة زيادة.
+  Future<void> _enableMicAfterGrant() async {
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) return;
+    try {
+      await localParticipant.setMicrophoneEnabled(true);
+      if (!mounted) return;
+      setState(() => _isMicEnabled = true);
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
-          content: Text('المدرس فتحلك المايك — دوس على زرار المايك واتكلم'),
+          content: Text('المدرس فتحلك المايك — اتكلم'),
           backgroundColor: Colors.green,
           behavior: SnackBarBehavior.floating,
         ),
       );
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('المدرس فتحلك المايك — دوس على زرار المايك'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
-    if (!hasMic) _micGrantNotified = false;
   }
 
   Future<void> _toggleMic() async {
@@ -520,6 +542,14 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
               onPressed: _toggleHandRaise,
             ),
 
+            // Video quality
+            _ControlButton(
+              icon: Icons.high_quality_outlined,
+              label: _qualityLabel,
+              isActive: false,
+              onPressed: _showQualitySheet,
+            ),
+
             // Leave
             _ControlButton(
               icon: Icons.call_end,
@@ -556,24 +586,137 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     );
   }
 
-  /// Prefers the teacher's screen-share track when available, otherwise
-  /// falls back to the first published video track (camera).
-  RemoteVideoTrack? _pickPreferredTeacherVideo() {
+  /// بيرجّع الفيديو اللي بنعرضه: مشاركة الشاشة لو موجودة، وإلا الكاميرا.
+  /// بنرجّع الـ publication نفسه عشان نقدر نتحكم في الجودة.
+  RemoteTrackPublication? _preferredVideoPublication() {
     final participant = _teacherParticipant;
     if (participant == null) return null;
 
     for (final publication in participant.videoTrackPublications) {
       if (publication.source == TrackSource.screenShareVideo &&
           publication.track != null) {
-        return publication.track as RemoteVideoTrack;
+        return publication;
       }
     }
     for (final publication in participant.videoTrackPublications) {
       if (publication.track != null) {
-        return publication.track as RemoteVideoTrack;
+        return publication;
       }
     }
     return null;
+  }
+
+  RemoteVideoTrack? _pickPreferredTeacherVideo() {
+    final track = _preferredVideoPublication()?.track;
+    return track is RemoteVideoTrack ? track : null;
+  }
+
+  /// LiveKit عنده 3 مستويات بس (LOW / MEDIUM / HIGH). «تلقائي» معناها إننا
+  /// بنسيب الـ adaptiveStream يختار أفضل طبقة متاحة، وده نفس مستوى HIGH.
+  Future<void> _applyVideoQuality(VideoQuality quality) async {
+    final publication = _preferredVideoPublication();
+    setState(() => _videoQuality = quality);
+    if (publication == null) return;
+    try {
+      await publication.setVideoQuality(quality);
+    } catch (e) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('مش قادر أغيّر الجودة: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  String get _qualityLabel {
+    switch (_videoQuality) {
+      case VideoQuality.LOW:
+        return '180p';
+      case VideoQuality.MEDIUM:
+        return '360p';
+      case VideoQuality.HIGH:
+        return 'تلقائي';
+    }
+  }
+
+  void _showQualitySheet() {
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: Color(0xFF151B23),
+          borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+        ),
+        padding: EdgeInsets.only(
+          left: 18,
+          right: 18,
+          top: 12,
+          bottom: MediaQuery.of(context).padding.bottom + 16,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Center(
+              child: Container(
+                width: 44,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: Colors.white24,
+                  borderRadius: BorderRadius.circular(4),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
+            const Text(
+              'جودة الفيديو',
+              style: TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              '«تلقائي» بتخلي التطبيق يختار أحسن جودة على حسب النت',
+              style: TextStyle(color: Colors.white38, fontSize: 11.5),
+            ),
+            const SizedBox(height: 12),
+            _QualityTile(
+              label: 'تلقائي',
+              subtitle: 'أفضل جودة متاحة — بتوصل 720p حسب النت',
+              selected: _videoQuality == VideoQuality.HIGH,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _applyVideoQuality(VideoQuality.HIGH);
+              },
+            ),
+            _QualityTile(
+              label: '360p',
+              subtitle: 'أخف على النت — لو الصورة بتقطّع',
+              selected: _videoQuality == VideoQuality.MEDIUM,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _applyVideoQuality(VideoQuality.MEDIUM);
+              },
+            ),
+            _QualityTile(
+              label: '180p',
+              subtitle: 'أقل استهلاك للنت — صوت وصورة بالكتير',
+              selected: _videoQuality == VideoQuality.LOW,
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _applyVideoQuality(VideoQuality.LOW);
+              },
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   Widget _buildTeacherVideo() {
@@ -611,8 +754,75 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       );
     }
 
-    return VideoTrackRenderer(
-      videoTrack as VideoTrack,
+    return SizedBox.expand(
+      child: VideoTrackRenderer(videoTrack as VideoTrack),
+    );
+  }
+}
+
+class _QualityTile extends StatelessWidget {
+  final String label;
+  final String subtitle;
+  final bool selected;
+  final VoidCallback onTap;
+
+  const _QualityTile({
+    required this.label,
+    required this.subtitle,
+    required this.selected,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: selected ? const Color(0xFF1E3A4A) : const Color(0xFF1E2836),
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(14),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(
+                  selected
+                      ? Icons.radio_button_checked
+                      : Icons.radio_button_unchecked,
+                  color: selected ? const Color(0xFF4BA5B3) : Colors.white38,
+                  size: 20,
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        label,
+                        style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: const TextStyle(
+                          color: Colors.white38,
+                          fontSize: 10.5,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
