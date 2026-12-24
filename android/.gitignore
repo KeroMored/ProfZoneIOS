@@ -11,6 +11,4 @@ GeneratedPluginRegistrant.java
 # See https://flutter.dev/to/reference-keystore
 key.properties
 **/*.keystore
-**/*.keystore.backup
 **/*.jks
-**/*.jks.backup
