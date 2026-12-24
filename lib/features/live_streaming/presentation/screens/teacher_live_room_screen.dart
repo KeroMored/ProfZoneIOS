@@ -114,7 +114,12 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       );
 
       if (tokenData == null) {
-        throw Exception('مش قادر أجيب تصريح الدخول للبث');
+        final detail = cubit.lastTokenError;
+        throw Exception(
+          detail == null || detail.trim().isEmpty
+              ? 'مش قادر أجيب تصريح الدخول للبث'
+              : 'مش قادر أجيب تصريح الدخول للبث\n$detail',
+        );
       }
 
       final wsUrl = (tokenData['wsUrl'] ?? tokenData['url']) as String?;

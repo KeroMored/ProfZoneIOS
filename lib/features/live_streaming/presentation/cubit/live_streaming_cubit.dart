@@ -12,6 +12,10 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
   StreamSubscription? _liveSessionsSubscription;
   StreamSubscription? _currentLiveSubscription;
 
+  /// آخر إيرور حقيقي رجع من createLiveToken (كود + رسالة السيرفر).
+  String? _lastTokenError;
+  String? get lastTokenError => _lastTokenError;
+
   LiveStreamingCubit({required this.repository})
       : super(const LiveStreamingState());
 
@@ -150,6 +154,7 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
     required String roomName,
     required String role,
   }) async {
+    _lastTokenError = null;
     final result = await repository.getLiveKitToken(
       roomName: roomName,
       role: role,
@@ -157,10 +162,14 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
 
     return result.fold(
       (error) {
+        _lastTokenError = error;
         emit(state.copyWith(error: error));
         return null;
       },
-      (token) => token,
+      (token) {
+        _lastTokenError = null;
+        return token;
+      },
     );
   }
 

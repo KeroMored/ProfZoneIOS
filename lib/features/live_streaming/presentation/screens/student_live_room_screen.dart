@@ -76,7 +76,14 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       );
 
       if (tokenData == null || !tokenData.containsKey('token')) {
-        throw Exception('فشل في الحصول على Token');
+        // بنعرض رسالة السيرفر الحقيقية بدل الرسالة العامة، عشان الإيرور
+        // يقول سببه بنفسه (permission-denied / not-found / failed-precondition).
+        final detail = cubit.lastTokenError;
+        throw Exception(
+          detail == null || detail.trim().isEmpty
+              ? 'تعذر الحصول على توكن البث'
+              : 'تعذر الحصول على توكن البث\n$detail',
+        );
       }
 
       final token = tokenData['token'] as String;
@@ -90,7 +97,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       setState(() {
         _isConnecting = false;
         _hasError = true;
-        _errorMessage = 'فشل الاتصال: ${e.toString()}';
+        _errorMessage = e.toString().replaceFirst('Exception: ', '');
       });
     }
   }
@@ -324,10 +331,10 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
             ),
             const SizedBox(height: 16),
             Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 32),
-              child: Text(
+              padding: const EdgeInsets.symmetric(horizontal: 24),
+              child: SelectableText(
                 _errorMessage,
-                style: const TextStyle(color: Colors.white),
+                style: const TextStyle(color: Colors.white, fontSize: 14),
                 textAlign: TextAlign.center,
               ),
             ),
