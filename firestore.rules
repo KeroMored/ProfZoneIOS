@@ -69,6 +69,19 @@ service cloud.firestore {
       allow update, delete: if request.auth != null && 
                              request.auth.uid == resource.data.teacherId;
 
+      // الطالب مسموح له يرفع إيده ويخفضها بس — مفيش أي حقل تاني
+      // (المايك والصلاحيات بتتغير من Cloud Functions بس)
+      allow update: if request.auth != null &&
+                    request.auth.uid != resource.data.teacherId &&
+                    request.resource.data.diff(resource.data).affectedKeys()
+                      .hasOnly(['raisedHands', 'updatedAt']) &&
+                    request.resource.data.raisedHands.toSet()
+                      .difference(resource.data.raisedHands.toSet())
+                      .hasOnly([request.auth.uid]) &&
+                    resource.data.raisedHands.toSet()
+                      .difference(request.resource.data.raisedHands.toSet())
+                      .hasOnly([request.auth.uid]);
+
       // Attendance - الحضور
       match /attendance/{studentId} {
         // المدرس يقرا كل الحضور، الطالب يقرا حضوره بس
