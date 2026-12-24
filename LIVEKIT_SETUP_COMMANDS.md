@@ -3,7 +3,7 @@
 ## ✅ المعلومات اللي عندك:
 ```
 URL: wss://profzone-owjh3vs5.livekit.cloud
-API Key: APIxeYDawsoqkxp
+API Key: <your-api-key>
 API Secret: (موجود عندك)
 ```
 
@@ -21,7 +21,7 @@ cd w:\projects\mallawistudy
 firebase functions:config:set livekit.url="wss://profzone-owjh3vs5.livekit.cloud"
 
 # 3. اضبط API Key
-firebase functions:config:set livekit.api_key="APIxeYDawsoqkxp"
+firebase functions:config:set livekit.api_key="<your-api-key>"
 
 # 4. اضبط API Secret (ضع الـSecret الحقيقي بدل النقط)
 firebase functions:config:set livekit.api_secret="YOUR_ACTUAL_SECRET_HERE"

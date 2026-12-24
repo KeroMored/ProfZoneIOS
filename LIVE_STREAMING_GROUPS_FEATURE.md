@@ -67,8 +67,8 @@
 **Environment Variables:**
 ```
 LIVEKIT_URL=wss://profzone-owjh3vs5.livekit.cloud
-LIVEKIT_API_KEY=APIRdcw3J6hT7BK
-LIVEKIT_API_SECRET=mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC
+LIVEKIT_API_KEY=<your-api-key>
+LIVEKIT_API_SECRET=<your-api-secret>
 ```
 
 ## كيفية الاستخدام

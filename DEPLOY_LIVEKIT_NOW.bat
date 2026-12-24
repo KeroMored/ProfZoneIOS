@@ -7,8 +7,8 @@ echo.
 REM Step 1: Configure Firebase
 echo [1/5] Configuring Firebase Functions...
 call firebase functions:config:set livekit.url="wss://profzone-owjh3vs5.livekit.cloud"
-call firebase functions:config:set livekit.api_key="APIRdcw3J6hT7BK"
-call firebase functions:config:set livekit.api_secret="mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC"
+call firebase functions:config:set livekit.api_key="<your-api-key>"
+call firebase functions:config:set livekit.api_secret="<your-api-secret>"
 echo.
 
 REM Step 2: Verify Config

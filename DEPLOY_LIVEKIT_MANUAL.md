@@ -3,8 +3,8 @@
 ## ✅ Your LiveKit Credentials:
 ```
 URL: wss://profzone-owjh3vs5.livekit.cloud
-API Key: APIRdcw3J6hT7BK
-API Secret: mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC
+API Key: <your-api-key>
+API Secret: <your-api-secret>
 ```
 
 ---
@@ -31,8 +31,8 @@ cd w:\projects\mallawistudy
 cd w:\projects\mallawistudy
 
 firebase functions:config:set livekit.url="wss://profzone-owjh3vs5.livekit.cloud"
-firebase functions:config:set livekit.api_key="APIRdcw3J6hT7BK"
-firebase functions:config:set livekit.api_secret="mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC"
+firebase functions:config:set livekit.api_key="<your-api-key>"
+firebase functions:config:set livekit.api_secret="<your-api-secret>"
 ```
 
 ### الخطوة 2: Verify Config
@@ -45,8 +45,8 @@ firebase functions:config:get
 {
   "livekit": {
     "url": "wss://profzone-owjh3vs5.livekit.cloud",
-    "api_key": "APIRdcw3J6hT7BK",
-    "api_secret": "mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC"
+    "api_key": "<your-api-key>",
+    "api_secret": "<your-api-secret>"
   }
 }
 ```

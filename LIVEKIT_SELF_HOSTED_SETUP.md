@@ -125,7 +125,7 @@ rtc:
   enable_loopback_candidate: false
 
 keys:
-  APIRdcw3J6hT7BK: mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC
+  <your-api-key>: <your-api-secret>
 
 logging:
   level: info
@@ -161,7 +161,7 @@ services:
     volumes:
       - ./livekit.yaml:/etc/livekit.yaml
     environment:
-      - LIVEKIT_KEYS=APIRdcw3J6hT7BK: mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC
+      - LIVEKIT_KEYS=<your-api-key>: <your-api-secret>
 
   caddy:
     image: caddy:latest
@@ -300,8 +300,8 @@ LIVEKIT_URL=wss://mallawistudy.duckdns.org
 
 **الباقي يفضل زي ما هو:**
 ```env
-LIVEKIT_API_KEY=APIRdcw3J6hT7BK
-LIVEKIT_API_SECRET=mmq3ickTfgWjUkuoUr4OsZEZytqelaya2oHmSRnK8mC
+LIVEKIT_API_KEY=<your-api-key>
+LIVEKIT_API_SECRET=<your-api-secret>
 ```
 
 ---
