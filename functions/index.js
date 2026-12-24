@@ -491,19 +491,69 @@ exports.createLiveToken = functions.https.onCall(async (data, context) => {
 
     // For students, verify they are in an allowed group
     if (role === 'student') {
-      // Get student's groups from teacher_student_links
-      const linksSnapshot = await admin.firestore()
-        .collection('teacher_student_links')
-        .where('studentId', '==', uid)
-        .get();
+      // الطالب بيسجل دخول بـ anonymous auth، فالـ auth uid بتاعه مش هو الـ id
+      // اللي التطبيق بيستخدمه (users doc id = studentCode). فبنجيب هويته
+      // الحقيقية من users عن طريق currentAuthUid، ونستخدم كل الاحتمالات.
+      const candidateIds = new Set([uid]);
+      let userDoc = null;
 
-      const studentGroupIds = linksSnapshot.docs
-        .map(doc => doc.data().groupId)
-        .filter(gid => gid != null && gid !== '');
+      try {
+        const byAuthUid = await admin.firestore()
+          .collection('users')
+          .where('currentAuthUid', '==', uid)
+          .limit(1)
+          .get();
+
+        if (!byAuthUid.empty) {
+          userDoc = byAuthUid.docs[0];
+        } else {
+          // حسابات الإيميل/الباسورد (مدرس أو طالب قديم) الـ doc id = الـ uid
+          const direct = await admin.firestore()
+            .collection('users')
+            .doc(uid)
+            .get();
+          if (direct.exists) userDoc = direct;
+        }
+      } catch (e) {
+        console.warn('⚠️ [LIVEKIT] Could not resolve user doc for', uid, e.message);
+      }
+
+      if (userDoc) {
+        const userData = userDoc.data() || {};
+        candidateIds.add(userDoc.id);
+        if (userData.studentId) candidateIds.add(String(userData.studentId));
+        if (userData.studentCode) candidateIds.add(String(userData.studentCode));
+      }
+
+      // Firestore whereIn بحد أقصى 10 عناصر — بنقسّم لو زادوا
+      const ids = Array.from(candidateIds).filter(Boolean);
+      const chunks = [];
+      for (let i = 0; i < ids.length; i += 10) {
+        chunks.push(ids.slice(i, i + 10));
+      }
+
+      const linksSnapshots = await Promise.all(
+        chunks.map((chunk) =>
+          admin.firestore()
+            .collection('teacher_student_links')
+            .where('studentId', 'in', chunk)
+            .get()
+        )
+      );
+
+      const studentGroupIds = linksSnapshots
+        .flatMap((snap) => snap.docs.map((doc) => doc.data().groupId))
+        .filter((gid) => gid != null && gid !== '');
 
       // Check if student is in any of the allowed groups
       const allowedGroups = liveData.groupIds || [];
       const hasPermission = studentGroupIds.some(gid => allowedGroups.includes(gid));
+
+      console.log(
+        `🔎 [LIVEKIT] student ids=${JSON.stringify(ids)} ` +
+        `groups=${JSON.stringify([...new Set(studentGroupIds)])} ` +
+        `allowed=${JSON.stringify(allowedGroups)} ok=${hasPermission}`
+      );
 
       if (!hasPermission) {
         throw new functions.https.HttpsError(

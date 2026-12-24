@@ -1077,17 +1077,35 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   Future<String> _studentName(String uid) {
     final cached = _studentNames[uid];
     if (cached != null) return Future.value(cached);
-    return FirebaseFirestore.instance
-        .collection('users')
-        .doc(uid)
-        .get()
-        .then((doc) {
-      final data = doc.data();
-      final name = (data?['name'] ?? data?['displayName'] ?? '') as String;
-      final resolved = name.trim().isEmpty ? 'طالب' : name.trim();
-      _studentNames[uid] = resolved;
-      return resolved;
+    return _resolveStudentName(uid).then((name) {
+      _studentNames[uid] = name;
+      return name;
     }).catchError((_) => 'طالب');
+  }
+
+  /// الطالب بيدخل بـ anonymous auth، فالـ uid اللي في raisedHands مش
+  /// بالضرورة هو الـ doc id بتاعه في users (المستند بيبقى بـ studentCode).
+  /// فبندور بالـ currentAuthUid الأول، وبعدها بالـ uid مباشرة.
+  Future<String> _resolveStudentName(String uid) async {
+    final firestore = FirebaseFirestore.instance;
+    Map<String, dynamic>? data;
+
+    final byAuthUid = await firestore
+        .collection('users')
+        .where('currentAuthUid', isEqualTo: uid)
+        .limit(1)
+        .get();
+
+    if (byAuthUid.docs.isNotEmpty) {
+      data = byAuthUid.docs.first.data();
+    } else {
+      final direct = await firestore.collection('users').doc(uid).get();
+      if (direct.exists) data = direct.data();
+    }
+
+    final rawName = (data?['name'] ?? data?['displayName'] ?? '') as String;
+    final name = rawName.trim();
+    return name.isEmpty ? 'طالب' : name;
   }
 
   // ==================== تنسيق الوقت ====================
