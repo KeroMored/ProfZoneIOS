@@ -1,339 +1,510 @@
 import 'dart:async';
+
+import 'package:cloud_firestore/cloud_firestore.dart';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
 import 'package:wakelock_plus/wakelock_plus.dart';
+
 import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../data/models/live_session_model.dart';
 import '../cubit/live_streaming_cubit.dart';
 
+/// غرفة البث بتاعة المدرس.
+///
+/// ملاحظة مهمة عن مشاركة الشاشة على الأندرويد:
+/// من أندرويد 14 لازم يكون فيه Foreground Service شغال بنوع
+/// `mediaProjection` قبل ما النظام يسمح بعمل MediaProjection، وإلا
+/// التطبيق بيتقفل فورًا. عشان كده بنشغّل الخدمة (ScreenCaptureService)
+/// من الـ MethodChannel قبل ما نطلب من LiveKit يبدأ المشاركة.
 class TeacherLiveRoomScreen extends StatefulWidget {
   final LiveSessionModel liveSession;
 
-  const TeacherLiveRoomScreen({
-    super.key,
-    required this.liveSession,
-  });
+  const TeacherLiveRoomScreen({super.key, required this.liveSession});
 
   @override
   State<TeacherLiveRoomScreen> createState() => _TeacherLiveRoomScreenState();
 }
 
 class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
+  static const MethodChannel _captureChannel =
+      MethodChannel('com.mored.profzone/screen_capture');
+
   Room? _room;
-  LocalVideoTrack? _localVideoTrack;
-  LocalAudioTrack? _localAudioTrack;
-  LocalVideoTrack? _screenShareTrack;
-  bool _isConnecting = true;
-  bool _isMicOn = true;
-  bool _isCameraOn = true;
-  bool _isScreenSharing = false;
   EventsListener<RoomEvent>? _listener;
-  
-  // Timer for duration
-  Timer? _durationTimer;
-  Duration _liveDuration = Duration.zero;
-  DateTime? _startTime;
+
+  bool _isConnecting = true;
+  bool _isMicOn = false;
+  bool _isCameraOn = false;
+  bool _isScreenSharing = false;
+  bool _isStartingShare = false;
+  String? _connectionError;
+
+  /// ساعة بتتحرك كل ثانية — الواجهة والمنيو بيقروا منها.
+  final ValueNotifier<DateTime> _clock = ValueNotifier<DateTime>(DateTime.now());
+  Timer? _ticker;
+  DateTime? _liveStartedAt;
+  DateTime _openedAt = DateTime.now();
+
+  final Map<String, String> _studentNames = {};
 
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable();
-    
-    // Start timer
-    _startTime = DateTime.now();
-    _durationTimer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted) {
-        setState(() {
-          _liveDuration = DateTime.now().difference(_startTime!);
-        });
-      }
+    _openedAt = DateTime.now();
+    _liveStartedAt = widget.liveSession.startedAt;
+    _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
+      _clock.value = DateTime.now();
     });
-    
-    // Load live session to listen for updates (raised hands, mic permissions)
     context.read<LiveStreamingCubit>().loadLiveSession(widget.liveSession.id);
-    
     _connectToRoom();
-  }
-
-  Future<void> _connectToRoom() async {
-    try {
-      // Get token from Cloud Function
-      final tokenData = await context.read<LiveStreamingCubit>().getLiveKitToken(
-            roomName: widget.liveSession.roomName,
-            role: 'teacher',
-          );
-
-      if (tokenData == null) {
-        throw Exception('Failed to get token');
-      }
-
-      // Create room
-      _room = Room();
-
-      // Listen to room events
-      _listener = _room!.createListener();
-      _listener!.on<RoomConnectedEvent>((event) {
-        print('🎉 Connected to room');
-      });
-      _listener!.on<ParticipantConnectedEvent>((event) {
-        print('👤 Participant joined: ${event.participant.identity}');
-        setState(() {});
-      });
-      _listener!.on<ParticipantDisconnectedEvent>((event) {
-        print('👋 Participant left: ${event.participant.identity}');
-        setState(() {});
-      });
-
-      // Connect to room
-      await _room!.connect(
-        tokenData['wsUrl'],
-        tokenData['token'],
-        roomOptions: const RoomOptions(
-          adaptiveStream: true,
-          dynacast: true,
-        ),
-      );
-
-      // Enable camera and mic
-      await _enableCameraAndMic();
-
-      if (mounted) {
-        setState(() {
-          _isConnecting = false;
-        });
-      }
-    } catch (e) {
-      print('❌ Connection error: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('فشل الاتصال: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-        Navigator.pop(context);
-      }
-    }
-  }
-
-  Future<void> _enableCameraAndMic() async {
-    try {
-      // Enable rear camera with optimized settings for writing on paper
-      _localVideoTrack = await LocalVideoTrack.createCameraTrack(
-        CameraCaptureOptions(
-          cameraPosition: CameraPosition.back, // Rear camera
-          params: VideoParameters(
-            dimensions: VideoDimensions(1280, 720),
-            encoding: VideoEncoding(
-              maxBitrate: 600000, // 600 kbps - optimized for bandwidth
-              maxFramerate: 15,
-            ),
-          ),
-        ),
-      );
-
-      _localAudioTrack = await LocalAudioTrack.create();
-
-      await _room!.localParticipant?.publishVideoTrack(_localVideoTrack!);
-      await _room!.localParticipant?.publishAudioTrack(_localAudioTrack!);
-    } catch (e) {
-      print('❌ Camera/Mic error: $e');
-    }
-  }
-
-  Future<void> _toggleMic() async {
-    if (_isMicOn) {
-      await _room!.localParticipant?.setMicrophoneEnabled(false);
-    } else {
-      await _room!.localParticipant?.setMicrophoneEnabled(true);
-    }
-    setState(() {
-      _isMicOn = !_isMicOn;
-    });
-  }
-
-  Future<void> _toggleCamera() async {
-    if (_isCameraOn) {
-      await _room!.localParticipant?.setCameraEnabled(false);
-    } else {
-      await _room!.localParticipant?.setCameraEnabled(true);
-    }
-    setState(() {
-      _isCameraOn = !_isCameraOn;
-    });
-  }
-
-  Future<void> _switchCamera() async {
-    if (_localVideoTrack != null) {
-      // Toggle between front and back camera
-      final options = _localVideoTrack!.currentOptions as CameraCaptureOptions;
-      final newPosition = options.cameraPosition == CameraPosition.front
-          ? CameraPosition.back
-          : CameraPosition.front;
-      
-      await _localVideoTrack!.setCameraPosition(newPosition);
-      setState(() {});
-    }
-  }
-
-  Future<void> _toggleScreenShare() async {
-    final localParticipant = _room?.localParticipant;
-    if (localParticipant == null) return;
-
-    try {
-      if (_isScreenSharing) {
-        // Stops, unpublishes and disposes the screen track internally.
-        await localParticipant.setScreenShareEnabled(false);
-        _screenShareTrack = null;
-        if (mounted) {
-          setState(() {
-            _isScreenSharing = false;
-          });
-        }
-      } else {
-        // Wrap permission request in try-catch to handle cancellation
-        try {
-          final publication = await localParticipant.setScreenShareEnabled(
-            true,
-            screenShareCaptureOptions: const ScreenShareCaptureOptions(
-              useiOSBroadcastExtension: true,
-            ),
-          );
-          // Keep a local reference only for rendering the shared screen.
-          _screenShareTrack = publication?.track as LocalVideoTrack?;
-          if (mounted) {
-            setState(() {
-              _isScreenSharing = true;
-            });
-          }
-        } on Exception catch (e) {
-          // User cancelled permission or permission denied - handle gracefully
-          print('⚠️ Screen share permission cancelled or denied: $e');
-          if (mounted) {
-            // Don't show error if user just cancelled
-            if (!e.toString().contains('cancel')) {
-              ScaffoldMessenger.of(context).showSnackBar(
-                const SnackBar(
-                  content: Text('تم إلغاء مشاركة الشاشة'),
-                  duration: Duration(seconds: 2),
-                ),
-              );
-            }
-          }
-          return; // Exit gracefully without crashing
-        }
-      }
-    } catch (e) {
-      print('❌ Screen share error: $e');
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('حدث خطأ في مشاركة الشاشة'),
-            backgroundColor: Colors.red,
-            duration: const Duration(seconds: 2),
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _endLive() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('إنهاء الـ Live'),
-        content: const Text('هل تريد إنهاء الـ Live؟ لن يتمكن الطلاب من الدخول بعد ذلك.'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context, false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.pop(context, true),
-            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
-            child: const Text('إنهاء'),
-          ),
-        ],
-      ),
-    );
-
-    if (confirmed == true && mounted) {
-      await context.read<LiveStreamingCubit>().endLiveSession(widget.liveSession.id);
-      if (mounted) {
-        Navigator.pop(context);
-      }
-    }
   }
 
   @override
   void dispose() {
-    _room?.disconnect();
-    _room?.dispose();
+    _ticker?.cancel();
+    _clock.dispose();
+    _stopCaptureService();
     _listener?.dispose();
-    _localVideoTrack?.dispose();
-    _localAudioTrack?.dispose();
+    final room = _room;
+    _room = null;
+    room?.disconnect();
+    room?.dispose();
     WakelockPlus.disable();
     super.dispose();
   }
 
-  @override
-  Widget build(BuildContext context) {
-    if (_isConnecting) {
-      return Scaffold(
-        backgroundColor: Colors.black,
-        body: Center(
+  // ==================== الاتصال ====================
+
+  Future<void> _connectToRoom() async {
+    try {
+      final cubit = context.read<LiveStreamingCubit>();
+      final tokenData = await cubit.getLiveKitToken(
+        roomName: widget.liveSession.roomName,
+        role: 'teacher',
+      );
+
+      if (tokenData == null) {
+        throw Exception('مش قادر أجيب تصريح الدخول للبث');
+      }
+
+      final wsUrl = (tokenData['wsUrl'] ?? tokenData['url']) as String?;
+      final token = tokenData['token'] as String?;
+      if (wsUrl == null || token == null) {
+        throw Exception('بيانات الاتصال بالبث ناقصة');
+      }
+
+      final room = Room(
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+      );
+      _room = room;
+      _listener = room.createListener();
+
+      _listener!
+        ..on<RoomConnectedEvent>((_) {})
+        ..on<RoomDisconnectedEvent>((event) {
+          if (!mounted) return;
+          _isScreenSharing = false;
+          _stopCaptureService();
+          setState(() {});
+        })
+        ..on<ParticipantConnectedEvent>((event) {
+          if (mounted) setState(() {});
+        })
+        ..on<ParticipantDisconnectedEvent>((event) {
+          if (mounted) setState(() {});
+        })
+        ..on<LocalTrackUnpublishedEvent>((event) {
+          if (event.publication.source == TrackSource.screenShareVideo) {
+            _stopCaptureService();
+            if (mounted) {
+              setState(() => _isScreenSharing = false);
+            }
+          }
+        });
+
+      await room.connect(wsUrl, token);
+
+      final localParticipant = room.localParticipant;
+      if (localParticipant != null) {
+        await localParticipant.setCameraEnabled(
+          true,
+          cameraCaptureOptions: const CameraCaptureOptions(
+            cameraPosition: CameraPosition.back,
+            params: VideoParameters(
+              dimensions: VideoDimensions(1280, 720),
+              encoding: VideoEncoding(maxBitrate: 900000, maxFramerate: 24),
+            ),
+          ),
+        );
+        await localParticipant.setMicrophoneEnabled(true);
+      }
+
+      if (!mounted) return;
+      setState(() {
+        _isConnecting = false;
+        _isCameraOn = true;
+        _isMicOn = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isConnecting = false;
+        _connectionError = _friendlyError(e);
+      });
+    }
+  }
+
+  String _friendlyError(Object error) {
+    final text = error.toString();
+    if (text.contains('permission-denied')) {
+      return 'مش مسموح لك تدخل البث ده';
+    }
+    if (text.contains('not-found')) {
+      return 'البث مش موجود';
+    }
+    if (text.contains('SocketException') || text.contains('Failed host lookup')) {
+      return 'مفيش اتصال بالإنترنت';
+    }
+    return text.replaceFirst('Exception: ', '');
+  }
+
+  // ==================== المايك والكاميرا ====================
+
+  Future<void> _toggleMic() async {
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) return;
+    final next = !_isMicOn;
+    setState(() => _isMicOn = next);
+    try {
+      await localParticipant.setMicrophoneEnabled(next);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isMicOn = !next);
+      _snack('مش قادر أفتح المايك: ${_friendlyError(e)}', isError: true);
+    }
+  }
+
+  Future<void> _toggleCamera() async {
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) return;
+    final next = !_isCameraOn;
+    setState(() => _isCameraOn = next);
+    try {
+      await localParticipant.setCameraEnabled(
+        next,
+        cameraCaptureOptions: const CameraCaptureOptions(
+          cameraPosition: CameraPosition.back,
+          params: VideoParameters(
+            dimensions: VideoDimensions(1280, 720),
+            encoding: VideoEncoding(maxBitrate: 900000, maxFramerate: 24),
+          ),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isCameraOn = !next);
+      _snack('مش قادر أشغّل الكاميرا: ${_friendlyError(e)}', isError: true);
+    }
+  }
+
+  Future<void> _switchCamera() async {
+    final publication = _room?.localParticipant
+        ?.getTrackPublicationBySource(TrackSource.camera);
+    final track = publication?.track;
+    if (track is! LocalVideoTrack) return;
+    final options = track.currentOptions;
+    final next = options is CameraCaptureOptions &&
+            options.cameraPosition == CameraPosition.front
+        ? CameraPosition.back
+        : CameraPosition.front;
+    await track.setCameraPosition(next);
+  }
+
+  // ==================== مشاركة الشاشة ====================
+
+  Future<void> _startCaptureService() async {
+    if (kIsWeb) return;
+    try {
+      await _captureChannel.invokeMethod<bool>('startScreenCaptureService');
+    } on MissingPluginException {
+      // المنصة مش أندرويد — مفيش خدمة نتشغلها.
+    } catch (e) {
+      debugPrint('screen capture service start failed: $e');
+    }
+  }
+
+  Future<void> _stopCaptureService() async {
+    if (kIsWeb) return;
+    try {
+      await _captureChannel.invokeMethod<bool>('stopScreenCaptureService');
+    } on MissingPluginException {
+      // ignore
+    } catch (e) {
+      debugPrint('screen capture service stop failed: $e');
+    }
+  }
+
+  Future<void> _toggleScreenShare() async {
+    if (_isStartingShare) return;
+
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) {
+      _snack('البث لسه بيتوصل، استنى لحظة');
+      return;
+    }
+
+    if (_isScreenSharing) {
+      await _stopScreenShare();
+      return;
+    }
+
+    if (defaultTargetPlatform == TargetPlatform.iOS) {
+      _snack('مشاركة الشاشة على الآيفون محتاجة Broadcast Extension — على الأندرويد شغالة');
+      return;
+    }
+
+    setState(() => _isStartingShare = true);
+    try {
+      // الخدمة لازم تكون شغالة قبل طلب الـ MediaProjection.
+      await _startCaptureService();
+
+      await localParticipant.setScreenShareEnabled(
+        true,
+        screenShareCaptureOptions: ScreenShareCaptureOptions(
+          params: VideoParametersPresets.screenShareH1080FPS15,
+        ),
+      );
+
+      if (!mounted) return;
+      setState(() {
+        _isScreenSharing = true;
+        _isStartingShare = false;
+      });
+      _snack('الشاشة بتتشير — افتح الـ PDF من برّه التطبيق وهيتشير معاك');
+    } catch (e) {
+      await _stopCaptureService();
+      if (!mounted) return;
+      setState(() => _isStartingShare = false);
+      _showShareError(e);
+    }
+  }
+
+  Future<void> _stopScreenShare() async {
+    try {
+      await _room?.localParticipant?.setScreenShareEnabled(false);
+    } catch (e) {
+      debugPrint('stop screen share failed: $e');
+    }
+    await _stopCaptureService();
+    if (!mounted) return;
+    setState(() => _isScreenSharing = false);
+  }
+
+  void _showShareError(Object error) {
+    final text = error.toString();
+    final isCancel = text.toLowerCase().contains('cancel') ||
+        text.contains('didn\'t give permission') ||
+        text.contains('Permission denied');
+
+    if (isCancel) {
+      _snack('اتلغت مشاركة الشاشة');
+      return;
+    }
+
+    showDialog<void>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('مشاركة الشاشة ما اشتغلتش'),
+        content: SingleChildScrollView(
           child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const CircularProgressIndicator(color: Colors.white),
-              const SizedBox(height: 20),
-              Text(
-                'جاري الاتصال...',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontSize: context.sp(16),
+              const Text(
+                'النظام رفض بدء المشاركة. ابعت الرسالة اللي تحت دي عشان نعرف السبب بالظبط:',
+              ),
+              const SizedBox(height: 12),
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: Colors.grey.shade100,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: SelectableText(
+                  text,
+                  style: const TextStyle(fontSize: 12),
                 ),
               ),
             ],
           ),
         ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      body: Stack(
-        children: [
-          // Video preview
-          if (_isScreenSharing && _screenShareTrack != null)
-            VideoTrackRenderer(_screenShareTrack!)
-          else if (_localVideoTrack != null)
-            VideoTrackRenderer(_localVideoTrack!)
-          else
-            Container(
-              color: Colors.black,
-              child: Center(
-                child: Icon(
-                  Icons.videocam_off,
-                  size: context.w(20),
-                  color: Colors.white54,
-                ),
-              ),
-            ),
-
-          // Top bar
-          _buildTopBar(),
-
-          // Bottom controls
-          _buildBottomControls(),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext),
+            child: const Text('تمام'),
+          ),
         ],
       ),
     );
   }
 
-  Widget _buildTopBar() {
+  // ==================== الواجهة ====================
+
+  @override
+  Widget build(BuildContext context) {
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) async {
+        if (didPop) return;
+        await _endLive();
+      },
+      child: Scaffold(
+        backgroundColor: const Color(0xFF0B0F14),
+        body: BlocListener<LiveStreamingCubit, LiveStreamingState>(
+          listenWhen: (previous, current) =>
+              previous.currentLive?.startedAt != current.currentLive?.startedAt,
+          listener: (context, state) {
+            final startedAt = state.currentLive?.startedAt;
+            if (startedAt != null && startedAt != _liveStartedAt) {
+              setState(() => _liveStartedAt = startedAt);
+            }
+          },
+          child: _isConnecting
+              ? _buildConnecting()
+              : (_connectionError != null
+                  ? _buildConnectionError()
+                  : _buildRoom()),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildConnecting() {
+    return const Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          CircularProgressIndicator(color: Colors.white),
+          SizedBox(height: 18),
+          Text(
+            'جاري الاتصال بالبث...',
+            style: TextStyle(color: Colors.white70, fontSize: 15),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildConnectionError() {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(24),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            const Icon(Icons.wifi_off_rounded, color: Colors.white38, size: 64),
+            const SizedBox(height: 16),
+            Text(
+              _connectionError ?? 'فشل الاتصال',
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Colors.white, fontSize: 15),
+            ),
+            const SizedBox(height: 24),
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                OutlinedButton(
+                  onPressed: () => Navigator.pop(context),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.white,
+                    side: const BorderSide(color: Colors.white24),
+                  ),
+                  child: const Text('رجوع'),
+                ),
+                const SizedBox(width: 12),
+                ElevatedButton(
+                  onPressed: () {
+                    setState(() {
+                      _isConnecting = true;
+                      _connectionError = null;
+                    });
+                    _connectToRoom();
+                  },
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: AppColors.secondary,
+                    foregroundColor: Colors.white,
+                  ),
+                  child: const Text('حاول تاني'),
+                ),
+              ],
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRoom() {
+    final previewTrack = _previewTrack();
+
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // الفيديو
+        if (previewTrack != null)
+          Center(
+            child: AspectRatio(
+              aspectRatio: _isScreenSharing ? 16 / 9 : 9 / 16,
+              child: VideoTrackRenderer(previewTrack),
+            ),
+          )
+        else
+          _buildNoVideo(),
+
+        // لمسة علوية وسفلية
+        _buildTopScrim(),
+        _buildBottomScrim(),
+
+        // شريط المشاركة
+        if (_isScreenSharing) _buildSharingBanner(),
+      ],
+    );
+  }
+
+  VideoTrack? _previewTrack() {
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) return null;
+    final source =
+        _isScreenSharing ? TrackSource.screenShareVideo : TrackSource.camera;
+    final publication = localParticipant.getTrackPublicationBySource(source);
+    final track = publication?.track;
+    if (track is LocalVideoTrack) return track;
+    return null;
+  }
+
+  Widget _buildNoVideo() {
+    return Center(
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          const Icon(Icons.videocam_off_rounded, color: Colors.white24, size: 72),
+          const SizedBox(height: 12),
+          Text(
+            _isCameraOn ? 'جاري تشغيل الكاميرا...' : 'الكاميرا مقفولة',
+            style: const TextStyle(color: Colors.white54, fontSize: 14),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTopScrim() {
     return Positioned(
       top: 0,
       left: 0,
@@ -341,257 +512,602 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       child: Container(
         padding: EdgeInsets.only(
           top: MediaQuery.of(context).padding.top + 10,
-          left: 20,
-          right: 20,
-          bottom: 10,
+          left: 14,
+          right: 14,
+          bottom: 22,
         ),
-        decoration: BoxDecoration(
+        decoration: const BoxDecoration(
           gradient: LinearGradient(
             begin: Alignment.topCenter,
             end: Alignment.bottomCenter,
-            colors: [
-              Colors.black.withOpacity(0.7),
-              Colors.transparent,
-            ],
+            colors: [Color(0xCC000000), Color(0x00000000)],
           ),
         ),
         child: Row(
           children: [
-            // Live indicator
+            // شارة البث + المدة
             Container(
-              padding: const EdgeInsets.symmetric(
-                horizontal: 12,
-                vertical: 6,
-              ),
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
               decoration: BoxDecoration(
-                color: Colors.red,
+                color: AppColors.error,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
                   Container(
-                    width: 8,
-                    height: 8,
+                    width: 7,
+                    height: 7,
                     decoration: const BoxDecoration(
                       color: Colors.white,
                       shape: BoxShape.circle,
                     ),
                   ),
                   const SizedBox(width: 6),
-                  const Text(
+                  Text(
                     'مباشر',
                     style: TextStyle(
                       color: Colors.white,
+                      fontSize: context.sp(12),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ],
               ),
             ),
-            const SizedBox(width: 10),
-            // Viewer count
-            Builder(
-              builder: (context) {
-                final participants = _room?.remoteParticipants.length ?? 0;
-                return Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.black.withOpacity(0.5),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: Row(
-                    children: [
-                      const Icon(
-                        Icons.remove_red_eye,
+            const SizedBox(width: 8),
+            ValueListenableBuilder<DateTime>(
+              valueListenable: _clock,
+              builder: (context, now, _) => Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.timer_outlined,
+                        color: Colors.white, size: 14),
+                    const SizedBox(width: 5),
+                    Text(
+                      _formatDuration(now.difference(_startAnchor)),
+                      style: TextStyle(
                         color: Colors.white,
-                        size: 16,
+                        fontSize: context.sp(12),
+                        fontWeight: FontWeight.w600,
+                        fontFeatures: const [FontFeature.tabularFigures()],
                       ),
-                      const SizedBox(width: 6),
-                      Text(
-                        '$participants',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontWeight: FontWeight.bold,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const Spacer(),
+            // عدد المشاهدين
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: Colors.black.withValues(alpha: 0.45),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: Colors.white24),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(Icons.remove_red_eye_outlined,
+                      color: Colors.white, size: 14),
+                  const SizedBox(width: 5),
+                  Text(
+                    '${_room?.remoteParticipants.length ?? 0}',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: context.sp(12),
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            _CircleIconButton(
+              icon: Icons.close_rounded,
+              tooltip: 'إنهاء البث',
+              onTap: _endLive,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSharingBanner() {
+    return Positioned(
+      left: 16,
+      right: 16,
+      bottom: 130,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        decoration: BoxDecoration(
+          color: AppColors.accent.withValues(alpha: 0.95),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.cast_connected_rounded,
+                color: Colors.white, size: 18),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                'بتشير شاشتك دلوقتي — افتح الـ PDF من برّه التطبيق',
+                style: TextStyle(color: Colors.white, fontSize: context.sp(12)),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildBottomScrim() {
+    final raisedHands =
+        context.watch<LiveStreamingCubit>().state.currentLive?.raisedHands.length ??
+            widget.liveSession.raisedHands.length;
+
+    return Positioned(
+      left: 0,
+      right: 0,
+      bottom: 0,
+      child: Container(
+        padding: EdgeInsets.only(
+          left: 12,
+          right: 12,
+          top: 26,
+          bottom: MediaQuery.of(context).padding.bottom + 14,
+        ),
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.bottomCenter,
+            end: Alignment.topCenter,
+            colors: [Color(0xE6000000), Color(0x00000000)],
+          ),
+        ),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 12),
+          decoration: BoxDecoration(
+            color: const Color(0xFF161C24).withValues(alpha: 0.92),
+            borderRadius: BorderRadius.circular(26),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              _ControlButton(
+                icon: _isMicOn ? Icons.mic_rounded : Icons.mic_off_rounded,
+                label: 'المايك',
+                isOn: _isMicOn,
+                onTap: _toggleMic,
+              ),
+              _ControlButton(
+                icon: _isCameraOn
+                    ? Icons.videocam_rounded
+                    : Icons.videocam_off_rounded,
+                label: 'الكاميرا',
+                isOn: _isCameraOn,
+                onTap: _toggleCamera,
+              ),
+              _ControlButton(
+                icon: _isScreenSharing
+                    ? Icons.stop_screen_share_rounded
+                    : Icons.screen_share_rounded,
+                label: _isScreenSharing ? 'إيقاف الشير' : 'شير سكرين',
+                isOn: _isScreenSharing,
+                highlightColor: AppColors.accent,
+                busy: _isStartingShare,
+                onTap: _toggleScreenShare,
+              ),
+              _ControlButton(
+                icon: Icons.pan_tool_rounded,
+                label: 'الأيدي',
+                isOn: false,
+                badge: raisedHands,
+                onTap: _showRaisedHandsSheet,
+              ),
+              _ControlButton(
+                icon: Icons.more_horiz_rounded,
+                label: 'المنيو',
+                isOn: false,
+                onTap: _showOptionsSheet,
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  DateTime get _startAnchor => _liveStartedAt ?? _openedAt;
+
+  void _snack(String message, {bool isError = false}) {
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        backgroundColor: isError ? AppColors.error : null,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
+  }
+
+  // ==================== إنهاء البث ====================
+
+  Future<void> _endLive() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('إنهاء البث'),
+        content: const Text('هل تريد إنهاء البث؟ مش هيعرف حد يدخل بعد كده.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.error,
+              foregroundColor: Colors.white,
+            ),
+            child: const Text('إنهاء'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    if (_isScreenSharing) {
+      await _stopScreenShare();
+    }
+
+    if (!mounted) return;
+    final cubit = context.read<LiveStreamingCubit>();
+    try {
+      await cubit.endLiveSession(widget.liveSession.id);
+    } catch (e) {
+      debugPrint('end live failed: $e');
+    }
+
+    if (!mounted) return;
+    Navigator.pop(context);
+  }
+
+  // ==================== المنيو ====================
+
+  void _showOptionsSheet() {
+    final cubit = context.read<LiveStreamingCubit>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => BlocProvider.value(
+        value: cubit,
+        child: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
+          builder: (context, state) {
+            final live = state.currentLive ?? widget.liveSession;
+            final raisedHands = live.raisedHands.length;
+
+            return Container(
+              decoration: const BoxDecoration(
+                color: Color(0xFF151B23),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              padding: EdgeInsets.only(
+                left: 18,
+                right: 18,
+                top: 10,
+                bottom: MediaQuery.of(context).padding.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(Icons.tune_rounded,
+                          color: Colors.white70, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'خيارات البث',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: context.sp(15),
+                            fontWeight: FontWeight.bold,
+                          ),
                         ),
                       ),
                     ],
                   ),
-                );
-              },
-            ),
-            const Spacer(),
-            // Close button
-            IconButton(
-              icon: const Icon(Icons.close, color: Colors.white),
-              onPressed: _endLive,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildBottomControls() {
-    return Positioned(
-      bottom: 0,
-      left: 0,
-      right: 0,
-      child: Container(
-        padding: EdgeInsets.only(
-          bottom: MediaQuery.of(context).padding.bottom + 20,
-          left: 20,
-          right: 20,
-          top: 20,
-        ),
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.bottomCenter,
-            end: Alignment.topCenter,
-            colors: [
-              Colors.black.withOpacity(0.7),
-              Colors.transparent,
-            ],
-          ),
-        ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.spaceEvenly,
-          children: [
-            // Mic button
-            _buildControlButton(
-              icon: _isMicOn ? Icons.mic : Icons.mic_off,
-              label: 'المايك',
-              onTap: _toggleMic,
-              isActive: _isMicOn,
-            ),
-            // Camera button
-            _buildControlButton(
-              icon: _isCameraOn ? Icons.videocam : Icons.videocam_off,
-              label: 'الكاميرا',
-              onTap: _toggleCamera,
-              isActive: _isCameraOn,
-            ),
-            // Screen share button
-            _buildControlButton(
-              icon: _isScreenSharing ? Icons.stop_screen_share : Icons.screen_share,
-              label: 'الشاشة',
-              onTap: _toggleScreenShare,
-              isActive: !_isScreenSharing,
-              color: _isScreenSharing ? Colors.green : null,
-            ),
-            // More options menu
-            _buildMoreMenu(),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildMoreMenu() {
-    return PopupMenuButton<String>(
-      icon: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: Colors.black.withOpacity(0.5),
-          shape: BoxShape.circle,
-        ),
-        child: const Icon(
-          Icons.more_vert,
-          color: Colors.white,
-          size: 24,
-        ),
-      ),
-      color: const Color(0xFF2C2C2C),
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      itemBuilder: (context) => [
-        // Switch camera
-        if (!_isScreenSharing)
-          PopupMenuItem<String>(
-            value: 'switch_camera',
-            child: const Row(
-              children: [
-                Icon(Icons.cameraswitch, color: Colors.white),
-                SizedBox(width: 12),
-                Text('تبديل الكاميرا', style: TextStyle(color: Colors.white)),
-              ],
-            ),
-          ),
-        // Raised hands
-        PopupMenuItem<String>(
-          value: 'raised_hands',
-          child: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
-            builder: (context, state) {
-              final raisedHands = state.currentLive?.raisedHands.length ?? 0;
-              return Row(
-                children: [
-                  const Icon(Icons.pan_tool, color: Colors.white),
-                  const SizedBox(width: 12),
-                  const Text('الأيدي المرفوعة', style: TextStyle(color: Colors.white)),
-                  if (raisedHands > 0) ...[
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
+                  const SizedBox(height: 14),
+                  // عدّاد البث
+                  ValueListenableBuilder<DateTime>(
+                    valueListenable: _clock,
+                    builder: (context, now, _) => Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 14, vertical: 14),
                       decoration: BoxDecoration(
-                        color: Colors.red,
-                        borderRadius: BorderRadius.circular(10),
+                        color: const Color(0xFF1E2836),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(color: Colors.white10),
                       ),
-                      child: Text(
-                        '$raisedHands',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                        ),
+                      child: Row(
+                        children: [
+                          _StatBlock(
+                            label: 'بدأ الساعة',
+                            value: _formatClock(_startAnchor),
+                          ),
+                          _statDivider(),
+                          _StatBlock(
+                            label: 'الساعة دلوقتي',
+                            value: _formatClock(now),
+                          ),
+                          _statDivider(),
+                          _StatBlock(
+                            label: 'المدة',
+                            value: _formatDuration(now.difference(_startAnchor)),
+                            highlight: true,
+                          ),
+                        ],
                       ),
                     ),
-                  ],
+                  ),
+                  const SizedBox(height: 14),
+                  _MenuTile(
+                    icon: Icons.pan_tool_rounded,
+                    title: 'الأيدي المرفوعة',
+                    subtitle: raisedHands == 0
+                        ? 'مفيش حد رافع إيده'
+                        : '$raisedHands طالب مستني',
+                    badge: raisedHands,
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _showRaisedHandsSheet();
+                    },
+                  ),
+                  if (!_isScreenSharing)
+                    _MenuTile(
+                      icon: Icons.cameraswitch_rounded,
+                      title: 'تبديل الكاميرا',
+                      subtitle: 'بين الكاميرا الخلفية والأمامية',
+                      onTap: () {
+                        Navigator.pop(sheetContext);
+                        _switchCamera();
+                      },
+                    ),
+                  _MenuTile(
+                    icon: _isScreenSharing
+                        ? Icons.stop_screen_share_rounded
+                        : Icons.screen_share_rounded,
+                    title: _isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'شير سكرين',
+                    subtitle: 'اعرض ملف PDF أو أي حاجة على شاشتك للطلبة',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _toggleScreenShare();
+                    },
+                  ),
+                  _MenuTile(
+                    icon: Icons.call_end_rounded,
+                    title: 'إنهاء البث',
+                    subtitle: 'يقفل البث على الكل',
+                    danger: true,
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _endLive();
+                    },
+                  ),
                 ],
-              );
-            },
-          ),
+              ),
+            );
+          },
         ),
-        // End live
-        const PopupMenuItem<String>(
-          value: 'end_live',
-          child: Row(
-            children: [
-              Icon(Icons.call_end, color: Colors.red),
-              SizedBox(width: 12),
-              Text('إنهاء البث', style: TextStyle(color: Colors.red)),
-            ],
-          ),
-        ),
-      ],
-      onSelected: (value) {
-        switch (value) {
-          case 'switch_camera':
-            _switchCamera();
-            break;
-          case 'raised_hands':
-            _showRaisedHandsSheet();
-            break;
-          case 'end_live':
-            _endLive();
-            break;
-        }
-      },
+      ),
     );
   }
 
-  Widget _buildControlButton({
-    required IconData icon,
-    required String label,
-    required VoidCallback onTap,
-    bool isActive = true,
-    Color? color,
-    int? badge,
-  }) {
+  Widget _statDivider() => Container(
+        width: 1,
+        height: 34,
+        margin: const EdgeInsets.symmetric(horizontal: 10),
+        color: Colors.white12,
+      );
+
+  // ==================== الأيدي المرفوعة ====================
+
+  void _showRaisedHandsSheet() {
+    final cubit = context.read<LiveStreamingCubit>();
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (sheetContext) => BlocProvider.value(
+        value: cubit,
+        child: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
+          builder: (context, state) {
+            final live = state.currentLive ?? widget.liveSession;
+            final raisedHands = live.raisedHands;
+
+            return Container(
+              constraints: BoxConstraints(
+                maxHeight: MediaQuery.of(context).size.height * 0.7,
+              ),
+              decoration: const BoxDecoration(
+                color: Color(0xFF151B23),
+                borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+              ),
+              padding: EdgeInsets.only(
+                left: 18,
+                right: 18,
+                top: 10,
+                bottom: MediaQuery.of(context).padding.bottom + 16,
+              ),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Container(
+                    width: 44,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: Colors.white24,
+                      borderRadius: BorderRadius.circular(4),
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      const Icon(Icons.pan_tool_rounded,
+                          color: Colors.white70, size: 20),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Text(
+                          'الأيدي المرفوعة (${raisedHands.length})',
+                          style: TextStyle(
+                            color: Colors.white,
+                            fontSize: context.sp(15),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 10),
+                  if (raisedHands.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 28),
+                      child: Column(
+                        children: [
+                          const Icon(Icons.back_hand_outlined,
+                              color: Colors.white24, size: 44),
+                          const SizedBox(height: 10),
+                          Text(
+                            'مفيش أيدي مرفوعة',
+                            style: TextStyle(
+                              color: Colors.white54,
+                              fontSize: context.sp(13),
+                            ),
+                          ),
+                        ],
+                      ),
+                    )
+                  else
+                    Flexible(
+                      child: ListView.separated(
+                        shrinkWrap: true,
+                        itemCount: raisedHands.length,
+                        separatorBuilder: (_, __) =>
+                            const SizedBox(height: 8),
+                        itemBuilder: (context, index) {
+                          final uid = raisedHands[index];
+                          final hasMic = live.micPermissions[uid] ?? false;
+                          return _HandTile(
+                            uid: uid,
+                            hasMic: hasMic,
+                            nameFuture: _studentName(uid),
+                            onGrant: () => context
+                                .read<LiveStreamingCubit>()
+                                .grantMic(live.roomName, uid),
+                            onRevoke: () => context
+                                .read<LiveStreamingCubit>()
+                                .revokeMic(live.roomName, uid),
+                          );
+                        },
+                      ),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ),
+    );
+  }
+
+  Future<String> _studentName(String uid) {
+    final cached = _studentNames[uid];
+    if (cached != null) return Future.value(cached);
+    return FirebaseFirestore.instance
+        .collection('users')
+        .doc(uid)
+        .get()
+        .then((doc) {
+      final data = doc.data();
+      final name = (data?['name'] ?? data?['displayName'] ?? '') as String;
+      final resolved = name.trim().isEmpty ? 'طالب' : name.trim();
+      _studentNames[uid] = resolved;
+      return resolved;
+    }).catchError((_) => 'طالب');
+  }
+
+  // ==================== تنسيق الوقت ====================
+
+  String _formatClock(DateTime time) {
+    final hour24 = time.hour;
+    final hour12 = hour24 % 12 == 0 ? 12 : hour24 % 12;
+    final minute = time.minute.toString().padLeft(2, '0');
+    final suffix = hour24 < 12 ? 'ص' : 'م';
+    return '$hour12:$minute $suffix';
+  }
+
+  String _formatDuration(Duration duration) {
+    final safe = duration.isNegative ? Duration.zero : duration;
+    final hours = safe.inHours;
+    final minutes = (safe.inMinutes % 60).toString().padLeft(2, '0');
+    final seconds = (safe.inSeconds % 60).toString().padLeft(2, '0');
+    return hours > 0 ? '$hours:$minutes:$seconds' : '$minutes:$seconds';
+  }
+}
+
+// ==================== ودجات مساعدة ====================
+
+class _ControlButton extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final bool isOn;
+  final VoidCallback onTap;
+  final Color? highlightColor;
+  final int? badge;
+  final bool busy;
+
+  const _ControlButton({
+    required this.icon,
+    required this.label,
+    required this.isOn,
+    required this.onTap,
+    this.highlightColor,
+    this.badge,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final background = isOn
+        ? (highlightColor ?? Colors.white).withValues(alpha: 0.18)
+        : Colors.white.withValues(alpha: 0.06);
+    final iconColor = isOn ? (highlightColor ?? Colors.white) : Colors.white70;
+
     return GestureDetector(
-      onTap: onTap,
+      onTap: busy ? null : onTap,
+      behavior: HitTestBehavior.opaque,
       child: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
@@ -599,135 +1115,308 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
             clipBehavior: Clip.none,
             children: [
               Container(
-                width: 56,
-                height: 56,
+                width: 52,
+                height: 52,
                 decoration: BoxDecoration(
-                  color: color ??
-                      (isActive
-                          ? Colors.white.withOpacity(0.3)
-                          : Colors.red.withOpacity(0.3)),
+                  color: background,
                   shape: BoxShape.circle,
+                  border: Border.all(
+                    color: isOn
+                        ? (highlightColor ?? Colors.white).withValues(alpha: 0.5)
+                        : Colors.white12,
+                  ),
                 ),
-                child: Icon(
-                  icon,
-                  color: Colors.white,
-                  size: 28,
-                ),
+                child: busy
+                    ? const Padding(
+                        padding: EdgeInsets.all(15),
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white70,
+                        ),
+                      )
+                    : Icon(icon, color: iconColor, size: 24),
               ),
-              if (badge != null && badge > 0)
+              if (badge != null && badge! > 0)
                 Positioned(
-                  top: -5,
-                  right: -5,
+                  top: -2,
+                  right: -2,
                   child: Container(
-                    padding: const EdgeInsets.all(4),
+                    padding: const EdgeInsets.symmetric(horizontal: 5),
+                    constraints:
+                        const BoxConstraints(minWidth: 18, minHeight: 18),
                     decoration: const BoxDecoration(
-                      color: Colors.red,
+                      color: AppColors.error,
                       shape: BoxShape.circle,
                     ),
-                    constraints: const BoxConstraints(
-                      minWidth: 20,
-                      minHeight: 20,
-                    ),
+                    alignment: Alignment.center,
                     child: Text(
                       '$badge',
                       style: const TextStyle(
                         color: Colors.white,
-                        fontSize: 12,
+                        fontSize: 11,
                         fontWeight: FontWeight.bold,
                       ),
-                      textAlign: TextAlign.center,
                     ),
                   ),
                 ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             label,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12,
+            style: TextStyle(
+              color: Colors.white70,
+              fontSize: context.sp(10.5),
             ),
           ),
         ],
       ),
     );
   }
+}
 
-  void _showRaisedHandsSheet() {
-    final cubit = context.read<LiveStreamingCubit>(); // Get cubit before showModalBottomSheet
-    
-    showModalBottomSheet(
-      context: context,
-      backgroundColor: Colors.white,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+class _CircleIconButton extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback onTap;
+
+  const _CircleIconButton({
+    required this.icon,
+    required this.tooltip,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Tooltip(
+      message: tooltip,
+      child: Material(
+        color: Colors.black.withValues(alpha: 0.45),
+        shape: const CircleBorder(
+          side: BorderSide(color: Colors.white24),
+        ),
+        child: InkWell(
+          customBorder: const CircleBorder(),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Icon(icon, color: Colors.white, size: 20),
+          ),
+        ),
       ),
-      builder: (sheetContext) => BlocProvider.value(
-        value: cubit, // Provide the cubit to the sheet
-        child: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
-          builder: (context, state) {
-            final currentLive = state.currentLive ?? widget.liveSession;
-            final raisedHands = currentLive.raisedHands;
+    );
+  }
+}
 
-            return Container(
-              padding: const EdgeInsets.all(20),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
+class _StatBlock extends StatelessWidget {
+  final String label;
+  final String value;
+  final bool highlight;
+
+  const _StatBlock({
+    required this.label,
+    required this.value,
+    this.highlight = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Expanded(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            label,
+            style: TextStyle(color: Colors.white54, fontSize: context.sp(10.5)),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            value,
+            style: TextStyle(
+              color: highlight ? AppColors.accentLight : Colors.white,
+              fontSize: context.sp(14),
+              fontWeight: FontWeight.bold,
+              fontFeatures: const [FontFeature.tabularFigures()],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _MenuTile extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final VoidCallback onTap;
+  final int? badge;
+  final bool danger;
+
+  const _MenuTile({
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    required this.onTap,
+    this.badge,
+    this.danger = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = danger ? AppColors.error : Colors.white;
+
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Material(
+        color: const Color(0xFF1E2836),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(16),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Icon(icon, color: danger ? AppColors.error : Colors.white70,
+                    size: 22),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        title,
+                        style: TextStyle(
+                          color: color,
+                          fontSize: context.sp(13),
+                          fontWeight: FontWeight.w600,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        subtitle,
+                        style: TextStyle(
+                          color: Colors.white38,
+                          fontSize: context.sp(10.5),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                if (badge != null && badge! > 0)
+                  Container(
+                    margin: const EdgeInsets.only(left: 8),
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 7, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: AppColors.error,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      '$badge',
+                      style: const TextStyle(
+                        color: Colors.white,
+                        fontSize: 11,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ),
+                const Icon(Icons.chevron_left_rounded,
+                    color: Colors.white24, size: 20),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _HandTile extends StatelessWidget {
+  final String uid;
+  final bool hasMic;
+  final Future<String> nameFuture;
+  final Future<void> Function() onGrant;
+  final Future<void> Function() onRevoke;
+
+  const _HandTile({
+    required this.uid,
+    required this.hasMic,
+    required this.nameFuture,
+    required this.onGrant,
+    required this.onRevoke,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: const Color(0xFF1E2836),
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 16,
+            backgroundColor: Colors.white12,
+            child: const Icon(Icons.person, color: Colors.white54, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: FutureBuilder<String>(
+              future: nameFuture,
+              builder: (context, snapshot) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(
-                    'الأيدي المرفوعة (${raisedHands.length})',
+                    snapshot.data ?? '...',
                     style: TextStyle(
-                      fontSize: context.sp(18),
-                      fontWeight: FontWeight.bold,
+                      color: Colors.white,
+                      fontSize: context.sp(12.5),
+                      fontWeight: FontWeight.w600,
                     ),
                   ),
-                  const SizedBox(height: 20),
-                  if (raisedHands.isEmpty)
-                    const Center(
-                      child: Padding(
-                        padding: EdgeInsets.all(20),
-                        child: Text('لا توجد أيدي مرفوعة'),
-                      ),
-                    )
-                  else
-                    ...raisedHands.map((studentUid) {
-                      final hasMic = currentLive.micPermissions[studentUid] ?? false;
-                      return ListTile(
-                        leading: const Icon(Icons.pan_tool, color: Colors.orange),
-                        title: Text('طالب $studentUid'),
-                        subtitle: Text(hasMic ? 'لديه المايك' : 'بدون مايك'),
-                        trailing: ElevatedButton.icon(
-                          onPressed: () async {
-                            if (hasMic) {
-                              await context.read<LiveStreamingCubit>().revokeMic(
-                                    widget.liveSession.roomName,
-                                    studentUid,
-                                  );
-                            } else {
-                              await context.read<LiveStreamingCubit>().grantMic(
-                                    widget.liveSession.roomName,
-                                    studentUid,
-                                  );
-                            }
-                          },
-                          icon: Icon(hasMic ? Icons.mic_off : Icons.mic),
-                          label: Text(hasMic ? 'إيقاف' : 'منح'),
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor:
-                                hasMic ? Colors.red : AppColors.primary,
-                            foregroundColor: Colors.white,
-                          ),
-                        ),
-                      );
-                    }).toList(),
+                  const SizedBox(height: 2),
+                  Text(
+                    hasMic ? 'المايك مفتوح' : 'مستني المايك',
+                    style: TextStyle(
+                      color: hasMic ? AppColors.accentLight : Colors.white38,
+                      fontSize: context.sp(10.5),
+                    ),
+                  ),
                 ],
               ),
-            );
-          },
-        ),
-      ), // BlocProvider.value
-    ); // showModalBottomSheet
+            ),
+          ),
+          const SizedBox(width: 8),
+          TextButton.icon(
+            onPressed: () async {
+              if (hasMic) {
+                await onRevoke();
+              } else {
+                await onGrant();
+              }
+            },
+            icon: Icon(
+              hasMic ? Icons.mic_off_rounded : Icons.mic_rounded,
+              size: 16,
+            ),
+            label: Text(
+              hasMic ? 'سحب' : 'منح',
+              style: TextStyle(fontSize: context.sp(11.5)),
+            ),
+            style: TextButton.styleFrom(
+              foregroundColor: hasMic ? AppColors.error : AppColors.accentLight,
+              backgroundColor:
+                  (hasMic ? AppColors.error : AppColors.accent)
+                      .withValues(alpha: 0.12),
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

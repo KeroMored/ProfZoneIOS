@@ -1,3 +1,6 @@
+import 'dart:async';
+
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:livekit_client/livekit_client.dart';
@@ -26,16 +29,20 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   bool _isMicEnabled = false;
   RemoteParticipant? _teacherParticipant;
   LiveSessionModel? _liveSession;
+  StreamSubscription<LiveStreamingState>? _stateSub;
+  bool _micGrantNotified = false;
 
   @override
   void initState() {
     super.initState();
     WakelockPlus.enable();
+    _stateSub = context.read<LiveStreamingCubit>().stream.listen(_onLiveStateChanged);
     _initializeRoom();
   }
 
   @override
   void dispose() {
+    _stateSub?.cancel();
     _disconnectFromRoom();
     WakelockPlus.disable();
     super.dispose();
@@ -73,7 +80,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       }
 
       final token = tokenData['token'] as String;
-      final url = tokenData['url'] as String;
+      // الدالة بترجّع wsUrl (وفي نسخ قديمة كانت url)
+      final url = (tokenData['wsUrl'] ?? tokenData['url']) as String;
 
       // Connect to LiveKit room
       await _connectToRoom(url, token);
@@ -89,16 +97,11 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
   Future<void> _connectToRoom(String url, String token) async {
     try {
-      _room = Room();
-      
-      await _room!.connect(
-        url,
-        token,
-        roomOptions: const RoomOptions(
-          adaptiveStream: true,
-          dynacast: true,
-        ),
+      _room = Room(
+        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
       );
+
+      await _room!.connect(url, token);
 
       _room!.addListener(_onRoomUpdate);
 
@@ -154,21 +157,91 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   Future<void> _toggleHandRaise() async {
-    setState(() {
-      _isHandRaised = !_isHandRaised;
-    });
-    
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(_isHandRaised ? 'تم رفع اليد' : 'تم خفض اليد'),
-        backgroundColor: _isHandRaised ? Colors.orange : Colors.green,
-      ),
-    );
+    final cubit = context.read<LiveStreamingCubit>();
+    final next = !_isHandRaised;
+    setState(() => _isHandRaised = next);
+
+    try {
+      if (next) {
+        await cubit.raiseHand(widget.liveId);
+      } else {
+        await cubit.lowerHand(widget.liveId);
+      }
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(next ? 'تم رفع اليد — المدرس هيشوفها' : 'تم خفض اليد'),
+          backgroundColor: next ? Colors.orange : Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isHandRaised = !next);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('مش قادر أرفع اليد: $e'),
+          backgroundColor: Colors.red,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+  }
+
+  bool _hasMicPermission() {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return false;
+    final live = context.read<LiveStreamingCubit>().state.currentLive;
+    return live?.micPermissions[uid] ?? false;
+  }
+
+  void _onLiveStateChanged(LiveStreamingState state) {
+    final live = state.currentLive;
+    if (live == null || !mounted) return;
+
+    _liveSession = live;
+
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return;
+
+    final raised = live.raisedHands.contains(uid);
+    if (raised != _isHandRaised) {
+      setState(() => _isHandRaised = raised);
+    }
+
+    final hasMic = live.micPermissions[uid] ?? false;
+    if (!hasMic && _isMicEnabled) {
+      _isMicEnabled = false;
+      _room?.localParticipant?.setMicrophoneEnabled(false);
+      setState(() {});
+    }
+    if (hasMic && !_micGrantNotified) {
+      _micGrantNotified = true;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('المدرس فتحلك المايك — دوس على زرار المايك واتكلم'),
+          backgroundColor: Colors.green,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+    }
+    if (!hasMic) _micGrantNotified = false;
   }
 
   Future<void> _toggleMic() async {
     if (_room?.localParticipant == null) return;
-    
+
+    if (!_isMicEnabled && !_hasMicPermission()) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('ارفع إيدك واستنى المدرس يفتحلك المايك'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      return;
+    }
+
     try {
       await _room!.localParticipant!.setMicrophoneEnabled(!_isMicEnabled);
       setState(() {

@@ -75,17 +75,12 @@
             </intent-filter>
         </service>
         
-        <!-- 📺 Foreground Service for Screen Sharing (Android 14+) -->
+        <!-- 📺 خدمة مشاركة الشاشة — لازم تكون شغالة قبل MediaProjection (أندرويد 14+) -->
         <service
             android:name=".ScreenCaptureService"
             android:foregroundServiceType="mediaProjection"
             android:exported="false" />
             
-        <!-- 📺 LiveKit Screen Capture Service -->
-        <service
-            android:name="io.livekit.android.screencapture.ScreenCaptureService"
-            android:foregroundServiceType="mediaProjection"
-            android:exported="false" />
     </application>
     <!-- Required to query activities that can process text, see:
          https://developer.android.com/training/package-visibility and

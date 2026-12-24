@@ -531,11 +531,14 @@ exports.createLiveToken = functions.https.onCall(async (data, context) => {
         roomAdmin: true,
       });
     } else {
-      // Student: can only subscribe (watch), mic off by default
+      // Student: بيتفرج بس. مسموح له ينشر المايك فقط (مش الكاميرا)،
+      // والتطبيق بيخلي المايك مقفول لحد ما المدرس يفتحه من شاشة الأيدي.
+      // من غير canPublish: true الطالب مش هيعرف يتكلم خالص حتى بعد إذن المدرس.
       at.addGrant({
         roomJoin: true,
         room: roomName,
-        canPublish: false, // Will be enabled by teacher if needed
+        canPublish: true,
+        canPublishSources: ['microphone'],
         canPublishData: true, // For chat/hand raise
         canSubscribe: true,
       });
