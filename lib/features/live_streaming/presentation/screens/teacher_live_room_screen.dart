@@ -69,13 +69,38 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     _ticker?.cancel();
     _clock.dispose();
     _stopCaptureService();
-    _listener?.dispose();
-    final room = _room;
-    _room = null;
-    room?.disconnect();
-    room?.dispose();
+    _disconnectRoom();
     WakelockPlus.disable();
     super.dispose();
+  }
+
+  /// فصل المدرس عن الغرفة بس. البث نفسه بيفضل شغال والطلبة زي ما هما.
+  Future<void> _disconnectRoom() async {
+    _listener?.dispose();
+    _listener = null;
+    final room = _room;
+    _room = null;
+    if (room == null) return;
+    try {
+      await room.disconnect();
+    } catch (e) {
+      debugPrint('room disconnect failed: $e');
+    }
+    try {
+      room.dispose();
+    } catch (e) {
+      debugPrint('room dispose failed: $e');
+    }
+  }
+
+  /// الخروج من صفحة البث من غير إنهاء البث — بيرجع للشاشة اللي قبلها.
+  Future<void> _leaveRoom() async {
+    if (_isScreenSharing) {
+      await _stopScreenShare();
+    }
+    await _disconnectRoom();
+    if (!mounted) return;
+    Navigator.pop(context);
   }
 
   // ==================== الاتصال ====================
@@ -358,29 +383,22 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
 
   @override
   Widget build(BuildContext context) {
-    return PopScope(
-      canPop: false,
-      onPopInvokedWithResult: (didPop, _) async {
-        if (didPop) return;
-        await _endLive();
-      },
-      child: Scaffold(
-        backgroundColor: const Color(0xFF0B0F14),
-        body: BlocListener<LiveStreamingCubit, LiveStreamingState>(
-          listenWhen: (previous, current) =>
-              previous.currentLive?.startedAt != current.currentLive?.startedAt,
-          listener: (context, state) {
-            final startedAt = state.currentLive?.startedAt;
-            if (startedAt != null && startedAt != _liveStartedAt) {
-              setState(() => _liveStartedAt = startedAt);
-            }
-          },
-          child: _isConnecting
-              ? _buildConnecting()
-              : (_connectionError != null
-                  ? _buildConnectionError()
-                  : _buildRoom()),
-        ),
+    // زرار الرجوع في الأندرويد بيخرج من الصفحة بس (dispose بيفصل الغرفة)،
+    // مش بينهي البث. إنهاء البث مكانه الوحيد: آخر بند في المنيو.
+    return Scaffold(
+      backgroundColor: const Color(0xFF0B0F14),
+      body: BlocListener<LiveStreamingCubit, LiveStreamingState>(
+        listenWhen: (previous, current) =>
+            previous.currentLive?.startedAt != current.currentLive?.startedAt,
+        listener: (context, state) {
+          final startedAt = state.currentLive?.startedAt;
+          if (startedAt != null && startedAt != _liveStartedAt) {
+            setState(() => _liveStartedAt = startedAt);
+          }
+        },
+        child: _isConnecting
+            ? _buildConnecting()
+            : (_connectionError != null ? _buildConnectionError() : _buildRoom()),
       ),
     );
   }
@@ -614,8 +632,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
             const SizedBox(width: 8),
             _CircleIconButton(
               icon: Icons.close_rounded,
-              tooltip: 'إنهاء البث',
-              onTap: _endLive,
+              tooltip: 'خروج من البث',
+              onTap: _leaveRoom,
             ),
           ],
         ),
