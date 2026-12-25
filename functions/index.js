@@ -861,11 +861,11 @@ exports.livekitWebhook = functions.https.onRequest(async (req, res) => {
  * Handle participant joined event
  */
 async function handleParticipantJoined(event) {
-  try {
-    const { room, participant } = event;
-    const roomName = room.name;
-    const participantId = participant.identity;
+  const { room, participant } = event;
+  const roomName = room?.name;
+  const participantId = participant?.identity;
 
+  try {
     console.log(`👤 [JOIN] Participant ${participantId} joined room ${roomName}`);
 
     // roomName مش هو الـ document id — لازم نجيب المستند الحقيقي
@@ -875,30 +875,44 @@ async function handleParticipantJoined(event) {
       return;
     }
 
-    // Update attendance
-    const attendanceRef = liveDoc.ref.collection('attendance').doc(participantId);
-
-    const attendanceDoc = await attendanceRef.get();
-
     // التطبيق نفسه بيسجّل الحضور (join/leave + تراكم الدقايق)، فالفانكشن
     // بتعمل المستند بس لو مش موجود — عشان مايحصلش عدّ مزدوج.
-    if (!attendanceDoc.exists) {
-      await attendanceRef.set({
-        joinedAt: admin.firestore.FieldValue.serverTimestamp(),
-        joins: [admin.firestore.FieldValue.serverTimestamp()],
-        totalMinutes: 0,
-      });
+    // Firestore بيرفض الـ sentinel (serverTimestamp) جوه array، فبنكتب
+    // Timestamp حقيقي، والكتابة في try لوحدها عشان عدّاد المشاهدين
+    // مايتأثرش لو فشلت.
+    try {
+      const attendanceRef = liveDoc.ref.collection('attendance').doc(participantId);
+      const attendanceDoc = await attendanceRef.get();
+
+      if (!attendanceDoc.exists) {
+        const now = admin.firestore.Timestamp.now();
+        await attendanceRef.set({
+          joinedAt: now,
+          joins: [now],
+          lastJoinedAt: now,
+          totalMinutes: 0,
+        });
+        console.log(`📝 [JOIN] Attendance doc created for ${participantId}`);
+      }
+    } catch (attendanceError) {
+      console.error(
+        `❌ [JOIN] Attendance write failed for ${participantId} in room ${roomName}:`,
+        attendanceError
+      );
     }
 
-    // Update viewer count
+    // Update viewer count — بيفضل شغال حتى لو كتابة الحضور فشلت
     await liveDoc.ref.update({
       viewerCount: admin.firestore.FieldValue.increment(1),
     });
 
-    console.log(`✅ [JOIN] Attendance updated for ${participantId}`);
+    console.log(`✅ [JOIN] Viewer count incremented for ${participantId}`);
 
   } catch (error) {
-    console.error('❌ [JOIN] Error:', error);
+    console.error(
+      `❌ [JOIN] Error handling participant ${participantId} in room ${roomName}:`,
+      error
+    );
   }
 }
 
