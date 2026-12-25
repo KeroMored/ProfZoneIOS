@@ -16,6 +16,21 @@ class StudentsCubit extends Cubit<StudentsState> {
   StudentStatus? _currentStatusFilter;
   String? _currentGradeFilter;
 
+  /// كل الطلاب اللي اتحمّلوا (قبل فلترة البحث). البحث بيشتغل على اللي
+  /// اتحمّل كله، مش على آخر صفحة بس زي قبل كده.
+  final List<StudentModel> _loadedStudents = [];
+
+  List<StudentModel> _visibleStudents(String? searchQuery) {
+    final query = (searchQuery ?? '').trim().toLowerCase();
+    if (query.isEmpty) return List<StudentModel>.unmodifiable(_loadedStudents);
+    return _loadedStudents
+        .where((student) =>
+            student.name.toLowerCase().contains(query) ||
+            student.phone.contains(query) ||
+            student.studentCode.toLowerCase().contains(query))
+        .toList();
+  }
+
   Future<void> loadStudents({
     required String teacherId,
     String? searchQuery,
@@ -43,9 +58,12 @@ class StudentsCubit extends Cubit<StudentsState> {
       }
 
       _lastDocument = result.data!.lastDocument;
+      _loadedStudents
+        ..clear()
+        ..addAll(result.data!.students);
 
       emit(StudentsLoaded(
-        students: result.data!.students,
+        students: _visibleStudents(_currentSearchQuery),
         hasMore: result.data!.hasMore,
         total: result.data!.total,
         lastDocument: _lastDocument,
@@ -79,13 +97,13 @@ class StudentsCubit extends Cubit<StudentsState> {
 
       _lastDocument = result.data!.lastDocument;
 
-      final allStudents = [
-        ...currentState.students,
-        ...result.data!.students,
-      ];
+      final seen = _loadedStudents.map((student) => student.id).toSet();
+      _loadedStudents.addAll(
+        result.data!.students.where((student) => !seen.contains(student.id)),
+      );
 
       emit(StudentsLoaded(
-        students: allStudents,
+        students: _visibleStudents(_currentSearchQuery),
         hasMore: result.data!.hasMore,
         total: result.data!.total,
         lastDocument: _lastDocument,
