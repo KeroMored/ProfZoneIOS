@@ -5,7 +5,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../data/models/student_model.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerStudentCard;
 
-class ArchivedStudentsScreen extends StatelessWidget {
+class ArchivedStudentsScreen extends StatefulWidget {
   final String teacherId;
 
   const ArchivedStudentsScreen({
@@ -14,86 +14,224 @@ class ArchivedStudentsScreen extends StatelessWidget {
   });
 
   @override
+  State<ArchivedStudentsScreen> createState() => _ArchivedStudentsScreenState();
+}
+
+class _ArchivedStudentsScreenState extends State<ArchivedStudentsScreen> {
+  /// 10 طلاب في المرة، والصفحة اللي بعدها بتبدأ من آخر مستند في اللي قبلها.
+  static const int _pageSize = 10;
+
+  final ScrollController _scrollController = ScrollController();
+  final List<StudentModel> _students = [];
+
+  DocumentSnapshot<Map<String, dynamic>>? _lastDocument;
+  bool _isLoading = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController.addListener(_onScroll);
+    _loadFirstPage();
+  }
+
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadMore();
+    }
+  }
+
+  /// استعلام الصفحة: الطلاب المؤرشفين بتوع المدرس ده، 10 في المرة.
+  ///
+  /// مفيش orderBy('name') هنا عن قصد: فلترين + ترتيب بالاسم محتاجين
+  /// composite index جديد، وأي حد يفتح الشاشة قبل ما الإندكس يخلص بناؤه
+  /// هيشوف خطأ. فبنقرا 10 بالترتيب الافتراضي (document id) وبنرتّبهم
+  /// بالاسم جوه الصفحة، والكورسور بيفضل مظبوط.
+  Query<Map<String, dynamic>> _pageQuery() {
+    var query = FirebaseFirestore.instance
+        .collection('students')
+        .where('teacherId', isEqualTo: widget.teacherId)
+        .where('isArchived', isEqualTo: true)
+        .limit(_pageSize);
+
+    final last = _lastDocument;
+    if (last != null) {
+      query = query.startAfterDocument(last);
+    }
+    return query;
+  }
+
+  Future<void> _loadFirstPage() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _lastDocument = null;
+      _hasMore = true;
+    });
+
+    try {
+      final snapshot = await _pageQuery().get();
+      final items = _sorted(snapshot.docs);
+      if (!mounted) return;
+      setState(() {
+        _students
+          ..clear()
+          ..addAll(items);
+        _lastDocument = snapshot.docs.isEmpty ? null : snapshot.docs.last;
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoading || _isLoadingMore || !_hasMore || _lastDocument == null) {
+      return;
+    }
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final snapshot = await _pageQuery().get();
+      final items = _sorted(snapshot.docs);
+      if (!mounted) return;
+      final seen = _students.map((student) => student.id).toSet();
+      setState(() {
+        _students.addAll(items.where((student) => !seen.contains(student.id)));
+        if (snapshot.docs.isNotEmpty) {
+          _lastDocument = snapshot.docs.last;
+        }
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('مش قادر أجيب الباقي: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  List<StudentModel> _sorted(
+    List<QueryDocumentSnapshot<Map<String, dynamic>>> docs,
+  ) {
+    return docs.map((doc) => StudentModel.fromFirestore(doc)).toList()
+      ..sort((a, b) => a.name.compareTo(b.name));
+  }
+
+  /// بعد الاسترجاع أو الحذف بنشيله من القايمة على طول، من غير قراءة جديدة.
+  void _removeStudent(String studentId) {
+    if (!mounted) return;
+    setState(() => _students.removeWhere((student) => student.id == studentId));
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
         title: const Text('الطلاب المؤرشفون'),
         elevation: 0,
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('students')
-            .where('isArchived', isEqualTo: true)
-            .orderBy('name')
-            .limit(10) // ✅ Pagination: Load 10 archived students at a time
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return ListView(
-              padding: const EdgeInsets.all(16),
-              children: List.generate(
-                6,
-                (index) => Padding(
-                  padding: EdgeInsets.only(bottom: 12),
-                  child: ShimmerStudentCard(),
+      body: _buildBody(context),
+    );
+  }
+
+  Widget _buildBody(BuildContext context) {
+    if (_isLoading) {
+      return ListView(
+        padding: const EdgeInsets.all(16),
+        children: List.generate(
+          6,
+          (index) => Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: ShimmerStudentCard(),
+          ),
+        ),
+      );
+    }
+
+    if (_error != null) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+            const SizedBox(height: 16),
+            const Text('حدث خطأ في تحميل الطلاب'),
+            const SizedBox(height: 16),
+            TextButton(
+              onPressed: _loadFirstPage,
+              child: const Text('إعادة المحاولة'),
+            ),
+          ],
+        ),
+      );
+    }
+
+    if (_students.isEmpty) {
+      return Center(
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(
+              Icons.archive_outlined,
+              size: 80,
+              color: Colors.grey[400],
+            ),
+            const SizedBox(height: 16),
+            Text(
+              'لا يوجد طلاب مؤرشفون',
+              style: TextStyle(
+                fontSize: 18,
+                fontWeight: FontWeight.bold,
+                color: Colors.grey[600],
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadFirstPage,
+      child: ListView.builder(
+        controller: _scrollController,
+        padding: const EdgeInsets.all(16),
+        itemCount: _students.length + (_hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _students.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
             );
           }
-
-          if (snapshot.hasError) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-                  const SizedBox(height: 16),
-                  const Text('حدث خطأ في تحميل الطلاب'),
-                ],
-              ),
-            );
-          }
-
-          final docs = snapshot.data?.docs ?? [];
-
-          // Filter only students linked to this teacher
-          final filteredDocs = docs.where((doc) {
-            // يمكن إضافة فلترة حسب teacherId لاحقاً إذا لزم
-            return true;
-          }).toList();
-
-          if (filteredDocs.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(
-                    Icons.archive_outlined,
-                    size: 80,
-                    color: Colors.grey[400],
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'لا يوجد طلاب مؤرشفون',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: filteredDocs.length,
-            itemBuilder: (context, index) {
-              final student = StudentModel.fromFirestore(filteredDocs[index]);
-              return _buildStudentCard(context, student);
-            },
-          );
+          return _buildStudentCard(context, _students[index]);
         },
       ),
     );
@@ -277,6 +415,7 @@ class ArchivedStudentsScreen extends StatelessWidget {
       }
 
       if (!context.mounted) return;
+      _removeStudent(studentId);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
@@ -359,6 +498,7 @@ class ArchivedStudentsScreen extends StatelessWidget {
       }
 
       if (!context.mounted) return;
+      _removeStudent(studentId);
 
       ScaffoldMessenger.of(context).showSnackBar(
         const SnackBar(
