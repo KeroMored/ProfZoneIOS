@@ -149,6 +149,21 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
     );
   }
 
+  /// Delete a live session for good (owner only)
+  Future<void> deleteLiveSession(String liveId) async {
+    emit(state.copyWith(isLoading: true, error: null));
+
+    final result = await repository.deleteLiveSession(liveId);
+
+    result.fold(
+      (error) => emit(state.copyWith(isLoading: false, error: error)),
+      (_) => emit(state.copyWith(
+        isLoading: false,
+        message: 'تم حذف الـ Live',
+      )),
+    );
+  }
+
   /// Get LiveKit token
   Future<Map<String, dynamic>?> getLiveKitToken({
     required String roomName,

@@ -35,7 +35,8 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
     try {
       return remoteDataSource
           .getTeacherLiveSessions(teacherId)
-          .map<Either<String, List<LiveSessionModel>>>((sessions) => Right(sessions))
+          .map<Either<String, List<LiveSessionModel>>>(
+              (sessions) => Right(sessions))
           .handleError((error) => Left(error.toString()));
     } catch (e) {
       return Stream.value(Left(e.toString()));
@@ -48,7 +49,8 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
     try {
       return remoteDataSource
           .getStudentLiveSessions(studentId)
-          .map<Either<String, List<LiveSessionModel>>>((sessions) => Right(sessions))
+          .map<Either<String, List<LiveSessionModel>>>(
+              (sessions) => Right(sessions))
           .handleError((error) => Left(error.toString()));
     } catch (e) {
       return Stream.value(Left(e.toString()));
@@ -81,6 +83,16 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
   Future<Either<String, void>> endLiveSession(String liveId) async {
     try {
       await remoteDataSource.endLiveSession(liveId);
+      return const Right(null);
+    } catch (e) {
+      return Left(e.toString());
+    }
+  }
+
+  @override
+  Future<Either<String, void>> deleteLiveSession(String liveId) async {
+    try {
+      await remoteDataSource.deleteLiveSession(liveId);
       return const Right(null);
     } catch (e) {
       return Left(e.toString());

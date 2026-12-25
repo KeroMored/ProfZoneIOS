@@ -34,12 +34,13 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
-  /// كاميرا المدرس: 720p ب30 فريم — كفاية لورقة مكتوبة بخط واضح.
+  /// كاميرا المدرس: 720p ب20 فريم. الـ20 فريم كفاية لورقة/سبورة
+  /// وبيريّح الإنكودر والرفع، والـ bitrate نزل من 2.5 لـ 1.3 ميجا.
   static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
     cameraPosition: CameraPosition.back,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 2500 * 1000, maxFramerate: 30),
+      encoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
     ),
   );
 
@@ -47,17 +48,28 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   /// الجودة تنزل على الكل.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
+    // لو النت ضعف، الأحسن نسيب الفريمات تنزل شوية بدل ما الصورة تتجمد
+    degradationPreference: DegradationPreference.maintainFramerate,
     // طبقتين تحت الـ720p: 360p و 480p — دول اللي الطالب بيختار بينهم
+    // مجموع الرفع = 1300 + 600 + 300 ≈ 2.2 ميجا
     videoSimulcastLayers: [
       VideoParameters(
         dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 450 * 1000, maxFramerate: 20),
+        encoding: VideoEncoding(maxBitrate: 300 * 1000, maxFramerate: 15),
       ),
       VideoParameters(
         dimensions: VideoDimensions(854, 480),
-        encoding: VideoEncoding(maxBitrate: 900 * 1000, maxFramerate: 24),
+        encoding: VideoEncoding(maxBitrate: 600 * 1000, maxFramerate: 15),
       ),
     ],
+  );
+
+  /// الصوت: 24kbps للكلام + DTX (مش بيبعت وقت السكوت) + RED
+  /// (بيمنع القطع لو باكت صوت ضاع).
+  static const AudioPublishOptions _audioPublishOptions = AudioPublishOptions(
+    audioBitrate: AudioPreset.speech,
+    dtx: true,
+    red: true,
   );
 
   Room? _room;
@@ -162,6 +174,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
           dynacast: true,
           defaultCameraCaptureOptions: _cameraOptions,
           defaultVideoPublishOptions: _publishOptions,
+          defaultAudioPublishOptions: _audioPublishOptions,
         ),
       );
       _room = room;
@@ -327,7 +340,12 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         true,
         screenShareCaptureOptions: ScreenShareCaptureOptions(
           useiOSBroadcastExtension: true,
-          params: VideoParametersPresets.screenShareH1080FPS15,
+          // 1080p بـ10 فريم و1.2 ميجا: المستندات مش محتاجة 15 فريم،
+          // والنص بيفضل واضح مع رفع أقل بكتير.
+          params: VideoParameters(
+            dimensions: VideoDimensions(1920, 1080),
+            encoding: VideoEncoding(maxBitrate: 1200 * 1000, maxFramerate: 10),
+          ),
         ),
       );
 

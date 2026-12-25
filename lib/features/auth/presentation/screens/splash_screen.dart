@@ -31,22 +31,33 @@ class _SplashScreenState extends State<SplashScreen> {
       unawaited(AppUpdateService.checkAndDownloadUpdate());
 
       final authCubit = context.read<AuthCubit>();
-      
+
       // Start both auth check and minimum splash duration in parallel
       final authFuture = authCubit.checkAuthStatus();
       final delayFuture = Future.delayed(const Duration(seconds: 2));
-      
+
       // Wait for both to complete
       await Future.wait([authFuture, delayFuture]);
-      
+
       if (!mounted) return;
-      
-      final authState = authCubit.state;
-      
+
+      var authState = authCubit.state;
+
+      // محاولة تانية سريعة: أول قراءة بعد فتح التطبيق ممكن تفشل بسبب
+      // الشبكة أو Firestore وهو لسه بيصحى، فبنحاول تاني قبل ما نعتبره
+      // مش مسجل دخول ونبعته لشاشة الدخول.
+      if (authState is! AuthAuthenticated) {
+        await Future.delayed(const Duration(milliseconds: 900));
+        if (!mounted) return;
+        await authCubit.checkAuthStatus();
+        if (!mounted) return;
+        authState = authCubit.state;
+      }
+
       // Navigate based on auth state
       if (authState is AuthAuthenticated) {
         final user = authState.user;
-        
+
         switch (user.role) {
           case UserRole.student:
             context.go('/student-home', extra: user);
@@ -97,9 +108,9 @@ class _SplashScreenState extends State<SplashScreen> {
                 ),
               ),
             ),
-            
+
             const SizedBox(height: 40),
-            
+
             // App Name
             RichText(
               text: const TextSpan(
@@ -125,9 +136,9 @@ class _SplashScreenState extends State<SplashScreen> {
                 ],
               ),
             ),
-            
+
             const SizedBox(height: 16),
-            
+
             // Slogan
             const Text(
               'احلم 💡... اسعى 💪... انجح 🏆',
@@ -138,9 +149,9 @@ class _SplashScreenState extends State<SplashScreen> {
               ),
               textAlign: TextAlign.center,
             ),
-            
+
             const SizedBox(height: 60),
-            
+
             // Loading indicator
             CircularProgressIndicator(
               valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
@@ -151,4 +162,3 @@ class _SplashScreenState extends State<SplashScreen> {
     );
   }
 }
-

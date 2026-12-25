@@ -137,6 +137,7 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
       ),
       child: InkWell(
         onTap: () => _handleLiveTap(context, live),
+        onLongPress: () => _confirmDeleteLive(context, live),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: EdgeInsets.all(context.w(4)),
@@ -358,6 +359,55 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
     );
   }
 
+  /// الضغط المطوّل على كارت اللايف بيفتح تأكيد الحذف — لصاحب اللايف بس.
+  Future<void> _confirmDeleteLive(
+    BuildContext context,
+    LiveSessionModel live,
+  ) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || live.teacherId != uid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('الحذف متاح لصاحب الـ Live بس')),
+      );
+      return;
+    }
+
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogContext) => AlertDialog(
+        title: const Text('حذف الـ Live'),
+        content: const Text(
+          'هيتحذف الـ Live نهائيًا ومعاه كل سجلات الحضور بتاعته، ومش هيظهر تاني في القائمة. متأكد؟',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogContext, false),
+            child: const Text('إلغاء'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogContext, true),
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.red),
+            child: const Text('حذف'),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+
+    final cubit = context.read<LiveStreamingCubit>();
+    await cubit.deleteLiveSession(live.id);
+    if (!mounted) return;
+
+    final error = cubit.state.error;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(error ?? 'تم حذف الـ Live'),
+        backgroundColor: error == null ? null : Colors.red,
+      ),
+    );
+  }
+
   void _handleLiveTap(BuildContext context, LiveSessionModel live) {
     if (live.status == LiveStatus.live) {
       _joinLive(context, live);
@@ -410,7 +460,8 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
       context: context,
       builder: (context) => AlertDialog(
         title: const Text('إنهاء الـ Live'),
-        content: const Text('هل تريد إنهاء الـ Live؟ لن يتمكن الطلاب من الدخول بعد ذلك.'),
+        content: const Text(
+            'هل تريد إنهاء الـ Live؟ لن يتمكن الطلاب من الدخول بعد ذلك.'),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),

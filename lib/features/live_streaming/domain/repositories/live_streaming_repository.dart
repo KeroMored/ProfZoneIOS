@@ -27,6 +27,7 @@ abstract class LiveStreamingRepository {
 
   /// End a live session
   Future<Either<String, void>> endLiveSession(String liveId);
+  Future<Either<String, void>> deleteLiveSession(String liveId);
 
   /// Get LiveKit token
   Future<Either<String, Map<String, dynamic>>> getLiveKitToken({

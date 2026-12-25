@@ -86,6 +86,9 @@ service cloud.firestore {
       match /hand_names/{studentUid} {
         allow read: if request.auth != null;
         allow write: if request.auth != null && request.auth.uid == studentUid;
+        // صاحب الـ Live بيمسح الأسماء وقت حذف الـ Live
+        allow delete: if request.auth != null &&
+                      request.auth.uid == get(/databases/$(database)/documents/lives/$(liveId)).data.teacherId;
       }
 
       // Attendance - الحضور
@@ -106,8 +109,9 @@ service cloud.firestore {
                       request.resource.data.diff(resource.data).affectedKeys()
                         .hasOnly(['joinedAt', 'joins', 'totalMinutes', 'leftAt', 'name', 'updatedAt']);
 
-        // مفيش حذف — لا للطالب ولا للمدرس
-        allow delete: if false;
+        // الحذف لصاحب الـ Live بس، وبيستخدم وقت حذف الـ Live نفسه
+        allow delete: if request.auth != null &&
+                      request.auth.uid == get(/databases/$(database)/documents/lives/$(liveId)).data.teacherId;
       }
     }
   }

@@ -27,6 +27,7 @@ abstract class LiveStreamingRemoteDataSource {
 
   /// End a live session
   Future<void> endLiveSession(String liveId);
+  Future<void> deleteLiveSession(String liveId);
 
   /// Get LiveKit token
   Future<Map<String, dynamic>> getLiveKitToken({
@@ -84,9 +85,8 @@ class LiveStreamingRemoteDataSourceImpl
       'teacherName': teacherName,
       'title': title,
       'description': description,
-      'scheduledAt': scheduledAt != null
-          ? Timestamp.fromDate(scheduledAt)
-          : null,
+      'scheduledAt':
+          scheduledAt != null ? Timestamp.fromDate(scheduledAt) : null,
       'status': 'scheduled',
       'roomName': roomName,
       'groupIds': groupIds,
@@ -113,7 +113,8 @@ class LiveStreamingRemoteDataSourceImpl
   }
 
   @override
-  Stream<List<LiveSessionModel>> getStudentLiveSessions(String studentId) async* {
+  Stream<List<LiveSessionModel>> getStudentLiveSessions(
+      String studentId) async* {
     try {
       // First, get all groups this student belongs to using teacher_student_links
       final linksSnapshot = await firestore
@@ -150,7 +151,8 @@ class LiveStreamingRemoteDataSourceImpl
         // If student has more than 10 groups, query in batches
         yield* firestore
             .collection('lives')
-            .where('groupIds', arrayContainsAny: studentGroupIds.take(10).toList())
+            .where('groupIds',
+                arrayContainsAny: studentGroupIds.take(10).toList())
             .where('status', whereIn: ['scheduled', 'live'])
             .orderBy('createdAt', descending: true)
             .snapshots()
@@ -189,6 +191,28 @@ class LiveStreamingRemoteDataSourceImpl
       'endedAt': FieldValue.serverTimestamp(),
       'updatedAt': FieldValue.serverTimestamp(),
     });
+  }
+
+  /// حذف نهائي للايف (صاحب اللايف بس — القواعد بتتحقق من teacherId).
+  /// الـ subcollections مش بتتحذف مع المستند، فبنحذفها الأول بالجملة.
+  @override
+  Future<void> deleteLiveSession(String liveId) async {
+    final liveRef = firestore.collection('lives').doc(liveId);
+
+    for (final sub in ['attendance', 'hand_names']) {
+      while (true) {
+        final chunk = await liveRef.collection(sub).limit(400).get();
+        if (chunk.docs.isEmpty) break;
+        final batch = firestore.batch();
+        for (final doc in chunk.docs) {
+          batch.delete(doc.reference);
+        }
+        await batch.commit();
+        if (chunk.docs.length < 400) break;
+      }
+    }
+
+    await liveRef.delete();
   }
 
   @override

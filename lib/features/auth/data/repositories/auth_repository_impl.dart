@@ -65,17 +65,20 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<({UserModel? user, Failure? failure})> signInWithGoogle() async {
     if (!await networkInfo.isConnected) {
-      return (user: null, failure: const NetworkFailure('لا يوجد اتصال بالإنترنت'));
+      return (
+        user: null,
+        failure: const NetworkFailure('لا يوجد اتصال بالإنترنت')
+      );
     }
 
     try {
       // Step 1: Perform Google Sign-In
       final userModel = await remoteDataSource.signInWithGoogle();
       final email = userModel.email;
-      
+
       // Step 2: Check if user is Admin first
       final isAdminUser = await remoteDataSource.isAdmin(email);
-      
+
       if (isAdminUser) {
         // User is admin - create admin user model
         final now = DateTime.now();
@@ -91,28 +94,28 @@ class AuthRepositoryImpl implements AuthRepository {
           lastLoginAt: now,
           isActive: true,
         );
-        
+
         // Cache admin data locally
         await localDataSource.cacheUser(adminUser);
-        
+
         return (user: adminUser, failure: null);
       }
-      
+
       // Step 3: Whitelist Check - verify teacher is authorized
       final isWhitelisted = await remoteDataSource.isTeacherWhitelisted(email);
-      
+
       if (!isWhitelisted) {
         // Not whitelisted - sign out and return error
         await remoteDataSource.signOut();
         return (
-          user: null, 
+          user: null,
           failure: const AuthFailure('غير مصرح لك بالدخول كمدرس')
         );
       }
-      
+
       // Step 4: Fetch Teacher Profile
       final teacherProfile = await remoteDataSource.getTeacherByEmail(email);
-      
+
       if (teacherProfile == null) {
         // Profile not found - sign out and return error
         await remoteDataSource.signOut();
@@ -121,7 +124,7 @@ class AuthRepositoryImpl implements AuthRepository {
           failure: const AuthFailure('فشل تحميل بيانات المدرس')
         );
       }
-      
+
       // Step 5: Convert TeacherProfileModel to UserModel
       final now = DateTime.now();
       final user = UserModel(
@@ -136,17 +139,18 @@ class AuthRepositoryImpl implements AuthRepository {
         lastLoginAt: now,
         isActive: teacherProfile.isActive,
       );
-      
+
       // Step 6: Cache user data locally
       await localDataSource.cacheUser(user);
-      
+
       return (user: user, failure: null);
     } on FirebaseException catch (e) {
       // Firestore errors during whitelist check or profile fetch
       await remoteDataSource.signOut();
       return (
         user: null,
-        failure: AuthFailure('خطأ في التحقق: ${e.message ?? "يرجى المحاولة مرة أخرى"}')
+        failure: AuthFailure(
+            'خطأ في التحقق: ${e.message ?? "يرجى المحاولة مرة أخرى"}')
       );
     } on AuthException catch (e) {
       // Auth-specific errors (Google Sign-In cancelled, etc.)
@@ -175,12 +179,16 @@ class AuthRepositoryImpl implements AuthRepository {
     required String password,
   }) async {
     if (!await networkInfo.isConnected) {
-      return (user: null, failure: const NetworkFailure('لا يوجد اتصال بالإنترنت'));
+      return (
+        user: null,
+        failure: const NetworkFailure('لا يوجد اتصال بالإنترنت')
+      );
     }
 
     try {
       // Step 1: Sign in with Firebase Auth
-      final userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
+      final userCredential =
+          await FirebaseAuth.instance.signInWithEmailAndPassword(
         email: email,
         password: password,
       );
@@ -193,7 +201,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       // Step 2: Check if user is Admin
       final isAdminUser = await remoteDataSource.isAdmin(email);
-      
+
       if (isAdminUser) {
         final now = DateTime.now();
         final adminUser = UserModel(
@@ -208,25 +216,26 @@ class AuthRepositoryImpl implements AuthRepository {
           lastLoginAt: now,
           isActive: true,
         );
-        
+
         await localDataSource.cacheUser(adminUser);
         return (user: adminUser, failure: null);
       }
 
       // Step 3: Check if teacher is whitelisted
       final isWhitelisted = await remoteDataSource.isTeacherWhitelisted(email);
-      
+
       if (!isWhitelisted) {
         await remoteDataSource.signOut();
         return (
           user: null,
-          failure: const AuthFailure('أنت لست مدرساً مسجلاً. تواصل مع الإدارة للحصول على صلاحية الدخول.')
+          failure: const AuthFailure(
+              'أنت لست مدرساً مسجلاً. تواصل مع الإدارة للحصول على صلاحية الدخول.')
         );
       }
 
       // Step 4: Fetch Teacher Profile
       final teacherProfile = await remoteDataSource.getTeacherByEmail(email);
-      
+
       if (teacherProfile == null) {
         await remoteDataSource.signOut();
         return (
@@ -252,7 +261,7 @@ class AuthRepositoryImpl implements AuthRepository {
 
       // Step 6: Cache locally
       await localDataSource.cacheUser(user);
-      
+
       return (user: user, failure: null);
     } on FirebaseAuthException catch (e) {
       String message;
@@ -279,12 +288,14 @@ class AuthRepositoryImpl implements AuthRepository {
     } on FirebaseException catch (e) {
       return (
         user: null,
-        failure: AuthFailure('خطأ في التحقق: ${e.message ?? "يرجى المحاولة مرة أخرى"}')
+        failure: AuthFailure(
+            'خطأ في التحقق: ${e.message ?? "يرجى المحاولة مرة أخرى"}')
       );
     } catch (e) {
       return (
         user: null,
-        failure: const ServerFailure('خطأ في تسجيل الدخول. يرجى المحاولة مرة أخرى')
+        failure:
+            const ServerFailure('خطأ في تسجيل الدخول. يرجى المحاولة مرة أخرى')
       );
     }
   }
@@ -295,7 +306,10 @@ class AuthRepositoryImpl implements AuthRepository {
     bool bindDevice,
   ) async {
     if (!await networkInfo.isConnected) {
-      return (user: null, failure: const NetworkFailure('No internet connection'));
+      return (
+        user: null,
+        failure: const NetworkFailure('No internet connection')
+      );
     }
 
     try {
@@ -325,7 +339,10 @@ class AuthRepositoryImpl implements AuthRepository {
     String qrData,
   ) async {
     if (!await networkInfo.isConnected) {
-      return (user: null, failure: const NetworkFailure('No internet connection'));
+      return (
+        user: null,
+        failure: const NetworkFailure('No internet connection')
+      );
     }
 
     try {
@@ -352,7 +369,10 @@ class AuthRepositoryImpl implements AuthRepository {
     required String createdByAdminId,
   }) async {
     if (!await networkInfo.isConnected) {
-      return (user: null, failure: const NetworkFailure('No internet connection'));
+      return (
+        user: null,
+        failure: const NetworkFailure('No internet connection')
+      );
     }
 
     try {
@@ -395,17 +415,22 @@ class AuthRepositoryImpl implements AuthRepository {
   @override
   Future<({UserModel? user, Failure? failure})> getCurrentUser() async {
     try {
-      // Try to get user from remote first if connected
       if (await networkInfo.isConnected) {
         try {
           final user = await remoteDataSource.getCurrentUser();
-          // Cache the user data
           if (user != null) {
             await localDataSource.cacheUser(user);
+            return (user: user, failure: null);
           }
-          return (user: user, failure: null);
+          // فيه جلسة Firebase شغالة لكن بيانات المستخدم مش موجودة —
+          // بنرجع المحفوظ محليًا بدل ما نوديه لشاشة الدخول.
+          final cached = await localDataSource.getCachedUser();
+          if (cached != null && FirebaseAuth.instance.currentUser != null) {
+            return (user: cached, failure: null);
+          }
+          return (user: null, failure: null);
         } catch (e) {
-          // If remote fails, fall back to cache
+          // فشل مؤقت (شبكة/Firestore) — الكاش أفضل من طرد المستخدم
           final cachedUser = await localDataSource.getCachedUser();
           if (cachedUser != null) {
             return (user: cachedUser, failure: null);
@@ -420,10 +445,15 @@ class AuthRepositoryImpl implements AuthRepository {
         }
         return (
           user: null,
-          failure: const NetworkFailure('لا يوجد اتصال بالإنترنت ولا توجد بيانات محفوظة')
+          failure: const NetworkFailure(
+              'لا يوجد اتصال بالإنترنت ولا توجد بيانات محفوظة')
         );
       }
     } catch (e) {
+      final cachedUser = await localDataSource.getCachedUser();
+      if (cachedUser != null) {
+        return (user: cachedUser, failure: null);
+      }
       return (user: null, failure: const ServerFailure('Failed to get user'));
     }
   }
@@ -433,7 +463,10 @@ class AuthRepositoryImpl implements AuthRepository {
     String userId,
   ) async {
     if (!await networkInfo.isConnected) {
-      return (profile: null, failure: const NetworkFailure('No internet connection'));
+      return (
+        profile: null,
+        failure: const NetworkFailure('No internet connection')
+      );
     }
 
     try {
@@ -452,7 +485,10 @@ class AuthRepositoryImpl implements AuthRepository {
     String userId,
   ) async {
     if (!await networkInfo.isConnected) {
-      return (profile: null, failure: const NetworkFailure('No internet connection'));
+      return (
+        profile: null,
+        failure: const NetworkFailure('No internet connection')
+      );
     }
 
     try {

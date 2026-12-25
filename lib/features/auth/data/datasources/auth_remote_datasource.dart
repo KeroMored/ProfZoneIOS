@@ -68,7 +68,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       }
 
       // Obtain the auth details from the request
-      final GoogleSignInAuthentication googleAuth = await googleUser.authentication;
+      final GoogleSignInAuthentication googleAuth =
+          await googleUser.authentication;
 
       // Create a new credential
       final credential = GoogleAuthProvider.credential(
@@ -77,7 +78,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       );
 
       // Sign in to Firebase with the Google credential
-      final userCredential = await firebaseAuth.signInWithCredential(credential);
+      final userCredential =
+          await firebaseAuth.signInWithCredential(credential);
 
       if (userCredential.user == null) {
         throw const AuthException('Sign in failed');
@@ -104,7 +106,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
         if (!user.isActive) {
           await signOut();
-          throw const AuthException('Account is inactive. Please contact support.');
+          throw const AuthException(
+              'Account is inactive. Please contact support.');
         }
 
         await updateLastLogin(userId, null);
@@ -147,7 +150,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           final newTeacherData = Map<String, dynamic>.from(teacherData);
           newTeacherData['userId'] = userId;
           newTeacherData['updatedAt'] = FieldValue.serverTimestamp();
-          
+
           // Initialize stats if not present
           if (!newTeacherData.containsKey('stats')) {
             newTeacherData['stats'] = {
@@ -161,9 +164,11 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
               'attendanceRate': 0.0,
             };
           }
-          
+
           batch.set(
-            firestore.collection(FirebaseConstants.teachersCollection).doc(userId),
+            firestore
+                .collection(FirebaseConstants.teachersCollection)
+                .doc(userId),
             newTeacherData,
           );
 
@@ -249,7 +254,9 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final user = UserModel.fromFirestore(userDoc);
 
       // Check device binding if deviceId is provided
-      if (deviceId != null && user.deviceId != null && user.deviceId != deviceId) {
+      if (deviceId != null &&
+          user.deviceId != null &&
+          user.deviceId != deviceId) {
         throw const AuthException(
           'This account is bound to another device. Please contact your teacher.',
         );
@@ -290,7 +297,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       final minutes = difference / (1000 * 60);
 
       if (minutes > 5) {
-        throw const AuthException('QR code expired. Please generate a new one.');
+        throw const AuthException(
+            'QR code expired. Please generate a new one.');
       }
 
       // Verify user type is student
@@ -340,13 +348,13 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     try {
       // Verify the creator is admin by checking the email directly
       final adminEmail = firebaseAuth.currentUser?.email;
-      
+
       if (adminEmail == null) {
         throw const AuthException('No user is currently logged in');
       }
-      
+
       final isAdminUser = await isAdmin(adminEmail);
-      
+
       if (!isAdminUser) {
         throw const AuthException('Only admin can create teacher accounts');
       }
@@ -363,7 +371,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
       }
 
       // Step 1: Create Firebase Auth account with email and password
-      final UserCredential userCredential = await firebaseAuth.createUserWithEmailAndPassword(
+      final UserCredential userCredential =
+          await firebaseAuth.createUserWithEmailAndPassword(
         email: email.toLowerCase(),
         password: password,
       );
@@ -413,7 +422,8 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
           .doc(userId)
           .set(teacherProfile.toFirestore());
 
-      AppLogger.info('Teacher account created by admin with Firebase Auth: $userId');
+      AppLogger.info(
+          'Teacher account created by admin with Firebase Auth: $userId');
       return userData;
     } on FirebaseAuthException catch (e) {
       AppLogger.error('Firebase Auth error during teacher account creation', e);
@@ -557,11 +567,23 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
   @override
   Future<UserModel?> getCurrentUser() async {
     try {
-      final currentUser = firebaseAuth.currentUser;
+      // currentUser ممكن يبقى null للحظة قبل ما Firebase يرجّع الجلسة
+      // المحفوظة على الجهاز، فبنستنى أول قيمة من authStateChanges.
+      var currentUser = firebaseAuth.currentUser;
+      if (currentUser == null) {
+        try {
+          currentUser = await firebaseAuth
+              .authStateChanges()
+              .first
+              .timeout(const Duration(seconds: 5));
+        } catch (_) {
+          currentUser = firebaseAuth.currentUser;
+        }
+      }
       if (currentUser == null) return null;
 
-      // First try to get user by Firebase Auth UID (for teachers/admins)
-      var userDoc = await firestore
+      // 1) مدرس/أدمن: مستند users/{uid}
+      final userDoc = await firestore
           .collection(FirebaseConstants.usersCollection)
           .doc(currentUser.uid)
           .get();
@@ -570,8 +592,7 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         return UserModel.fromFirestore(userDoc);
       }
 
-      // If not found, check if this is a student with anonymous auth
-      // Query by currentAuthUid field to find the student's user document
+      // 2) طالب: anonymous uid مربوط بـ currentAuthUid
       final studentQuery = await firestore
           .collection(FirebaseConstants.usersCollection)
           .where('currentAuthUid', isEqualTo: currentUser.uid)
@@ -581,6 +602,38 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
 
       if (studentQuery.docs.isNotEmpty) {
         return UserModel.fromFirestore(studentQuery.docs.first);
+      }
+
+      final email = currentUser.email;
+      if (email != null && email.isNotEmpty) {
+        // 3) مستند users بالـ email (حسابات الـ doc id بتاعها مش الـ uid)
+        final byEmail = await firestore
+            .collection(FirebaseConstants.usersCollection)
+            .where('email', isEqualTo: email.toLowerCase())
+            .limit(1)
+            .get();
+
+        if (byEmail.docs.isNotEmpty) {
+          return UserModel.fromFirestore(byEmail.docs.first);
+        }
+
+        // 4) المدرس من مجموعة teachers — الجلسة موجودة والبروفايل موجود
+        final teacher = await getTeacherByEmail(email);
+        if (teacher != null) {
+          final now = DateTime.now();
+          return UserModel(
+            id: teacher.userId.isNotEmpty ? teacher.userId : currentUser.uid,
+            email: teacher.email,
+            name: teacher.name,
+            role: UserRole.teacher,
+            phoneNumber: teacher.phoneNumber,
+            profileImageUrl: teacher.profileImageUrl,
+            createdAt: teacher.createdAt,
+            updatedAt: now,
+            lastLoginAt: now,
+            isActive: teacher.isActive,
+          );
+        }
       }
 
       return null;

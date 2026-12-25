@@ -39,6 +39,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   String? _myName;
   DateTime? _sessionStartedAt;
   bool _attendanceRecorded = false;
+  int _creditedMinutes = 0;
+  Timer? _attendanceTimer;
 
   @override
   void initState() {
@@ -56,6 +58,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   @override
   void dispose() {
     _stateSub?.cancel();
+    _attendanceTimer?.cancel();
     _disconnectFromRoom();
     WakelockPlus.disable();
     super.dispose();
@@ -184,51 +187,88 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   /// أول دخول بيكتب joinedAt + أول join. الدخول التاني بيضيف join جديدة
-  /// ويشيل leftAt، والوقت بيتراكم في totalMinutes عند الخروج.
+  /// ويشيل leftAt. الدقايق بتتسجل أول بأول (كل دقيقة) عشان لو التطبيق
+  /// اتقفل فجأة مايضيعش وقت الطالب، وبتتراكم في totalMinutes.
   Future<void> _recordJoin() async {
     final doc = _attendanceDoc;
     if (doc == null) return;
 
     _sessionStartedAt = DateTime.now();
+    _creditedMinutes = 0;
     final name = _myName?.trim();
+    // Firestore بيرفض serverTimestamp جوه array، فبنكتب Timestamp حقيقي.
+    final nowTs = Timestamp.now();
 
     try {
       final snapshot = await doc.get();
       if (!snapshot.exists) {
         await doc.set({
           'joinedAt': FieldValue.serverTimestamp(),
-          'joins': [FieldValue.serverTimestamp()],
+          'joins': [nowTs],
           'totalMinutes': 0,
           if (name != null && name.isNotEmpty) 'name': name,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       } else {
         await doc.update({
-          'joins': FieldValue.arrayUnion([FieldValue.serverTimestamp()]),
+          'joins': FieldValue.arrayUnion([nowTs]),
           'leftAt': FieldValue.delete(),
           if (name != null && name.isNotEmpty) 'name': name,
           'updatedAt': FieldValue.serverTimestamp(),
         });
       }
       _attendanceRecorded = true;
+      _startAttendanceHeartbeat();
     } catch (e) {
       debugPrint('attendance join failed: $e');
     }
   }
 
-  /// بيضيف دقايق الجلسة دي على totalMinutes. لو دخل دقيقة وخرج ودخل
-  /// دقيقة تانية، المجموع بيبقى دقيقتين.
-  Future<void> _recordLeave() async {
+  void _startAttendanceHeartbeat() {
+    _attendanceTimer?.cancel();
+    _attendanceTimer = Timer.periodic(const Duration(minutes: 1), (_) {
+      _creditAttendanceMinutes();
+    });
+  }
+
+  /// بتحسب الدقايق الكاملة اللي عدّت من أول الجلسة وتضيف الجديد بس.
+  /// كل ما الطالب يقعد في الغرفة، الدقايق بتتكتب في Firestore على طول.
+  Future<void> _creditAttendanceMinutes() async {
     final doc = _attendanceDoc;
     final started = _sessionStartedAt;
     if (doc == null || started == null || !_attendanceRecorded) return;
+
+    final elapsed = DateTime.now().difference(started).inMinutes;
+    final due = elapsed - _creditedMinutes;
+    if (due <= 0) return;
+
+    _creditedMinutes = elapsed;
+    try {
+      await doc.update({
+        'totalMinutes': FieldValue.increment(due),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      // نرجّع العداد زي ما كان عشان نحاول تاني في الدقيقة اللي بعدها
+      _creditedMinutes -= due;
+      debugPrint('attendance heartbeat failed: $e');
+    }
+  }
+
+  /// بتقفل الجلسة: بتسجل آخر دقايق ناقصة + وقت الخروج.
+  Future<void> _recordLeave() async {
+    if (!_attendanceRecorded) return;
+    _attendanceTimer?.cancel();
+    _attendanceTimer = null;
+
+    await _creditAttendanceMinutes();
     _attendanceRecorded = false;
 
-    final minutes = DateTime.now().difference(started).inMinutes;
+    final doc = _attendanceDoc;
+    if (doc == null) return;
     try {
       await doc.update({
         'leftAt': FieldValue.serverTimestamp(),
-        'totalMinutes': FieldValue.increment(minutes < 0 ? 0 : minutes),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
