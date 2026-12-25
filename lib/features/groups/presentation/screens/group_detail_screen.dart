@@ -37,6 +37,20 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   late TabController _tabController;
   bool _isExporting = false;
 
+  /// عدد الطلاب المعروضين في تاب الطلاب. الـlistener بقى محدود بالرقم ده
+  /// بدل ما يقرا كل طلاب المجموعة مرة واحدة، و«عرض المزيد» بيوسّعه.
+  int _studentsLimit = 50;
+  static const int _studentsLimitStep = 50;
+
+  /// عدد الحصص المعروضة في تاب الحصص — نفس الفكرة.
+  int _sessionsLimit = 30;
+  static const int _sessionsLimitStep = 30;
+
+  /// بيانات الطلاب اللي على الشاشة (الصورة/الاسم/التليفون) — بتتجاب باستعلام
+  /// واحد للصفحة، بدل get() لكل كارت في كل rebuild.
+  final Map<String, Map<String, dynamic>> _studentDocs = {};
+  bool _loadingStudentDocs = false;
+
   @override
   void initState() {
     super.initState();
@@ -48,6 +62,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   }
   
   /// تحميل الطلاب للكاش أول مرة بذكاء
+  ///
+  /// ⚠️ ده اللي بيخلّي البحث بالاسم شغال أوفلاين في شاشة الحضور: الشاشة دي
+  /// بتقرا من كاش Firestore بس (Source.cache)، والتحميل ده هو اللي بيملاه.
+  /// مش بنلمسه — لو اتشال، البحث أوفلاين هيبقى فاضي.
   Future<void> _preloadStudentsToCache() async {
     try {
       print('🔄 Preloading students to Firestore cache...');
@@ -211,6 +229,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
             .where('teacherId', isEqualTo: widget.teacherId)
             .where('groupId', isEqualTo: widget.group.id)
             .orderBy('studentName')
+            .limit(_studentsLimit)
             .snapshots(includeMetadataChanges: false),
         builder: (context, snapshot) {
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -333,48 +352,91 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           );
         }
 
+        // بيانات الطلاب بتتجاب استعلام واحد للصفحة (مش get() لكل كارت)
+        final studentIds = activeDocs
+            .map((doc) =>
+                (doc.data() as Map<String, dynamic>)['studentId'] as String?)
+            .whereType<String>()
+            .toSet()
+            .toList();
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          _loadStudentsFor(studentIds);
+        });
+
+        final hasMoreStudents = activeDocs.length >= _studentsLimit;
+
         return ListView.builder(
           padding: EdgeInsets.all(context.w(4)),
-          itemCount: activeDocs.length,
+          itemCount: activeDocs.length + (hasMoreStudents ? 1 : 0),
           itemBuilder: (context, index) {
+            if (index >= activeDocs.length) {
+              return Center(
+                child: TextButton(
+                  onPressed: () =>
+                      setState(() => _studentsLimit += _studentsLimitStep),
+                  child: const Text('عرض المزيد'),
+                ),
+              );
+            }
+
             final doc = activeDocs[index];
-            final data = doc.data() as Map<String, dynamic>;
+            final data = Map<String, dynamic>.from(
+              doc.data() as Map<String, dynamic>,
+            );
             // Add document ID to data
             data['id'] = doc.id;
-            
-            // Return FutureBuilder to fetch student details
-            return FutureBuilder<DocumentSnapshot>(
-              future: FirebaseFirestore.instance
-                  .collection('students')
-                  .doc(data['studentId'])
-                  .get(),
-              builder: (context, studentSnapshot) {
-                if (!studentSnapshot.hasData) {
-                  return const SizedBox(
-                    height: 80,
-                    child: Center(child: CircularProgressIndicator()),
-                  );
-                }
-                
-                if (studentSnapshot.hasData && studentSnapshot.data!.exists) {
-                  final studentData = studentSnapshot.data!.data() as Map<String, dynamic>;
-                  // Merge student data with link data
-                  data['studentName'] = studentData['name'] ?? data['studentName'] ?? 'غير معروف';
-                  data['studentPhone'] = studentData['phone'] ?? data['studentPhone'] ?? '';
-                  data['studentPhotoUrl'] = studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
-                }
-                
-                return Padding(
-                  padding: EdgeInsets.only(bottom: context.h(1.5)),
-                  child: _buildStudentCard(data),
-                );
-              },
+
+            final studentId = data['studentId'] as String?;
+            final studentData =
+                studentId == null ? null : _studentDocs[studentId];
+            if (studentData != null) {
+              data['studentName'] =
+                  studentData['name'] ?? data['studentName'] ?? 'غير معروف';
+              data['studentPhone'] =
+                  studentData['phone'] ?? data['studentPhone'] ?? '';
+              data['studentPhotoUrl'] =
+                  studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
+            }
+
+            return Padding(
+              padding: EdgeInsets.only(bottom: context.h(1.5)),
+              child: _buildStudentCard(data),
             );
           },
         );
       },
     ),
     );
+  }
+
+  /// بتقرا بيانات الطلاب المطلوبين باستعلام واحد لكل 30 معرّف (حد فايربيز
+  /// في whereIn) وبتخزّنهم، فمفيش قراءة لكل كارت ولا مع كل rebuild.
+  Future<void> _loadStudentsFor(List<String> ids) async {
+    if (_loadingStudentDocs) return;
+    final missing = ids
+        .where((id) => id.isNotEmpty && !_studentDocs.containsKey(id))
+        .toSet()
+        .toList();
+    if (missing.isEmpty) return;
+
+    _loadingStudentDocs = true;
+    try {
+      for (var i = 0; i < missing.length; i += 30) {
+        final chunk = missing.skip(i).take(30).toList();
+        final snapshot = await FirebaseFirestore.instance
+            .collection('students')
+            .where(FieldPath.documentId, whereIn: chunk)
+            .get();
+        for (final doc in snapshot.docs) {
+          _studentDocs[doc.id] = doc.data();
+        }
+      }
+      if (mounted) setState(() {});
+    } catch (e) {
+      debugPrint('group students batch load failed: $e');
+    } finally {
+      _loadingStudentDocs = false;
+    }
   }
 
   Widget _buildStudentCard(Map<String, dynamic> data) {
@@ -846,6 +908,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           .where('teacherId', isEqualTo: widget.teacherId)
           .where('isSynced', isEqualTo: true)
           .orderBy('sessionDate', descending: true)
+          .limit(_sessionsLimit)
           .snapshots(includeMetadataChanges: false),
       builder: (context, snapshot) {
         if (snapshot.connectionState == ConnectionState.waiting) {
@@ -968,10 +1031,21 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           );
         }
 
+        final hasMoreSessions = sessions.length >= _sessionsLimit;
+
         return ListView.builder(
           padding: const EdgeInsets.all(16),
-          itemCount: sessions.length,
+          itemCount: sessions.length + (hasMoreSessions ? 1 : 0),
           itemBuilder: (context, index) {
+            if (index >= sessions.length) {
+              return Center(
+                child: TextButton(
+                  onPressed: () =>
+                      setState(() => _sessionsLimit += _sessionsLimitStep),
+                  child: const Text('عرض المزيد'),
+                ),
+              );
+            }
             final data = sessions[index].data() as Map<String, dynamic>;
             return _buildSessionCard(data, sessions[index].id);
           },
