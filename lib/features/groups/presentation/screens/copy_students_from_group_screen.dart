@@ -501,25 +501,39 @@ class _CopyStudentsFromGroupScreenState
     );
   }
 
+  /// بتجيب بيانات الطلاب باستعلام واحد لكل 30 معرّف، بدل قراءة مستند لكل
+  /// طالب في لوب (قراءة لكل طالب ورحلة سيرفر لكل واحد).
   Future<List<Map<String, dynamic>>> _loadStudentsData(
       List<QueryDocumentSnapshot> linkDocs) async {
-    final List<Map<String, dynamic>> students = [];
+    if (linkDocs.isEmpty) return const [];
 
-    for (var linkDoc in linkDocs) {
+    final linkIdByStudent = <String, String>{};
+    for (final linkDoc in linkDocs) {
       final linkData = linkDoc.data() as Map<String, dynamic>;
-      final studentId = linkData['studentId'] as String;
+      final studentId = linkData['studentId'] as String?;
+      if (studentId == null || studentId.isEmpty) continue;
+      linkIdByStudent[studentId] = linkDoc.id;
+    }
 
+    final studentIds = linkIdByStudent.keys.toList();
+    if (studentIds.isEmpty) return const [];
+
+    final students = <Map<String, dynamic>>[];
+
+    // فايربيز بيقبل 30 معرّف في whereIn، فبنقسّم على دفعات
+    for (var i = 0; i < studentIds.length; i += 30) {
+      final chunk = studentIds.skip(i).take(30).toList();
       try {
-        final studentDoc = await FirebaseFirestore.instance
+        final snapshot = await FirebaseFirestore.instance
             .collection('students')
-            .doc(studentId)
+            .where(FieldPath.documentId, whereIn: chunk)
             .get();
 
-        if (studentDoc.exists) {
-          final studentData = studentDoc.data()!;
+        for (final studentDoc in snapshot.docs) {
+          final studentData = studentDoc.data();
           students.add({
-            'id': studentId,
-            'linkId': linkDoc.id,
+            'id': studentDoc.id,
+            'linkId': linkIdByStudent[studentDoc.id] ?? '',
             'name': studentData['name'] ?? 'غير معروف',
             'studentCode': studentData['studentCode'] ?? '',
             'grade': studentData['grade'] ?? '',
@@ -527,9 +541,16 @@ class _CopyStudentsFromGroupScreenState
           });
         }
       } catch (e) {
-        debugPrint('Error loading student $studentId: $e');
+        debugPrint('Error loading students batch $i: $e');
       }
     }
+
+    // نفس ترتيب الروابط اللي جاي من الاستعلام
+    final order = {
+      for (var i = 0; i < studentIds.length; i++) studentIds[i]: i,
+    };
+    students.sort((a, b) =>
+        (order[a['id']] ?? 0).compareTo(order[b['id']] ?? 0));
 
     return students;
   }

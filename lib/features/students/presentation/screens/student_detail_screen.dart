@@ -29,6 +29,56 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
   bool _isSharing = false;
   StudentModel? _cachedStudent; // نحفظ بيانات الطالب هنا
 
+  /// اشتراك واحد على مستند الطالب. قبل كده كانت الشاشة بتعمل اتنين
+  /// StreamBuilder على نفس المستند (زرار التعديل + الجسم) وكل واحد بيعمل
+  /// اشتراك لوحده مع كل rebuild.
+  StreamSubscription<DocumentSnapshot<Map<String, dynamic>>>? _studentSub;
+  Stream<QuerySnapshot<Map<String, dynamic>>>? _groupsStream;
+  StudentModel? _student;
+  String? _studentError;
+  bool _studentLoaded = false;
+
+  @override
+  void initState() {
+    super.initState();
+    // ستريم المجموعات بيتعمل مرة واحدة هنا بدل ما يتعمل جوه build
+    _groupsStream = FirebaseFirestore.instance
+        .collection('teacher_student_links')
+        .where('studentId', isEqualTo: widget.studentId)
+        .where('teacherId', isEqualTo: widget.teacherId)
+        .limit(20) // ✅ Most students are in 1-5 groups, 20 is safe limit
+        .snapshots();
+
+    _studentSub = FirebaseFirestore.instance
+        .collection('students')
+        .doc(widget.studentId)
+        .snapshots()
+        .listen(
+      (doc) {
+        if (!mounted) return;
+        setState(() {
+          _studentLoaded = true;
+          _studentError = null;
+          _student = doc.exists ? StudentModel.fromFirestore(doc) : null;
+          _cachedStudent = _student;
+        });
+      },
+      onError: (Object error) {
+        if (!mounted) return;
+        setState(() {
+          _studentLoaded = true;
+          _studentError = error.toString();
+        });
+      },
+    );
+  }
+
+  @override
+  void dispose() {
+    _studentSub?.cancel();
+    super.dispose();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -46,49 +96,15 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         ),
         actions: [
           // زرار التعديل
-          StreamBuilder<DocumentSnapshot>(
-            stream: FirebaseFirestore.instance
-                .collection('students')
-                .doc(widget.studentId)
-                .snapshots(),
-            builder: (context, snapshot) {
-              if (!snapshot.hasData || !snapshot.data!.exists) {
-                return const SizedBox.shrink();
-              }
-              final student = StudentModel.fromFirestore(snapshot.data!);
-              return IconButton(
-                icon: Icon(Icons.edit_rounded, size: context.isMobile ? context.icon(6) : context.icon(5)),
-                tooltip: 'تعديل البيانات',
-                onPressed: () => _showEditDialog(student),
-              );
-            },
-          ),
+          if (_student != null)
+            IconButton(
+              icon: Icon(Icons.edit_rounded, size: context.isMobile ? context.icon(6) : context.icon(5)),
+              tooltip: 'تعديل البيانات',
+              onPressed: () => _showEditDialog(_student!),
+            ),
         ],
       ),
-      body: StreamBuilder<DocumentSnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('students')
-            .doc(widget.studentId)
-            .snapshots(),
-        builder: (context, snapshot) {
-          if (snapshot.hasError) {
-            return _buildErrorState(snapshot.error.toString());
-          }
-
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            return Center(child: CircularProgressIndicator(color: AppColors.primary));
-          }
-
-          if (!snapshot.hasData || !snapshot.data!.exists) {
-            return _buildNotFoundState();
-          }
-
-          final student = StudentModel.fromFirestore(snapshot.data!);
-          // حفظ البيانات للاستخدام في المشاركة
-          _cachedStudent = student;
-          return _buildContent(student);
-        },
-      ),
+      body: _buildBody(),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: _isSharing ? null : _shareQRCode,
         icon: _isSharing
@@ -104,6 +120,20 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
         ),
       ),
     );
+  }
+
+  Widget _buildBody() {
+    if (_studentError != null) {
+      return _buildErrorState(_studentError!);
+    }
+    if (!_studentLoaded) {
+      return Center(child: CircularProgressIndicator(color: AppColors.primary));
+    }
+    final student = _student;
+    if (student == null) {
+      return _buildNotFoundState();
+    }
+    return _buildContent(student);
   }
 
   Widget _buildContent(StudentModel student) {
@@ -245,12 +275,7 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
 
   Widget _buildGroupsCard(StudentModel student) {
     return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('teacher_student_links')
-          .where('studentId', isEqualTo: student.id)
-          .where('teacherId', isEqualTo: widget.teacherId)
-          .limit(20) // ✅ Most students are in 1-5 groups, 20 is safe limit
-          .snapshots(),
+      stream: _groupsStream,
       builder: (context, snapshot) {
         if (snapshot.hasError || !snapshot.hasData) {
           return const SizedBox.shrink();
