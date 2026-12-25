@@ -99,44 +99,60 @@ class StudentsRemoteDataSourceImpl implements StudentsRemoteDataSource {
         linksQuery = linksQuery.startAfterDocument(startAfter);
       }
 
-      final linksSnapshot = await linksQuery.get();
-      final studentIds = linksSnapshot.docs
-          .map((doc) => doc.data()['studentId'])
-          .whereType<String>()
-          .toList();
+      var linksSnapshot = await linksQuery.get();
+      final students = <StudentModel>[];
+      var pagesTried = 0;
 
-      if (studentIds.isEmpty) {
-        return PaginatedStudents(
-          students: const [],
-          hasMore: false,
-          total: startAfter == null ? await getTotalStudentsCount(teacherId) : 0,
-        );
+      // الفلتر (الحالة/الصف) بيتطبق على الطلاب، فممكن صفحة كاملة تطلع فاضية
+      // وفيه صفحات بعدها فيها نتايج. بنكمل لحد 5 صفحات بدل ما نقول «مفيش
+      // نتايج» واحنا لسه في أول صفحة.
+      while (pagesTried < 5) {
+        pagesTried++;
+
+        final studentIds = linksSnapshot.docs
+            .map((doc) => doc.data()['studentId'])
+            .whereType<String>()
+            .toList();
+
+        if (studentIds.isNotEmpty) {
+          // استعلام واحد للطلاب بتوع الصفحة (20 معرّف = أقل من حد الـ30)
+          var query = firestore
+              .collection('students')
+              .where(FieldPath.documentId, whereIn: studentIds);
+
+          if (statusFilter != null) {
+            query = query.where('status', isEqualTo: statusFilter.name);
+          }
+
+          if (gradeFilter != null && gradeFilter.isNotEmpty) {
+            query = query.where('grade', isEqualTo: gradeFilter);
+          }
+
+          final snapshot = await query.get();
+          students.addAll(
+            snapshot.docs.map((doc) => StudentModel.fromFirestore(doc)),
+          );
+        }
+
+        final linksExhausted = linksSnapshot.docs.length < limit;
+        if (students.isNotEmpty || linksExhausted || linksSnapshot.docs.isEmpty) {
+          break;
+        }
+
+        linksQuery = firestore
+            .collection('teacher_students')
+            .where('teacherId', isEqualTo: teacherId)
+            .where('isActive', isEqualTo: true)
+            .limit(limit)
+            .startAfterDocument(linksSnapshot.docs.last);
+        linksSnapshot = await linksQuery.get();
       }
-
-      // استعلام واحد للطلاب بتوع الصفحة (20 معرّف = أقل من حد الـ30)
-      Query<Map<String, dynamic>> query = firestore
-          .collection('students')
-          .where(FieldPath.documentId, whereIn: studentIds);
-
-      if (statusFilter != null) {
-        query = query.where('status', isEqualTo: statusFilter.name);
-      }
-
-      if (gradeFilter != null && gradeFilter.isNotEmpty) {
-        query = query.where('grade', isEqualTo: gradeFilter);
-      }
-
-      final snapshot = await query.get();
 
       // بنرتّب الصفحة بالاسم: الترتيب بالتاريخ محتاج orderBy على استعلام
       // الـwhereIn، وأي ترتيب مع فلترين محتاج composite index جديد.
-      final students = snapshot.docs
-          .map((doc) => StudentModel.fromFirestore(doc))
-          .toList()
-        ..sort((a, b) => a.name.compareTo(b.name));
+      students.sort((a, b) => a.name.compareTo(b.name));
 
-      // hasMore من صفحة الروابط، مش من صفحة الطلاب، عشان الفلاتر ممكن تقلل
-      // عدد الطلاب في الصفحة من غير ما يكون خلص الكل.
+      // hasMore من صفحة الروابط، مش من صفحة الطلاب.
       final hasMore = linksSnapshot.docs.length == limit;
 
       return PaginatedStudents(

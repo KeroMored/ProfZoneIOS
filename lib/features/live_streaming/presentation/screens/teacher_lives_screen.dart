@@ -673,18 +673,20 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
                                 setSheetState(() => isSaving = true);
                                 final description =
                                     descriptionController.text.trim();
-                                await context
-                                    .read<LiveStreamingCubit>()
-                                    .updateLiveSession(
-                                      liveId: live.id,
-                                      title: title,
-                                      description: description,
-                                      scheduledAt: scheduledAt,
-                                      clearScheduledAt: scheduledAt == null,
-                                    );
+                                // بنمسك الكيوبت والـnavigator قبل الـawait، عشان
+                                // لو الشيت اتقفل في النص ما نستخدمش context ميت.
+                                final cubit = context.read<LiveStreamingCubit>();
+                                final navigator = Navigator.of(sheetContext);
+                                await cubit.updateLiveSession(
+                                  liveId: live.id,
+                                  title: title,
+                                  description: description,
+                                  scheduledAt: scheduledAt,
+                                  clearScheduledAt: scheduledAt == null,
+                                );
                                 if (!mounted) return;
-                                if (Navigator.canPop(sheetContext)) {
-                                  Navigator.pop(sheetContext);
+                                if (navigator.mounted && navigator.canPop()) {
+                                  navigator.pop();
                                 }
                               },
                         style: ElevatedButton.styleFrom(
