@@ -71,14 +71,18 @@ class _OfflineAttendanceScannerScreenState
 
   Future<void> _loadStudentsToCache() async {
     try {
-      print('📥 Loading students from CACHE ONLY (offline-first)...');
-      
-      // ✅ استخدام Firestore Persistence - القراءة من Cache فقط
+      print('📥 Loading students for on-device search...');
+
+      // ✅ الشاشة دي هي اللي بتملّي الكاش بنفسها: get() الافتراضي بيقرا من
+      // السيرفر لو فيه نت (وبيحفظ النتيجة في الكاش)، ولو مفيش نت بيرجع من
+      // الكاش. قبل كده كانت بتقرا من الكاش بس، وكان لازم حد تاني يملّيه —
+      // ولما قايمة الطلاب بقت صفحة صفحة مبقاش فيه حاجة بتملّيه لكل المجموعات.
+      // كده البحث بالاسم شغال أوفلاين مهما كان الطريق اللي دخلت منه.
       final snapshot = await FirebaseFirestore.instance
           .collection('teacher_student_links')
           .where('groupId', isEqualTo: widget.groupId)
           .where('teacherId', isEqualTo: widget.teacherId)
-          .get(const GetOptions(source: Source.cache));
+          .get();
       
       if (snapshot.docs.isNotEmpty) {
         setState(() {

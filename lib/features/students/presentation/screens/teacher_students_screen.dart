@@ -25,23 +25,127 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
   
   String _searchQuery = '';
 
-  /// الستريم بيتعمل مرة واحدة هنا. قبل كده كان بيتعمل جوه build، فكل
-  /// rebuild (كتابة في البحث، فتح شيت، تغيير حالة) كان بيلغي الـ listener
-  /// ويعمل واحد جديد على نفس الكويري.
-  late final Stream<QuerySnapshot> _studentsStream;
+  /// قايمة الطلاب بقت صفحة صفحة (20 في المرة) بكورسور، بدل listener على كل
+  /// روابط المدرس. التحديث بزرار أو بسحب القايمة.
+  static const int _pageSize = 20;
+
+  final List<TeacherStudentLink> _links = [];
+  DocumentSnapshot<Map<String, dynamic>>? _lastLinkDoc;
+  bool _isLoading = true;
+  bool _isLoadingMore = false;
+  bool _hasMore = true;
+  String? _error;
 
   @override
   void initState() {
     super.initState();
-    // Removed the listener to prevent instant search
-    _studentsStream = _getStudentsStream();
+    _scrollController.addListener(_onScroll);
+    _loadFirstPage();
   }
 
   @override
   void dispose() {
+    _scrollController.removeListener(_onScroll);
     _scrollController.dispose();
     _searchController.dispose();
     super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadMore();
+    }
+  }
+
+  Query<Map<String, dynamic>> _pageQuery() {
+    var query = FirebaseFirestore.instance
+        .collection('teacher_student_links')
+        .where('teacherId', isEqualTo: widget.teacherId)
+        .where('isActive', isEqualTo: true)
+        .limit(_pageSize);
+    final last = _lastLinkDoc;
+    if (last != null) {
+      query = query.startAfterDocument(last);
+    }
+    return query;
+  }
+
+  Future<void> _loadFirstPage() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+      _lastLinkDoc = null;
+      _hasMore = true;
+    });
+
+    try {
+      final snapshot = await _pageQuery().get();
+      final items = snapshot.docs
+          .map((doc) => TeacherStudentLink.fromFirestore(doc))
+          .toList()
+        ..sort((a, b) => a.studentName.compareTo(b.studentName));
+      if (!mounted) return;
+      setState(() {
+        _links
+          ..clear()
+          ..addAll(items);
+        _lastLinkDoc = snapshot.docs.isEmpty ? null : snapshot.docs.last;
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoading = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _error = e.toString();
+      });
+    }
+  }
+
+  Future<void> _loadMore() async {
+    if (_isLoading || _isLoadingMore || !_hasMore || _lastLinkDoc == null) {
+      return;
+    }
+    setState(() => _isLoadingMore = true);
+
+    try {
+      final snapshot = await _pageQuery().get();
+      final items = snapshot.docs
+          .map((doc) => TeacherStudentLink.fromFirestore(doc))
+          .toList()
+        ..sort((a, b) => a.studentName.compareTo(b.studentName));
+      if (!mounted) return;
+      final seen = _links.map((link) => link.id).toSet();
+      setState(() {
+        _links.addAll(items.where((link) => !seen.contains(link.id)));
+        if (snapshot.docs.isNotEmpty) {
+          _lastLinkDoc = snapshot.docs.last;
+        }
+        _hasMore = snapshot.docs.length == _pageSize;
+        _isLoadingMore = false;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _isLoadingMore = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('مش قادر أجيب الباقي: $e'),
+          backgroundColor: Colors.red,
+        ),
+      );
+    }
+  }
+
+  List<TeacherStudentLink> _visibleLinks() {
+    if (_searchQuery.isEmpty) return List<TeacherStudentLink>.unmodifiable(_links);
+    final query = _searchQuery.toLowerCase();
+    return _links
+        .where((link) =>
+            link.studentName.toLowerCase().contains(query) ||
+            link.studentPhone.contains(_searchQuery))
+        .toList();
   }
   
   void _performSearch() {
@@ -119,70 +223,63 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
         ),
         
         // Students List
-        Expanded(
-          child: StreamBuilder<QuerySnapshot>(
-            stream: _studentsStream,
-            builder: (context, snapshot) {
-              if (snapshot.hasError) {
-                return _buildErrorState(snapshot.error.toString());
-              }
+        Expanded(child: _buildStudentsList(context)),
+      ],
+    );
+  }
 
-              if (snapshot.connectionState == ConnectionState.waiting) {
-                return ListView(
-                  padding: EdgeInsets.all(context.w(4)),
-                  children: List.generate(
-                    6,
-                    (index) => Padding(
-                      padding: EdgeInsets.only(bottom: context.h(1.5)),
-                      child: ShimmerStudentCard(),
-                    ),
-                  ),
-                );
-              }
+  Widget _buildStudentsList(BuildContext context) {
+    if (_error != null) {
+      return _buildErrorState(_error!);
+    }
 
-              final docs = snapshot.data?.docs ?? [];
-
-              if (docs.isEmpty) {
-                return _buildEmptyState();
-              }
-
-              // Filter by search query
-              final filteredDocs = docs.where((doc) {
-                if (_searchQuery.isEmpty) return true;
-                
-                final data = doc.data() as Map<String, dynamic>;
-                final name = (data['studentName'] as String? ?? '').toLowerCase();
-                final phone = (data['studentPhone'] as String? ?? '');
-                
-                return name.contains(_searchQuery.toLowerCase()) ||
-                       phone.contains(_searchQuery);
-              }).toList();
-
-              if (filteredDocs.isEmpty) {
-                return _buildNoResultsState();
-              }
-
-              return RefreshIndicator(
-                onRefresh: () async {
-                  setState(() {});
-                },
-                child: ListView.builder(
-                  controller: _scrollController,
-                  padding: const EdgeInsets.all(16),
-                  itemCount: filteredDocs.length,
-                  itemBuilder: (context, index) {
-                    final link = TeacherStudentLink.fromFirestore(filteredDocs[index]);
-                    return StaggeredListAnimation(
-                      index: index,
-                      child: _buildStudentCard(link),
-                    );
-                  },
-                ),
-              );
-            },
+    if (_isLoading) {
+      return ListView(
+        padding: EdgeInsets.all(context.w(4)),
+        children: List.generate(
+          6,
+          (index) => Padding(
+            padding: EdgeInsets.only(bottom: context.h(1.5)),
+            child: ShimmerStudentCard(),
           ),
         ),
-      ],
+      );
+    }
+
+    if (_links.isEmpty) {
+      return _buildEmptyState();
+    }
+
+    final visible = _visibleLinks();
+    if (visible.isEmpty) {
+      return _buildNoResultsState();
+    }
+
+    return RefreshIndicator(
+      onRefresh: _loadFirstPage,
+      child: ListView.builder(
+        controller: _scrollController,
+        padding: const EdgeInsets.all(16),
+        itemCount: visible.length + (_hasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= visible.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          return StaggeredListAnimation(
+            index: index,
+            child: _buildStudentCard(visible[index]),
+          );
+        },
+      ),
     );
   }
 
@@ -379,14 +476,6 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
   }
 
 
-  Stream<QuerySnapshot> _getStudentsStream() {
-    return FirebaseFirestore.instance
-        .collection('teacher_student_links')
-        .where('teacherId', isEqualTo: widget.teacherId)
-        .where('isActive', isEqualTo: true)
-        .orderBy('studentName')
-        .snapshots();
-  }
 
 
 

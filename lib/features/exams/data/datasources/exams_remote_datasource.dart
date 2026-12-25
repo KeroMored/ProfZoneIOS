@@ -65,10 +65,13 @@ class ExamsRemoteDataSourceImpl implements ExamsRemoteDataSource {
     String teacherId, {
     ExamStatus? status,
   }) async {
+    // حد أعلى للقراءة: 100 امتحان (مفيش مدرس بيقرب من الرقم ده)، بدل ما
+    // القايمة تقرا كل امتحان اتعمل من الأول كل مرة.
     Query query = firestore
         .collection(FirebaseConstants.examsCollection)
         .where('teacherId', isEqualTo: teacherId)
-        .orderBy('createdAt', descending: true);
+        .orderBy('createdAt', descending: true)
+        .limit(100);
 
     if (status != null) {
       query = query.where('status', isEqualTo: status.name);
@@ -149,6 +152,7 @@ class ExamsRemoteDataSourceImpl implements ExamsRemoteDataSource {
         .collection(FirebaseConstants.examsCollection)
         .where('teacherId', isEqualTo: teacherId)
         .orderBy('createdAt', descending: true)
+        .limit(100)
         .snapshots()
         .map((snapshot) => snapshot.docs
             .map((doc) => ExamModel.fromFirestore(doc))

@@ -196,6 +196,7 @@ class _CopyStudentsFromGroupScreenState
           .where('teacherId', isEqualTo: widget.teacherId)
           .where('isArchived', isEqualTo: false)
           .orderBy('createdAt', descending: true)
+          .limit(50) // المدرس مش بيعمل 50 مجموعة، والحد بيمنع قراءة الكل
           .snapshots(),
       builder: (context, snapshot) {
         if (snapshot.hasError) {
