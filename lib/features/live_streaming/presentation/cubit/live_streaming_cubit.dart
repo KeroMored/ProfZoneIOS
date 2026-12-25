@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:equatable/equatable.dart';
 import '../../data/models/live_session_model.dart';
 import '../../data/models/live_attendance_model.dart';
+import '../../data/models/live_sessions_page.dart';
 import '../../domain/repositories/live_streaming_repository.dart';
 
 part 'live_streaming_state.dart';
@@ -11,6 +12,12 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
   final LiveStreamingRepository repository;
   StreamSubscription? _liveSessionsSubscription;
   StreamSubscription? _currentLiveSubscription;
+
+  /// كورسور صفحة لايفات المدرس — الصفحة اللي بعدها بتبدأ من عنده.
+  LiveSessionsCursor? _teacherLivesCursor;
+
+  /// حجم صفحة لايفات المدرس.
+  static const int teacherLivesPageSize = 10;
 
   /// آخر إيرور حقيقي رجع من createLiveToken (كود + رسالة السيرفر).
   String? _lastTokenError;
@@ -44,26 +51,79 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
     );
   }
 
-  /// Load teacher's live sessions
-  void loadTeacherLiveSessions(String teacherId) {
-    emit(state.copyWith(isLoading: true, error: null));
-
+  /// أول صفحة من لايفات المدرس (10 لايفات).
+  Future<void> loadTeacherLiveSessions(String teacherId) async {
     _liveSessionsSubscription?.cancel();
-    _liveSessionsSubscription =
-        repository.getTeacherLiveSessions(teacherId).listen(
-      (result) {
-        result.fold(
-          (error) => emit(state.copyWith(isLoading: false, error: error)),
-          (sessions) => emit(state.copyWith(
-            isLoading: false,
-            liveSessions: sessions,
-          )),
-        );
-      },
-      onError: (error) {
-        emit(state.copyWith(isLoading: false, error: error.toString()));
+    _liveSessionsSubscription = null;
+    _teacherLivesCursor = null;
+
+    emit(state.copyWith(
+      isLoading: true,
+      isLoadingMore: false,
+      hasMoreLives: true,
+      error: null,
+    ));
+
+    final result = await repository.getTeacherLiveSessionsPage(
+      teacherId: teacherId,
+      limit: teacherLivesPageSize,
+    );
+
+    result.fold(
+      (error) => emit(state.copyWith(isLoading: false, error: error)),
+      (page) {
+        _teacherLivesCursor = page.next;
+        emit(state.copyWith(
+          isLoading: false,
+          liveSessions: page.items,
+          hasMoreLives: page.hasMore,
+        ));
       },
     );
+  }
+
+  /// الصفحة اللي بعدها من لايفات المدرس (10 كمان).
+  Future<void> loadMoreTeacherLiveSessions(String teacherId) async {
+    if (state.isLoadingMore || !state.hasMoreLives) return;
+    final cursor = _teacherLivesCursor;
+    if (cursor == null) return;
+
+    emit(state.copyWith(isLoadingMore: true, error: null));
+
+    final result = await repository.getTeacherLiveSessionsPage(
+      teacherId: teacherId,
+      cursor: cursor,
+      limit: teacherLivesPageSize,
+    );
+
+    result.fold(
+      (error) => emit(state.copyWith(isLoadingMore: false, error: error)),
+      (page) {
+        _teacherLivesCursor = page.next;
+        // بنضم بس اللي مش موجود: لو اتضاف لايف جديد وانت بتسكرول، الصفحة
+        // الجديدة ممكن ترجع عنصر شوفته قبل كده.
+        final seen = state.liveSessions.map((live) => live.id).toSet();
+        final merged = <LiveSessionModel>[
+          ...state.liveSessions,
+          ...page.items.where((live) => !seen.contains(live.id)),
+        ];
+        emit(state.copyWith(
+          isLoadingMore: false,
+          liveSessions: merged,
+          hasMoreLives: page.hasMore,
+        ));
+      },
+    );
+  }
+
+  /// بنبدّل عنصر واحد في القايمة بعد أي تعديل، من غير قراءة جديدة من فايربيز.
+  List<LiveSessionModel> _replaceLive(
+    String liveId,
+    LiveSessionModel Function(LiveSessionModel live) change,
+  ) {
+    return state.liveSessions
+        .map((live) => live.id == liveId ? change(live) : live)
+        .toList();
   }
 
   /// Load student's live sessions
@@ -129,6 +189,15 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
       (error) => emit(state.copyWith(isLoading: false, error: error)),
       (_) => emit(state.copyWith(
         isLoading: false,
+        // القايمة مبقتش stream، فبنحدّث الكارت نفسه بدل ما نقرا من جديد.
+        liveSessions: _replaceLive(
+          liveId,
+          (live) => live.copyWith(
+            status: LiveStatus.live,
+            startedAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        ),
         message: 'تم بدء الـ Live',
       )),
     );
@@ -144,6 +213,14 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
       (error) => emit(state.copyWith(isLoading: false, error: error)),
       (_) => emit(state.copyWith(
         isLoading: false,
+        liveSessions: _replaceLive(
+          liveId,
+          (live) => live.copyWith(
+            status: LiveStatus.ended,
+            endedAt: DateTime.now(),
+            updatedAt: DateTime.now(),
+          ),
+        ),
         message: 'تم إنهاء الـ Live',
       )),
     );
@@ -159,7 +236,60 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
       (error) => emit(state.copyWith(isLoading: false, error: error)),
       (_) => emit(state.copyWith(
         isLoading: false,
+        liveSessions: state.liveSessions
+            .where((live) => live.id != liveId)
+            .toList(),
         message: 'تم حذف الـ Live',
+      )),
+    );
+  }
+
+  /// تعديل بيانات لايف (العنوان / الوصف / الميعاد).
+  Future<void> updateLiveSession({
+    required String liveId,
+    required String title,
+    String? description,
+    DateTime? scheduledAt,
+    bool clearScheduledAt = false,
+  }) async {
+    emit(state.copyWith(isLoading: true, error: null));
+
+    final result = await repository.updateLiveSession(
+      liveId: liveId,
+      title: title,
+      description: description,
+      scheduledAt: scheduledAt,
+      clearScheduledAt: clearScheduledAt,
+    );
+
+    result.fold(
+      (error) => emit(state.copyWith(isLoading: false, error: error)),
+      (_) => emit(state.copyWith(
+        isLoading: false,
+        liveSessions: _replaceLive(
+          liveId,
+          (live) => LiveSessionModel(
+            id: live.id,
+            teacherId: live.teacherId,
+            teacherName: live.teacherName,
+            title: title,
+            description:
+                (description ?? '').trim().isEmpty ? null : description,
+            scheduledAt:
+                clearScheduledAt ? null : (scheduledAt ?? live.scheduledAt),
+            startedAt: live.startedAt,
+            endedAt: live.endedAt,
+            status: live.status,
+            roomName: live.roomName,
+            groupIds: live.groupIds,
+            raisedHands: live.raisedHands,
+            micPermissions: live.micPermissions,
+            viewerCount: live.viewerCount,
+            createdAt: live.createdAt,
+            updatedAt: DateTime.now(),
+          ),
+        ),
+        message: 'تم تعديل الـ Live',
       )),
     );
   }

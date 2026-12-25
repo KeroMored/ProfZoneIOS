@@ -3,6 +3,7 @@ import 'package:cloud_functions/cloud_functions.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../models/live_session_model.dart';
 import '../models/live_attendance_model.dart';
+import '../models/live_sessions_page.dart';
 
 abstract class LiveStreamingRemoteDataSource {
   /// Create a new live session
@@ -13,8 +14,22 @@ abstract class LiveStreamingRemoteDataSource {
     List<String> groupIds = const [],
   });
 
-  /// Get all live sessions for a teacher
-  Stream<List<LiveSessionModel>> getTeacherLiveSessions(String teacherId);
+  /// صفحة من لايفات المدرس (10 افتراضيًا) من الأحدث للأقدم، بكورسور
+  /// startAfter — مش offset، عشان مفيش قراءات مكررة ومفيش عناصر بتتخطى.
+  Future<LiveSessionsPage> getTeacherLiveSessionsPage({
+    required String teacherId,
+    LiveSessionsCursor? cursor,
+    int? limit,
+  });
+
+  /// تعديل بيانات لايف (العنوان / الوصف / الميعاد) — لصاحب اللايف بس.
+  Future<void> updateLiveSession({
+    required String liveId,
+    String? title,
+    String? description,
+    DateTime? scheduledAt,
+    bool? clearScheduledAt,
+  });
 
   /// Get all live sessions for a student (from their teachers)
   Stream<List<LiveSessionModel>> getStudentLiveSessions(String studentId);
@@ -101,15 +116,62 @@ class LiveStreamingRemoteDataSourceImpl
   }
 
   @override
-  Stream<List<LiveSessionModel>> getTeacherLiveSessions(String teacherId) {
-    return firestore
+  Future<LiveSessionsPage> getTeacherLiveSessionsPage({
+    required String teacherId,
+    LiveSessionsCursor? cursor,
+    int? limit,
+  }) async {
+    final pageSize = limit ?? 10;
+
+    // بنقرا صفحة واحدة بـ get() بدل snapshots(): قايمة اللايفات مش محتاجة
+    // تحديث لحظي، والـ listener على كل اللايفات كان بيقرا المجموعة كلها كل
+    // مرة ويفضل مفتوح. التحديث بقى بزرار أو بسحب القايمة.
+    var query = firestore
         .collection('lives')
         .where('teacherId', isEqualTo: teacherId)
         .orderBy('createdAt', descending: true)
-        .snapshots()
-        .map((snapshot) => snapshot.docs
-            .map((doc) => LiveSessionModel.fromFirestore(doc))
-            .toList());
+        .limit(pageSize);
+
+    if (cursor != null) {
+      query = query.startAfterDocument(cursor.document);
+    }
+
+    final snapshot = await query.get();
+    final items = snapshot.docs
+        .map((doc) => LiveSessionModel.fromFirestore(doc))
+        .toList();
+
+    return LiveSessionsPage(
+      items: items,
+      next: snapshot.docs.length < pageSize
+          ? null
+          : LiveSessionsCursor(snapshot.docs.last),
+    );
+  }
+
+  @override
+  Future<void> updateLiveSession({
+    required String liveId,
+    String? title,
+    String? description,
+    DateTime? scheduledAt,
+    bool? clearScheduledAt,
+  }) async {
+    final data = <String, dynamic>{
+      'updatedAt': FieldValue.serverTimestamp(),
+    };
+    if (title != null) data['title'] = title;
+    // الوصف الفاضي معناه إن المدرس مسحه، فبينزل null مش سترينج فاضي.
+    if (description != null) {
+      data['description'] = description.trim().isEmpty ? null : description;
+    }
+    if (clearScheduledAt == true) {
+      data['scheduledAt'] = null;
+    } else if (scheduledAt != null) {
+      data['scheduledAt'] = Timestamp.fromDate(scheduledAt);
+    }
+
+    await firestore.collection('lives').doc(liveId).update(data);
   }
 
   @override

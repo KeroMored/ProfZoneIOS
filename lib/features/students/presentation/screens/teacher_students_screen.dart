@@ -25,10 +25,16 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
   
   String _searchQuery = '';
 
+  /// الستريم بيتعمل مرة واحدة هنا. قبل كده كان بيتعمل جوه build، فكل
+  /// rebuild (كتابة في البحث، فتح شيت، تغيير حالة) كان بيلغي الـ listener
+  /// ويعمل واحد جديد على نفس الكويري.
+  late final Stream<QuerySnapshot> _studentsStream;
+
   @override
   void initState() {
     super.initState();
     // Removed the listener to prevent instant search
+    _studentsStream = _getStudentsStream();
   }
 
   @override
@@ -115,7 +121,7 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
         // Students List
         Expanded(
           child: StreamBuilder<QuerySnapshot>(
-            stream: _getStudentsStream(),
+            stream: _studentsStream,
             builder: (context, snapshot) {
               if (snapshot.hasError) {
                 return _buildErrorState(snapshot.error.toString());

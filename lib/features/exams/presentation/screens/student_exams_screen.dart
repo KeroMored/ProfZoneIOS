@@ -33,6 +33,23 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     with SingleTickerProviderStateMixin {
   late TabController _tabController;
 
+  /// تسليمات الطالب بتتقرا مرة واحدة وبتتعاد استخدامها في التابين. قبل كده
+  /// كان Future جديد بيتعمل جوه build، فكل rebuild كان بيعمل قراءة تانية.
+  Future<List<ExamSubmissionModel>>? _submissionsFuture;
+
+  Future<List<ExamSubmissionModel>> _submissions() {
+    return _submissionsFuture ??= context
+        .read<ExamsCubit>()
+        .repository
+        .getStudentSubmissions(widget.studentId)
+        .then(
+          (result) => result.fold(
+            (_) => <ExamSubmissionModel>[],
+            (submissions) => submissions,
+          ),
+        );
+  }
+
   @override
   void initState() {
     super.initState();
@@ -46,6 +63,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
 
   void _loadExams() {
     if (mounted) {
+      _submissionsFuture = null;
       context.read<ExamsCubit>().loadStudentExams(
             studentId: widget.studentId,
             groupIds: widget.studentGroupIds,
@@ -194,12 +212,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return RefreshIndicator(
       onRefresh: () async => _loadExams(),
       child: FutureBuilder<List<ExamSubmissionModel>>(
-        future: context.read<ExamsCubit>().repository.getStudentSubmissions(widget.studentId).then(
-          (result) => result.fold(
-            (_) => <ExamSubmissionModel>[],
-            (submissions) => submissions,
-          ),
-        ),
+        future: _submissions(),
         builder: (context, snapshot) {
           final submissions = snapshot.data ?? [];
           final submissionsMap = {for (var s in submissions) s.examId: s};
@@ -274,12 +287,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return RefreshIndicator(
       onRefresh: () async => _loadExams(),
       child: FutureBuilder<List<ExamSubmissionModel>>(
-        future: context.read<ExamsCubit>().repository.getStudentSubmissions(widget.studentId).then(
-          (result) => result.fold(
-            (_) => <ExamSubmissionModel>[],
-            (submissions) => submissions,
-          ),
-        ),
+        future: _submissions(),
         builder: (context, snapshot) {
           final submissions = snapshot.data ?? [];
           final submissionsMap = {for (var s in submissions) s.examId: s};

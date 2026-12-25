@@ -20,17 +20,45 @@ class TeacherLivesScreen extends StatefulWidget {
 }
 
 class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
+  /// بنجيب 10 لايفات في المرة، وأول ما نوصل لآخر القايمة بنجيب الـ10 اللي بعدهم.
+  final ScrollController _scrollController = ScrollController();
+  String? _teacherId;
+
   @override
   void initState() {
     super.initState();
+    _teacherId = FirebaseAuth.instance.currentUser?.uid;
+    _scrollController.addListener(_onScroll);
     _loadLives();
   }
 
-  void _loadLives() {
-    final teacherId = FirebaseAuth.instance.currentUser?.uid;
-    if (teacherId != null) {
-      context.read<LiveStreamingCubit>().loadTeacherLiveSessions(teacherId);
+  @override
+  void dispose() {
+    _scrollController.removeListener(_onScroll);
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _onScroll() {
+    if (!_scrollController.hasClients) return;
+    final position = _scrollController.position;
+    // قبل آخر 300 بكسل بنطلب الصفحة اللي بعدها بدري شوية عشان السكرول ما يعلّقش
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadMore();
     }
+  }
+
+  void _loadLives() {
+    final teacherId = _teacherId ?? FirebaseAuth.instance.currentUser?.uid;
+    if (teacherId == null) return;
+    _teacherId = teacherId;
+    context.read<LiveStreamingCubit>().loadTeacherLiveSessions(teacherId);
+  }
+
+  void _loadMore() {
+    final teacherId = _teacherId;
+    if (teacherId == null) return;
+    context.read<LiveStreamingCubit>().loadMoreTeacherLiveSessions(teacherId);
   }
 
   @override
@@ -71,13 +99,34 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
             return _buildEmptyState();
           }
 
+          final lives = state.liveSessions;
+          // آخر عنصر في القايمة بيبقى مؤشر تحميل طالما فيه صفحة جاية
+          final showLoader = state.hasMoreLives;
+
           return RefreshIndicator(
-            onRefresh: () async => _loadLives(),
+            onRefresh: () async {
+              _loadLives();
+              // بنستنى لحظة عشان المؤشر ما يختفيش قبل ما الصفحة توصل
+              await Future<void>.delayed(const Duration(milliseconds: 500));
+            },
             child: ListView.builder(
+              controller: _scrollController,
               padding: EdgeInsets.all(context.w(4)),
-              itemCount: state.liveSessions.length,
+              itemCount: lives.length + (showLoader ? 1 : 0),
               itemBuilder: (context, index) {
-                final live = state.liveSessions[index];
+                if (index >= lives.length) {
+                  return Padding(
+                    padding: EdgeInsets.symmetric(vertical: context.h(2)),
+                    child: const Center(
+                      child: SizedBox(
+                        width: 22,
+                        height: 22,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    ),
+                  );
+                }
+                final live = lives[index];
                 return _buildLiveCard(context, live);
               },
             ),
@@ -137,7 +186,7 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
       ),
       child: InkWell(
         onTap: () => _handleLiveTap(context, live),
-        onLongPress: () => _confirmDeleteLive(context, live),
+        onLongPress: () => _showLiveActions(context, live),
         borderRadius: BorderRadius.circular(12),
         child: Padding(
           padding: EdgeInsets.all(context.w(4)),
@@ -356,7 +405,11 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
         ],
         child: const CreateLiveScreen(),
       ),
-    );
+    ).then((_) {
+      // القايمة مبقتش stream، فاللايف الجديد مش هيظهر لوحده: بنجيب أول صفحة
+      // تاني بعد ما شيت الإنشاء يتقفل (10 قراءات مرة واحدة، مش مع كل بناء).
+      if (mounted) _loadLives();
+    });
   }
 
   /// الضغط المطوّل على كارت اللايف بيفتح تأكيد الحذف — لصاحب اللايف بس.
@@ -395,17 +448,282 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
 
     if (confirmed != true || !mounted) return;
 
-    final cubit = context.read<LiveStreamingCubit>();
-    await cubit.deleteLiveSession(live.id);
-    if (!mounted) return;
+    // الرسالة (نجاح أو خطأ) بتظهر من الـ listener اللي فوق، مش من هنا.
+    await context.read<LiveStreamingCubit>().deleteLiveSession(live.id);
+  }
 
-    final error = cubit.state.error;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(
-        content: Text(error ?? 'تم حذف الـ Live'),
-        backgroundColor: error == null ? null : Colors.red,
+  /// الضغط المطوّل بيفتح قايمة صغيرة: تعديل أو حذف — لصاحب الـ Live بس.
+  Future<void> _showLiveActions(
+    BuildContext context,
+    LiveSessionModel live,
+  ) async {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null || live.teacherId != uid) {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('التعديل والحذف لصاحب الـ Live بس')),
+      );
+      return;
+    }
+
+    final action = await showModalBottomSheet<String>(
+      context: context,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => Container(
+        decoration: const BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+        ),
+        padding: EdgeInsets.only(
+          top: context.h(1.5),
+          bottom: MediaQuery.of(sheetContext).padding.bottom + context.h(2),
+          left: context.w(4),
+          right: context.w(4),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 42,
+              height: 4,
+              decoration: BoxDecoration(
+                color: Colors.grey[300],
+                borderRadius: BorderRadius.circular(4),
+              ),
+            ),
+            SizedBox(height: context.h(2)),
+            ListTile(
+              leading: const Icon(Icons.edit_outlined),
+              title: const Text('تعديل الـ Live'),
+              subtitle: const Text('العنوان، الوصف، وموعد البدء'),
+              onTap: () => Navigator.pop(sheetContext, 'edit'),
+            ),
+            ListTile(
+              leading: const Icon(Icons.delete_outline, color: Colors.red),
+              title: const Text(
+                'حذف الـ Live',
+                style: TextStyle(color: Colors.red),
+              ),
+              subtitle: const Text('بيتحذف نهائيًا مع سجلات الحضور'),
+              onTap: () => Navigator.pop(sheetContext, 'delete'),
+            ),
+          ],
+        ),
       ),
     );
+
+    if (!mounted || action == null) return;
+    if (action == 'edit') {
+      await _showEditLiveSheet(context, live);
+    } else if (action == 'delete') {
+      await _confirmDeleteLive(context, live);
+    }
+  }
+
+  /// تعديل بيانات اللايف. الطالب بيشوف الميعاد الجديد على طول لأن شاشته
+  /// بتقرا نفس المستند من فايربيز.
+  Future<void> _showEditLiveSheet(
+    BuildContext context,
+    LiveSessionModel live,
+  ) async {
+    final titleController = TextEditingController(text: live.title);
+    final descriptionController =
+        TextEditingController(text: live.description ?? '');
+    DateTime? scheduledAt = live.scheduledAt;
+    bool isSaving = false;
+
+    await showModalBottomSheet<void>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => StatefulBuilder(
+        builder: (sheetContext, setSheetState) {
+          Future<void> pickScheduledAt() async {
+            final now = DateTime.now();
+            final initial = scheduledAt ?? now.add(const Duration(hours: 1));
+            final date = await showDatePicker(
+              context: sheetContext,
+              initialDate: initial.isBefore(now) ? now : initial,
+              firstDate: DateTime(now.year - 1, now.month, now.day),
+              lastDate: now.add(const Duration(days: 365)),
+              builder: (pickerContext, child) => Theme(
+                data: Theme.of(pickerContext).copyWith(
+                  colorScheme: ColorScheme.light(primary: AppColors.primary),
+                ),
+                child: child!,
+              ),
+            );
+            if (date == null) return;
+
+            final time = await showTimePicker(
+              context: sheetContext,
+              initialTime: TimeOfDay.fromDateTime(initial),
+              builder: (pickerContext, child) => Theme(
+                data: Theme.of(pickerContext).copyWith(
+                  colorScheme: ColorScheme.light(primary: AppColors.primary),
+                ),
+                child: child!,
+              ),
+            );
+            if (time == null) return;
+
+            setSheetState(() {
+              scheduledAt = DateTime(
+                date.year,
+                date.month,
+                date.day,
+                time.hour,
+                time.minute,
+              );
+            });
+          }
+
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+            ),
+            child: Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+              ),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.w(4),
+                vertical: context.h(2),
+              ),
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'تعديل الـ Live',
+                      style: TextStyle(
+                        fontSize: context.sp(16),
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    SizedBox(height: context.h(2)),
+                    TextField(
+                      controller: titleController,
+                      decoration: const InputDecoration(
+                        labelText: 'العنوان',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    SizedBox(height: context.h(1.5)),
+                    TextField(
+                      controller: descriptionController,
+                      maxLines: 3,
+                      decoration: const InputDecoration(
+                        labelText: 'الوصف',
+                        border: OutlineInputBorder(),
+                      ),
+                    ),
+                    SizedBox(height: context.h(1.5)),
+                    InkWell(
+                      onTap: pickScheduledAt,
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.w(3),
+                          vertical: context.h(1.5),
+                        ),
+                        decoration: BoxDecoration(
+                          border: Border.all(color: Colors.grey[400]!),
+                          borderRadius: BorderRadius.circular(8),
+                        ),
+                        child: Row(
+                          children: [
+                            Icon(Icons.schedule, color: AppColors.primary),
+                            SizedBox(width: context.w(3)),
+                            Expanded(
+                              child: Text(
+                                scheduledAt != null
+                                    ? 'الموعد: ${_formatFullDate(scheduledAt!)}'
+                                    : 'الموعد: مش محدد',
+                                style: TextStyle(fontSize: context.sp(14)),
+                              ),
+                            ),
+                            if (scheduledAt != null)
+                              IconButton(
+                                icon: const Icon(Icons.close, size: 20),
+                                onPressed: () =>
+                                    setSheetState(() => scheduledAt = null),
+                              ),
+                          ],
+                        ),
+                      ),
+                    ),
+                    SizedBox(height: context.h(2)),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton(
+                        onPressed: isSaving
+                            ? null
+                            : () async {
+                                final title = titleController.text.trim();
+                                if (title.isEmpty) {
+                                  ScaffoldMessenger.of(sheetContext)
+                                      .showSnackBar(
+                                    const SnackBar(
+                                      content: Text('اكتب عنوان الـ Live'),
+                                    ),
+                                  );
+                                  return;
+                                }
+                                setSheetState(() => isSaving = true);
+                                final description =
+                                    descriptionController.text.trim();
+                                await context
+                                    .read<LiveStreamingCubit>()
+                                    .updateLiveSession(
+                                      liveId: live.id,
+                                      title: title,
+                                      description: description,
+                                      scheduledAt: scheduledAt,
+                                      clearScheduledAt: scheduledAt == null,
+                                    );
+                                if (!mounted) return;
+                                if (Navigator.canPop(sheetContext)) {
+                                  Navigator.pop(sheetContext);
+                                }
+                              },
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: AppColors.primary,
+                          foregroundColor: Colors.white,
+                          padding: EdgeInsets.symmetric(
+                            vertical: context.h(1.8),
+                          ),
+                        ),
+                        child: isSaving
+                            ? const SizedBox(
+                                width: 20,
+                                height: 20,
+                                child:
+                                    CircularProgressIndicator(strokeWidth: 2),
+                              )
+                            : const Text('حفظ التعديل'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+        },
+      ),
+    );
+
+    titleController.dispose();
+    descriptionController.dispose();
+  }
+
+  String _formatFullDate(DateTime dateTime) {
+    final hour = dateTime.hour;
+    final minute = dateTime.minute.toString().padLeft(2, '0');
+    final period = hour >= 12 ? 'م' : 'ص';
+    final displayHour = hour > 12 ? hour - 12 : (hour == 0 ? 12 : hour);
+    return '${dateTime.day}/${dateTime.month}/${dateTime.year} - '
+        '$displayHour:$minute $period';
   }
 
   void _handleLiveTap(BuildContext context, LiveSessionModel live) {

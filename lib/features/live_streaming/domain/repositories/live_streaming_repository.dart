@@ -1,6 +1,7 @@
 import 'package:dartz/dartz.dart';
 import '../../data/models/live_session_model.dart';
 import '../../data/models/live_attendance_model.dart';
+import '../../data/models/live_sessions_page.dart';
 
 abstract class LiveStreamingRepository {
   /// Create a new live session
@@ -11,9 +12,21 @@ abstract class LiveStreamingRepository {
     List<String> groupIds = const [],
   });
 
-  /// Get all live sessions for a teacher
-  Stream<Either<String, List<LiveSessionModel>>> getTeacherLiveSessions(
-      String teacherId);
+  /// صفحة من لايفات المدرس (10 افتراضيًا)
+  Future<Either<String, LiveSessionsPage>> getTeacherLiveSessionsPage({
+    required String teacherId,
+    LiveSessionsCursor? cursor,
+    int? limit,
+  });
+
+  /// تعديل بيانات لايف
+  Future<Either<String, void>> updateLiveSession({
+    required String liveId,
+    String? title,
+    String? description,
+    DateTime? scheduledAt,
+    bool? clearScheduledAt,
+  });
 
   /// Get all live sessions for a student
   Stream<Either<String, List<LiveSessionModel>>> getStudentLiveSessions(

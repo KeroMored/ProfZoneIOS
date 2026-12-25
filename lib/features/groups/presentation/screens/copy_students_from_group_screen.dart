@@ -26,6 +26,23 @@ class _CopyStudentsFromGroupScreenState
   final Set<String> _selectedStudents = {};
   bool _isLoading = false;
 
+  /// كاش بيانات الطلاب: _loadStudentsData بتعمل قراية لكل طالب، وكانت
+  /// بتتنادى من جوه build فبتعيد القراءة كل مرة الشاشة بتتبني. دلوقتي
+  /// بتتحسب مرة واحدة لكل مجموعة، وبتتصلح لما عدد الطلاب يتغير.
+  Future<List<Map<String, dynamic>>>? _studentsFuture;
+  String? _studentsFutureKey;
+
+  Future<List<Map<String, dynamic>>> _studentsFor(
+    List<QueryDocumentSnapshot> linkDocs,
+  ) {
+    final key = '${_selectedGroupId ?? ''}:${linkDocs.length}';
+    if (_studentsFuture == null || _studentsFutureKey != key) {
+      _studentsFutureKey = key;
+      _studentsFuture = _loadStudentsData(linkDocs);
+    }
+    return _studentsFuture!;
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -380,7 +397,7 @@ class _CopyStudentsFromGroupScreenState
             }
 
             return FutureBuilder<List<Map<String, dynamic>>>(
-              future: _loadStudentsData(snapshot.data!.docs),
+              future: _studentsFor(snapshot.data!.docs),
               builder: (context, studentsSnapshot) {
                 if (!studentsSnapshot.hasData) {
                   return const SizedBox.shrink();
@@ -459,7 +476,7 @@ class _CopyStudentsFromGroupScreenState
               }
 
               return FutureBuilder<List<Map<String, dynamic>>>(
-                future: _loadStudentsData(snapshot.data!.docs),
+                future: _studentsFor(snapshot.data!.docs),
                 builder: (context, studentsSnapshot) {
                   if (!studentsSnapshot.hasData) {
                     return const Center(child: CircularProgressIndicator());

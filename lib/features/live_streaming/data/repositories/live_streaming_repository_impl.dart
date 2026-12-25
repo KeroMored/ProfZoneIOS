@@ -3,6 +3,7 @@ import '../../domain/repositories/live_streaming_repository.dart';
 import '../datasources/live_streaming_remote_datasource.dart';
 import '../models/live_session_model.dart';
 import '../models/live_attendance_model.dart';
+import '../models/live_sessions_page.dart';
 
 class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
   final LiveStreamingRemoteDataSource remoteDataSource;
@@ -30,16 +31,42 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
   }
 
   @override
-  Stream<Either<String, List<LiveSessionModel>>> getTeacherLiveSessions(
-      String teacherId) {
+  Future<Either<String, LiveSessionsPage>> getTeacherLiveSessionsPage({
+    required String teacherId,
+    LiveSessionsCursor? cursor,
+    int? limit,
+  }) async {
     try {
-      return remoteDataSource
-          .getTeacherLiveSessions(teacherId)
-          .map<Either<String, List<LiveSessionModel>>>(
-              (sessions) => Right(sessions))
-          .handleError((error) => Left(error.toString()));
+      final page = await remoteDataSource.getTeacherLiveSessionsPage(
+        teacherId: teacherId,
+        cursor: cursor,
+        limit: limit,
+      );
+      return Right(page);
     } catch (e) {
-      return Stream.value(Left(e.toString()));
+      return Left(e.toString());
+    }
+  }
+
+  @override
+  Future<Either<String, void>> updateLiveSession({
+    required String liveId,
+    String? title,
+    String? description,
+    DateTime? scheduledAt,
+    bool? clearScheduledAt,
+  }) async {
+    try {
+      await remoteDataSource.updateLiveSession(
+        liveId: liveId,
+        title: title,
+        description: description,
+        scheduledAt: scheduledAt,
+        clearScheduledAt: clearScheduledAt,
+      );
+      return const Right(null);
+    } catch (e) {
+      return Left(e.toString());
     }
   }
 
