@@ -35,7 +35,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   LiveSessionModel? _liveSession;
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
-  String _qualityChoice = 'auto';
+  /// 'high' = 720p (أعلى طبقة المدرس بينشرها) / 'medium' = 480p / 'low' = 360p
+  String _qualityChoice = 'high';
   String? _myName;
   DateTime? _sessionStartedAt;
   bool _attendanceRecorded = false;
@@ -119,8 +120,16 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
   Future<void> _connectToRoom(String url, String token) async {
     try {
+      // adaptiveStream: false مقصود ومهم.
+      // لما بيكون شغال، التطبيق بيبعت للـ SFU مقاس الفيديو اللي على الشاشة
+      // (بالبكسل المنطقي، يعني أصغر من مقاس الشاشة الحقيقي)، والـ SFU بيسيب
+      // اختيار الجودة اللي الطالب عمله وبيختار الطبقة من المقاس ده. النتيجة:
+      // الطالب يختار 720p ويفضل واخد طبقة أقل — الجودة مش بتتغير خالص.
+      // قافلينه عشان اختيار الطالب هو اللي يحدد الطبقة، والتقليل وقت ضعف النت
+      // بيحصل برضه من الـ SFU (stream allocator) لوحده من غير adaptiveStream.
+      // dynacast: true عشان المدرس ما يرفعش طبقة محدش بيشوفها.
       _room = Room(
-        roomOptions: const RoomOptions(adaptiveStream: true, dynacast: true),
+        roomOptions: const RoomOptions(adaptiveStream: false, dynacast: true),
       );
 
       await _room!.connect(url, token);
@@ -157,6 +166,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     setState(() {
       _teacherParticipant = participant;
     });
+    unawaited(_reapplySelectedQuality());
 
     participant.addListener(() {
       if (mounted) {
@@ -172,6 +182,10 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     if (_teacherParticipant == null && _room!.remoteParticipants.isNotEmpty) {
       _setupParticipant(_room!.remoteParticipants.values.first);
     }
+
+    // المشاركة ممكن تتغيّر (كاميرا ← مشاركة شاشة، أو إعادة اتصال)، فبنطبّق
+    // الجودة المختارة على اللي معروض دلوقتي.
+    unawaited(_reapplySelectedQuality());
 
     setState(() {});
   }
@@ -737,11 +751,25 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     return track is RemoteVideoTrack ? track : null;
   }
 
-  /// LiveKit عنده 3 مستويات بس (LOW / MEDIUM / HIGH). «تلقائي» معناها إننا
-  /// بنسيب الـ adaptiveStream يختار أفضل طبقة متاحة، وده نفس مستوى HIGH.
+  /// LiveKit عنده 3 مستويات بس: LOW = 360p، MEDIUM = 480p، HIGH = 720p
+  /// (أعلى طبقة المدرس بينشرها). الاختيار بيتبعت للـ SFU كـ quality، وطول ما
+  /// adaptiveStream مقفول مفيش حاجة بتلغيه، فاللي الطالب بيختاره هو اللي بيوصل.
+  VideoQuality get _selectedQuality {
+    switch (_qualityChoice) {
+      case 'medium':
+        return VideoQuality.MEDIUM;
+      case 'low':
+        return VideoQuality.LOW;
+      default:
+        return VideoQuality.HIGH;
+    }
+  }
+
   Future<void> _applyVideoQuality(VideoQuality quality) async {
     final publication = _preferredVideoPublication();
     if (publication == null) return;
+    // الـ SDK بيرجع من غير ما يبعت حاجة لو المطلوب هو نفس الجودة الحالية.
+    if (publication.videoQuality == quality) return;
     try {
       await publication.setVideoQuality(quality);
     } catch (e) {
@@ -758,14 +786,27 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
   String get _qualityLabel {
     switch (_qualityChoice) {
-      case '720':
-        return '720p';
-      case '480':
+      case 'medium':
         return '480p';
-      case '360':
+      case 'low':
         return '360p';
       default:
-        return 'تلقائي';
+        return '720p';
+    }
+  }
+
+  /// لو الطالب اختار جودة قبل ما فيديو المدرس يوصل، أو بعد إعادة اتصال، أو لما
+  /// المدرس يتحوّل من الكاميرا لمشاركة الشاشة، بنعيد نطبّق اختياره على المشاركة
+  /// الجديدة. من غير كده الاختيار يفضل مجرد شكل في الواجهة.
+  Future<void> _reapplySelectedQuality() async {
+    final publication = _preferredVideoPublication();
+    if (publication == null) return;
+    final wanted = _selectedQuality;
+    if (publication.videoQuality == wanted) return;
+    try {
+      await publication.setVideoQuality(wanted);
+    } catch (_) {
+      // مش مشكلة: الطالب يقدر يختار تاني من القايمة.
     }
   }
 
@@ -814,44 +855,35 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
             ),
             const SizedBox(height: 4),
             const Text(
-              '«تلقائي» بتخلي التطبيق يختار أحسن جودة على حسب النت',
+              '720p هي أعلى جودة المدرس بيبعتها، والباقي أخف على النت',
               style: TextStyle(color: Colors.white38, fontSize: 11.5),
             ),
             const SizedBox(height: 12),
             _QualityTile(
-              label: 'تلقائي',
-              subtitle: 'التطبيق يختار أحسن جودة على حسب النت',
-              selected: _qualityChoice == 'auto',
+              label: '720p — أعلى جودة',
+              subtitle: 'أوضح قراية للورق والكتابة',
+              selected: _qualityChoice == 'high',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('auto', VideoQuality.HIGH);
-              },
-            ),
-            _QualityTile(
-              label: '720p',
-              subtitle: 'أعلى جودة — أوضح قراية للورق',
-              selected: _qualityChoice == '720',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _chooseQuality('720', VideoQuality.HIGH);
+                _chooseQuality('high', VideoQuality.HIGH);
               },
             ),
             _QualityTile(
               label: '480p',
               subtitle: 'متوسطة — توازن بين الوضوح والنت',
-              selected: _qualityChoice == '480',
+              selected: _qualityChoice == 'medium',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('480', VideoQuality.MEDIUM);
+                _chooseQuality('medium', VideoQuality.MEDIUM);
               },
             ),
             _QualityTile(
               label: '360p',
               subtitle: 'أخف على النت — لو الصورة بتقطّع',
-              selected: _qualityChoice == '360',
+              selected: _qualityChoice == 'low',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('360', VideoQuality.LOW);
+                _chooseQuality('low', VideoQuality.LOW);
               },
             ),
           ],

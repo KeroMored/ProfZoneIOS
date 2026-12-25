@@ -34,32 +34,35 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
-  /// كاميرا المدرس: 720p ب20 فريم. الـ20 فريم كفاية لورقة/سبورة
-  /// وبيريّح الإنكودر والرفع، والـ bitrate نزل من 2.5 لـ 1.3 ميجا.
+  /// كاميرا المدرس: 720p ب15 فريم. الـ15 كفاية لورقة/سبورة، والوضوح أهم من
+  /// السلاسة لما الطالب بيقرا كتابة بإيد — فبندفع في الـbitrate (1.5 ميجا)
+  /// وناخد من الفريمات.
   static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
     cameraPosition: CameraPosition.back,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
+      encoding: VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 15),
     ),
   );
 
-  /// simulcast: بنبعت 3 طبقات، فالطالب الضعيف ياخد طبقة أخف من غير ما
-  /// الجودة تنزل على الكل.
+  /// simulcast: 3 طبقات بمقاسات مختلفة، والطالب بيختار بينها من التطبيق
+  /// (360p / 480p / 720p). مجموع الرفع = 1500 + 450 + 200 ≈ 2.15 ميجا،
+  /// والـ dynacast بيقفل أي طبقة محدش بيشوفها.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
-    // لو النت ضعف، الأحسن نسيب الفريمات تنزل شوية بدل ما الصورة تتجمد
-    degradationPreference: DegradationPreference.maintainFramerate,
-    // طبقتين تحت الـ720p: 360p و 480p — دول اللي الطالب بيختار بينهم
-    // مجموع الرفع = 1300 + 600 + 300 ≈ 2.2 ميجا
+    videoEncoding: VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 15),
+    // لو النت ضعف: نخسر فريمات مش دقة. maintainFramerate كان بيحافظ على
+    // الفريمات ويبوّظ الوضوح، فالكتابة على الورق تبقى مش مقروءة.
+    degradationPreference: DegradationPreference.maintainResolution,
+    // طبقتين تحت الـ720p: 480p و 360p — دول اللي الطالب بيختار بينهم
     videoSimulcastLayers: [
       VideoParameters(
         dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 300 * 1000, maxFramerate: 15),
+        encoding: VideoEncoding(maxBitrate: 200 * 1000, maxFramerate: 12),
       ),
       VideoParameters(
         dimensions: VideoDimensions(854, 480),
-        encoding: VideoEncoding(maxBitrate: 600 * 1000, maxFramerate: 15),
+        encoding: VideoEncoding(maxBitrate: 450 * 1000, maxFramerate: 12),
       ),
     ],
   );
