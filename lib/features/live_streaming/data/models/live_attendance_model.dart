@@ -4,6 +4,9 @@ import 'package:equatable/equatable.dart';
 class LiveAttendanceModel extends Equatable {
   final String studentId;
   final String liveId;
+
+  /// الاسم اللي الطالب بيكتبه بنفسه وقت الحضور (لو موجود)
+  final String? studentName;
   final DateTime? joinedAt;
   final DateTime? leftAt;
   final int totalMinutes;
@@ -12,6 +15,7 @@ class LiveAttendanceModel extends Equatable {
   const LiveAttendanceModel({
     required this.studentId,
     required this.liveId,
+    this.studentName,
     this.joinedAt,
     this.leftAt,
     this.totalMinutes = 0,
@@ -25,6 +29,7 @@ class LiveAttendanceModel extends Equatable {
     return LiveAttendanceModel(
       studentId: doc.id,
       liveId: liveId,
+      studentName: (data['name'] as String?)?.trim(),
       joinedAt: data['joinedAt'] != null
           ? (data['joinedAt'] as Timestamp).toDate()
           : null,
@@ -52,6 +57,7 @@ class LiveAttendanceModel extends Equatable {
   List<Object?> get props => [
         studentId,
         liveId,
+        studentName,
         joinedAt,
         leftAt,
         totalMinutes,

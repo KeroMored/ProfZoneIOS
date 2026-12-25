@@ -94,8 +94,20 @@ service cloud.firestore {
         allow read: if request.auth != null && 
                     (request.auth.uid == get(/databases/$(database)/documents/lives/$(liveId)).data.teacherId ||
                      request.auth.uid == studentId);
-        // الكتابة عن طريق Cloud Functions بس
-        allow write: if false;
+
+        // الطالب بيسجّل حضوره بنفسه (دخول/خروج) — الحقول دي بس
+        allow create: if request.auth != null &&
+                      request.auth.uid == studentId &&
+                      request.resource.data.keys().hasOnly(
+                        ['joinedAt', 'joins', 'totalMinutes', 'leftAt', 'name', 'updatedAt']);
+
+        allow update: if request.auth != null &&
+                      request.auth.uid == studentId &&
+                      request.resource.data.diff(resource.data).affectedKeys()
+                        .hasOnly(['joinedAt', 'joins', 'totalMinutes', 'leftAt', 'name', 'updatedAt']);
+
+        // مفيش حذف — لا للطالب ولا للمدرس
+        allow delete: if false;
       }
     }
   }

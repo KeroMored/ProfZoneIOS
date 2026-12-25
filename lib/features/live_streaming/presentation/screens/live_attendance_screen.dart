@@ -141,6 +141,16 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
 
   // ==================== الأسماء ====================
 
+  /// الاسم اللي الطالب كتبه بنفسه في مستند الحضور أسرع وأدق،
+  /// وبعده بنجرّب users.
+  Future<String> _nameFor(LiveAttendanceModel item) {
+    final reported = item.studentName?.trim();
+    if (reported != null && reported.isNotEmpty) {
+      return Future.value(reported);
+    }
+    return _studentName(item.studentId);
+  }
+
   Future<String> _studentName(String uid) {
     final cached = _nameCache[uid];
     if (cached != null) return Future.value(cached);
@@ -569,7 +579,7 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
           SizedBox(width: context.w(3)),
           Expanded(
             child: FutureBuilder<String>(
-              future: _studentName(item.studentId),
+              future: _nameFor(item),
               builder: (context, snapshot) {
                 final name = snapshot.data ?? '...';
                 return Column(

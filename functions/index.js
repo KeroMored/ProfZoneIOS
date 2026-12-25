@@ -880,17 +880,13 @@ async function handleParticipantJoined(event) {
 
     const attendanceDoc = await attendanceRef.get();
 
+    // التطبيق نفسه بيسجّل الحضور (join/leave + تراكم الدقايق)، فالفانكشن
+    // بتعمل المستند بس لو مش موجود — عشان مايحصلش عدّ مزدوج.
     if (!attendanceDoc.exists) {
-      // First join
       await attendanceRef.set({
         joinedAt: admin.firestore.FieldValue.serverTimestamp(),
         joins: [admin.firestore.FieldValue.serverTimestamp()],
         totalMinutes: 0,
-      });
-    } else {
-      // Rejoined
-      await attendanceRef.update({
-        joins: admin.firestore.FieldValue.arrayUnion(admin.firestore.FieldValue.serverTimestamp()),
       });
     }
 
@@ -931,17 +927,21 @@ async function handleParticipantLeft(event) {
     if (attendanceDoc.exists) {
       const data = attendanceDoc.data();
       const joinedAt = data.joinedAt?.toDate();
-      
-      if (joinedAt) {
-        const leftAt = new Date();
-        const durationMinutes = Math.floor((leftAt - joinedAt) / 60000);
+      const alreadyClosed = data.leftAt != null || (data.totalMinutes || 0) > 0;
+
+      // لو التطبيق سجّل الجلسة بالفعل (leftAt أو دقايق متجمّعة) مش بنلمسها.
+      if (joinedAt && !alreadyClosed) {
+        const durationMinutes = Math.max(
+          0,
+          Math.floor((Date.now() - joinedAt.getTime()) / 60000)
+        );
 
         await attendanceRef.update({
           leftAt: admin.firestore.FieldValue.serverTimestamp(),
-          totalMinutes: admin.firestore.FieldValue.increment(durationMinutes),
+          totalMinutes: durationMinutes,
         });
 
-        console.log(`✅ [LEAVE] Duration: ${durationMinutes} minutes`);
+        console.log(`✅ [LEAVE] Duration (fallback): ${durationMinutes} minutes`);
       }
     }
 

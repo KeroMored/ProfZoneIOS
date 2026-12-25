@@ -12,6 +12,7 @@ import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../data/models/live_session_model.dart';
 import '../cubit/live_streaming_cubit.dart';
+import 'live_attendance_screen.dart';
 
 /// غرفة البث بتاعة المدرس.
 ///
@@ -38,7 +39,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     cameraPosition: CameraPosition.back,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 1700 * 1000, maxFramerate: 30),
+      encoding: VideoEncoding(maxBitrate: 2500 * 1000, maxFramerate: 30),
     ),
   );
 
@@ -46,14 +47,15 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   /// الجودة تنزل على الكل.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
+    // طبقتين تحت الـ720p: 360p و 480p — دول اللي الطالب بيختار بينهم
     videoSimulcastLayers: [
       VideoParameters(
-        dimensions: VideoDimensions(320, 180),
-        encoding: VideoEncoding(maxBitrate: 150 * 1000, maxFramerate: 15),
+        dimensions: VideoDimensions(640, 360),
+        encoding: VideoEncoding(maxBitrate: 450 * 1000, maxFramerate: 20),
       ),
       VideoParameters(
-        dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 600 * 1000, maxFramerate: 24),
+        dimensions: VideoDimensions(854, 480),
+        encoding: VideoEncoding(maxBitrate: 900 * 1000, maxFramerate: 24),
       ),
     ],
   );
@@ -69,7 +71,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   String? _connectionError;
 
   /// ساعة بتتحرك كل ثانية — الواجهة والمنيو بيقروا منها.
-  final ValueNotifier<DateTime> _clock = ValueNotifier<DateTime>(DateTime.now());
+  final ValueNotifier<DateTime> _clock =
+      ValueNotifier<DateTime>(DateTime.now());
   Timer? _ticker;
   DateTime? _liveStartedAt;
   DateTime _openedAt = DateTime.now();
@@ -221,7 +224,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     if (text.contains('not-found')) {
       return 'البث مش موجود';
     }
-    if (text.contains('SocketException') || text.contains('Failed host lookup')) {
+    if (text.contains('SocketException') ||
+        text.contains('Failed host lookup')) {
       return 'مفيش اتصال بالإنترنت';
     }
     return text.replaceFirst('Exception: ', '');
@@ -430,7 +434,9 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         },
         child: _isConnecting
             ? _buildConnecting()
-            : (_connectionError != null ? _buildConnectionError() : _buildRoom()),
+            : (_connectionError != null
+                ? _buildConnectionError()
+                : _buildRoom()),
       ),
     );
   }
@@ -538,7 +544,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          const Icon(Icons.videocam_off_rounded, color: Colors.white24, size: 72),
+          const Icon(Icons.videocam_off_rounded,
+              color: Colors.white24, size: 72),
           const SizedBox(height: 12),
           Text(
             _isCameraOn ? 'جاري تشغيل الكاميرا...' : 'الكاميرا مقفولة',
@@ -631,29 +638,34 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
               ),
             ),
             const Spacer(),
-            // عدد المشاهدين
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: Colors.black.withValues(alpha: 0.45),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white24),
-              ),
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(Icons.remove_red_eye_outlined,
-                      color: Colors.white, size: 14),
-                  const SizedBox(width: 5),
-                  Text(
-                    '${_room?.remoteParticipants.length ?? 0}',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: context.sp(12),
-                      fontWeight: FontWeight.w600,
+            // عدد المشاهدين — بالضغط بيفتح الحضور
+            GestureDetector(
+              onTap: _openAttendance,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                decoration: BoxDecoration(
+                  color: Colors.black.withValues(alpha: 0.45),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(color: Colors.white24),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.remove_red_eye_outlined,
+                        color: Colors.white, size: 14),
+                    const SizedBox(width: 5),
+                    Text(
+                      '${_room?.remoteParticipants.length ?? 0}',
+                      style: TextStyle(
+                        color: Colors.white,
+                        fontSize: context.sp(12),
+                        fontWeight: FontWeight.w600,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
             ),
             const SizedBox(width: 8),
@@ -697,9 +709,13 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   }
 
   Widget _buildBottomScrim() {
-    final raisedHands =
-        context.watch<LiveStreamingCubit>().state.currentLive?.raisedHands.length ??
-            widget.liveSession.raisedHands.length;
+    final raisedHands = context
+            .watch<LiveStreamingCubit>()
+            .state
+            .currentLive
+            ?.raisedHands
+            .length ??
+        widget.liveSession.raisedHands.length;
 
     return Positioned(
       left: 0,
@@ -910,7 +926,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
                           _statDivider(),
                           _StatBlock(
                             label: 'المدة',
-                            value: _formatDuration(now.difference(_startAnchor)),
+                            value:
+                                _formatDuration(now.difference(_startAnchor)),
                             highlight: true,
                           ),
                         ],
@@ -918,6 +935,15 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
                     ),
                   ),
                   const SizedBox(height: 14),
+                  _MenuTile(
+                    icon: Icons.people_alt_rounded,
+                    title: 'الحضور',
+                    subtitle: 'مين دخل البث وقعد قد إيه',
+                    onTap: () {
+                      Navigator.pop(sheetContext);
+                      _openAttendance();
+                    },
+                  ),
                   _MenuTile(
                     icon: Icons.pan_tool_rounded,
                     title: 'الأيدي المرفوعة',
@@ -944,7 +970,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
                     icon: _isScreenSharing
                         ? Icons.stop_screen_share_rounded
                         : Icons.screen_share_rounded,
-                    title: _isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'شير سكرين',
+                    title:
+                        _isScreenSharing ? 'إيقاف مشاركة الشاشة' : 'شير سكرين',
                     subtitle: 'اعرض ملف PDF أو أي حاجة على شاشتك للطلبة',
                     onTap: () {
                       Navigator.pop(sheetContext);
@@ -976,6 +1003,17 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         margin: const EdgeInsets.symmetric(horizontal: 10),
         color: Colors.white12,
       );
+
+  void _openAttendance() {
+    final live = context.read<LiveStreamingCubit>().state.currentLive ??
+        widget.liveSession;
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => LiveAttendanceScreen(liveSession: live),
+      ),
+    );
+  }
 
   // ==================== الأيدي المرفوعة ====================
 
@@ -1059,8 +1097,7 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
                       child: ListView.separated(
                         shrinkWrap: true,
                         itemCount: raisedHands.length,
-                        separatorBuilder: (_, __) =>
-                            const SizedBox(height: 8),
+                        separatorBuilder: (_, __) => const SizedBox(height: 8),
                         itemBuilder: (context, index) {
                           final uid = raisedHands[index];
                           final hasMic = live.micPermissions[uid] ?? false;
@@ -1206,7 +1243,8 @@ class _ControlButton extends StatelessWidget {
                   shape: BoxShape.circle,
                   border: Border.all(
                     color: isOn
-                        ? (highlightColor ?? Colors.white).withValues(alpha: 0.5)
+                        ? (highlightColor ?? Colors.white)
+                            .withValues(alpha: 0.5)
                         : Colors.white12,
                   ),
                 ),
@@ -1362,8 +1400,8 @@ class _MenuTile extends StatelessWidget {
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             child: Row(
               children: [
-                Icon(icon, color: danger ? AppColors.error : Colors.white70,
-                    size: 22),
+                Icon(icon,
+                    color: danger ? AppColors.error : Colors.white70, size: 22),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -1391,8 +1429,8 @@ class _MenuTile extends StatelessWidget {
                 if (badge != null && badge! > 0)
                   Container(
                     margin: const EdgeInsets.only(left: 8),
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 7, vertical: 2),
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
                     decoration: BoxDecoration(
                       color: AppColors.error,
                       borderRadius: BorderRadius.circular(10),
@@ -1417,7 +1455,7 @@ class _MenuTile extends StatelessWidget {
   }
 }
 
-class _HandTile extends StatelessWidget {
+class _HandTile extends StatefulWidget {
   final String uid;
   final bool hasMic;
   final Future<String> nameFuture;
@@ -1433,7 +1471,31 @@ class _HandTile extends StatelessWidget {
   });
 
   @override
+  State<_HandTile> createState() => _HandTileState();
+}
+
+class _HandTileState extends State<_HandTile> {
+  bool _isBusy = false;
+
+  Future<void> _run() async {
+    if (_isBusy) return;
+    setState(() => _isBusy = true);
+    try {
+      if (widget.hasMic) {
+        await widget.onRevoke();
+      } else {
+        await widget.onGrant();
+      }
+    } catch (e) {
+      debugPrint('mic action failed: $e');
+    } finally {
+      if (mounted) setState(() => _isBusy = false);
+    }
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final hasMic = widget.hasMic;
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
@@ -1450,7 +1512,7 @@ class _HandTile extends StatelessWidget {
           const SizedBox(width: 10),
           Expanded(
             child: FutureBuilder<String>(
-              future: nameFuture,
+              future: widget.nameFuture,
               builder: (context, snapshot) => Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
@@ -1475,28 +1537,34 @@ class _HandTile extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 8),
-          TextButton.icon(
-            onPressed: () async {
-              if (hasMic) {
-                await onRevoke();
-              } else {
-                await onGrant();
-              }
-            },
-            icon: Icon(
-              hasMic ? Icons.mic_off_rounded : Icons.mic_rounded,
-              size: 16,
-            ),
-            label: Text(
-              hasMic ? 'سحب' : 'منح',
-              style: TextStyle(fontSize: context.sp(11.5)),
-            ),
-            style: TextButton.styleFrom(
-              foregroundColor: hasMic ? AppColors.error : AppColors.accentLight,
-              backgroundColor:
-                  (hasMic ? AppColors.error : AppColors.accent)
-                      .withValues(alpha: 0.12),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
+          SizedBox(
+            width: 88,
+            child: TextButton.icon(
+              onPressed: _isBusy ? null : _run,
+              icon: _isBusy
+                  ? const SizedBox(
+                      width: 14,
+                      height: 14,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.white70,
+                      ),
+                    )
+                  : Icon(
+                      hasMic ? Icons.mic_off_rounded : Icons.mic_rounded,
+                      size: 16,
+                    ),
+              label: Text(
+                _isBusy ? '...' : (hasMic ? 'سحب' : 'منح'),
+                style: TextStyle(fontSize: context.sp(11.5)),
+              ),
+              style: TextButton.styleFrom(
+                foregroundColor:
+                    hasMic ? AppColors.error : AppColors.accentLight,
+                backgroundColor: (hasMic ? AppColors.error : AppColors.accent)
+                    .withValues(alpha: 0.12),
+                padding: const EdgeInsets.symmetric(horizontal: 10),
+              ),
             ),
           ),
         ],

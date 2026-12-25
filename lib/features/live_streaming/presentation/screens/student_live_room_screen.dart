@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -34,8 +35,10 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   LiveSessionModel? _liveSession;
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
-  VideoQuality _videoQuality = VideoQuality.HIGH;
+  String _qualityChoice = 'auto';
   String? _myName;
+  DateTime? _sessionStartedAt;
+  bool _attendanceRecorded = false;
 
   @override
   void initState() {
@@ -45,7 +48,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     if (authState is AuthAuthenticated) {
       _myName = authState.user.name;
     }
-    _stateSub = context.read<LiveStreamingCubit>().stream.listen(_onLiveStateChanged);
+    _stateSub =
+        context.read<LiveStreamingCubit>().stream.listen(_onLiveStateChanged);
     _initializeRoom();
   }
 
@@ -67,13 +71,13 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       // Get live session and token from Cubit
       final cubit = context.read<LiveStreamingCubit>();
       await cubit.getLiveSessionStream(widget.liveId);
-      
+
       // Wait a bit for the state to update
       await Future.delayed(const Duration(milliseconds: 500));
-      
+
       final state = cubit.state;
       _liveSession = state.currentLive;
-      
+
       if (_liveSession == null) {
         throw Exception('البث غير موجود');
       }
@@ -101,7 +105,6 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
       // Connect to LiveKit room
       await _connectToRoom(url, token);
-
     } catch (e) {
       setState(() {
         _isConnecting = false;
@@ -120,6 +123,15 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       await _room!.connect(url, token);
 
       _room!.addListener(_onRoomUpdate);
+
+      // بنسجّل اسم الطالب على المشارك عشان المدرس يشوفه في الغرفة
+      final myName = _myName?.trim();
+      if (myName != null && myName.isNotEmpty) {
+        _room!.localParticipant?.setName(myName);
+      }
+
+      // بنسجّل الحضور من التطبيق نفسه — مش مستنيين webhook
+      await _recordJoin();
 
       // Listen for teacher's video track
       for (var participant in _room!.remoteParticipants.values) {
@@ -161,7 +173,71 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     setState(() {});
   }
 
+  DocumentReference<Map<String, dynamic>>? get _attendanceDoc {
+    final uid = FirebaseAuth.instance.currentUser?.uid;
+    if (uid == null) return null;
+    return FirebaseFirestore.instance
+        .collection('lives')
+        .doc(widget.liveId)
+        .collection('attendance')
+        .doc(uid);
+  }
+
+  /// أول دخول بيكتب joinedAt + أول join. الدخول التاني بيضيف join جديدة
+  /// ويشيل leftAt، والوقت بيتراكم في totalMinutes عند الخروج.
+  Future<void> _recordJoin() async {
+    final doc = _attendanceDoc;
+    if (doc == null) return;
+
+    _sessionStartedAt = DateTime.now();
+    final name = _myName?.trim();
+
+    try {
+      final snapshot = await doc.get();
+      if (!snapshot.exists) {
+        await doc.set({
+          'joinedAt': FieldValue.serverTimestamp(),
+          'joins': [FieldValue.serverTimestamp()],
+          'totalMinutes': 0,
+          if (name != null && name.isNotEmpty) 'name': name,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      } else {
+        await doc.update({
+          'joins': FieldValue.arrayUnion([FieldValue.serverTimestamp()]),
+          'leftAt': FieldValue.delete(),
+          if (name != null && name.isNotEmpty) 'name': name,
+          'updatedAt': FieldValue.serverTimestamp(),
+        });
+      }
+      _attendanceRecorded = true;
+    } catch (e) {
+      debugPrint('attendance join failed: $e');
+    }
+  }
+
+  /// بيضيف دقايق الجلسة دي على totalMinutes. لو دخل دقيقة وخرج ودخل
+  /// دقيقة تانية، المجموع بيبقى دقيقتين.
+  Future<void> _recordLeave() async {
+    final doc = _attendanceDoc;
+    final started = _sessionStartedAt;
+    if (doc == null || started == null || !_attendanceRecorded) return;
+    _attendanceRecorded = false;
+
+    final minutes = DateTime.now().difference(started).inMinutes;
+    try {
+      await doc.update({
+        'leftAt': FieldValue.serverTimestamp(),
+        'totalMinutes': FieldValue.increment(minutes < 0 ? 0 : minutes),
+        'updatedAt': FieldValue.serverTimestamp(),
+      });
+    } catch (e) {
+      debugPrint('attendance leave failed: $e');
+    }
+  }
+
   Future<void> _disconnectFromRoom() async {
+    await _recordLeave();
     try {
       _room?.removeListener(_onRoomUpdate);
       await _room?.disconnect();
@@ -299,7 +375,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        
+
         final shouldPop = await showDialog<bool>(
           context: context,
           builder: (context) => AlertDialog(
@@ -318,7 +394,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
             ],
           ),
         );
-        
+
         if (shouldPop == true && mounted) {
           Navigator.pop(context);
         }
@@ -449,7 +525,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style:
+                            TextButton.styleFrom(foregroundColor: Colors.red),
                         child: const Text('مغادرة'),
                       ),
                     ],
@@ -577,7 +654,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
                       ),
                       TextButton(
                         onPressed: () => Navigator.pop(context, true),
-                        style: TextButton.styleFrom(foregroundColor: Colors.red),
+                        style:
+                            TextButton.styleFrom(foregroundColor: Colors.red),
                         child: const Text('مغادرة'),
                       ),
                     ],
@@ -623,7 +701,6 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   /// بنسيب الـ adaptiveStream يختار أفضل طبقة متاحة، وده نفس مستوى HIGH.
   Future<void> _applyVideoQuality(VideoQuality quality) async {
     final publication = _preferredVideoPublication();
-    setState(() => _videoQuality = quality);
     if (publication == null) return;
     try {
       await publication.setVideoQuality(quality);
@@ -640,14 +717,21 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   String get _qualityLabel {
-    switch (_videoQuality) {
-      case VideoQuality.LOW:
-        return '180p';
-      case VideoQuality.MEDIUM:
+    switch (_qualityChoice) {
+      case '720':
+        return '720p';
+      case '480':
+        return '480p';
+      case '360':
         return '360p';
-      case VideoQuality.HIGH:
+      default:
         return 'تلقائي';
     }
+  }
+
+  Future<void> _chooseQuality(String choice, VideoQuality quality) async {
+    setState(() => _qualityChoice = choice);
+    await _applyVideoQuality(quality);
   }
 
   void _showQualitySheet() {
@@ -696,29 +780,38 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
             const SizedBox(height: 12),
             _QualityTile(
               label: 'تلقائي',
-              subtitle: 'أفضل جودة متاحة — بتوصل 720p حسب النت',
-              selected: _videoQuality == VideoQuality.HIGH,
+              subtitle: 'التطبيق يختار أحسن جودة على حسب النت',
+              selected: _qualityChoice == 'auto',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _applyVideoQuality(VideoQuality.HIGH);
+                _chooseQuality('auto', VideoQuality.HIGH);
+              },
+            ),
+            _QualityTile(
+              label: '720p',
+              subtitle: 'أعلى جودة — أوضح قراية للورق',
+              selected: _qualityChoice == '720',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _chooseQuality('720', VideoQuality.HIGH);
+              },
+            ),
+            _QualityTile(
+              label: '480p',
+              subtitle: 'متوسطة — توازن بين الوضوح والنت',
+              selected: _qualityChoice == '480',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _chooseQuality('480', VideoQuality.MEDIUM);
               },
             ),
             _QualityTile(
               label: '360p',
               subtitle: 'أخف على النت — لو الصورة بتقطّع',
-              selected: _videoQuality == VideoQuality.MEDIUM,
+              selected: _qualityChoice == '360',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _applyVideoQuality(VideoQuality.MEDIUM);
-              },
-            ),
-            _QualityTile(
-              label: '180p',
-              subtitle: 'أقل استهلاك للنت — صوت وصورة بالكتير',
-              selected: _videoQuality == VideoQuality.LOW,
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _applyVideoQuality(VideoQuality.LOW);
+                _chooseQuality('360', VideoQuality.LOW);
               },
             ),
           ],
