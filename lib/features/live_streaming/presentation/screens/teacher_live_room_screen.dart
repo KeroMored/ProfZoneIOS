@@ -34,23 +34,30 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
-  /// كاميرا المدرس: 720p ب15 فريم. الـ15 كفاية لورقة/سبورة، والوضوح أهم من
-  /// السلاسة لما الطالب بيقرا كتابة بإيد — فبندفع في الـbitrate (1.5 ميجا)
-  /// وناخد من الفريمات.
+  /// الكاميرا نفسها: 1280x720 بـ12 فريم. الـ params دي هي اللي بتتبعت
+  /// للكاميرا كـ constraints (width / height / frameRate) — يعني ده مقاس
+  /// التصوير الفعلي مش بس اللي بيتبعت. 720p أقل حاجة تنفع لقراية ورقة،
+  /// و12 فريم كفاية لورقة ثابتة وبتقلل شغل الإنكودر وحرارة التليفون.
+  ///
+  /// ملاحظة عن الفوكس والإكسبوجر: الستاك اللي تحت (WebRTC Camera2Session)
+  /// بيشغّل الفوكس التلقائي المستمر (CONTROL_AF_MODE_CONTINUOUS_VIDEO) و
+  /// الإكسبوجر التلقائي (CONTROL_AE_MODE_ON) على طول، ومفيش في flutter_webrtc
+  /// أي API للفوكس باللمس — الفوكس باللمس محتاج شغل نيتف جوه كاميرا الـ WebRTC.
   static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
     cameraPosition: CameraPosition.back,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 15),
+      encoding: VideoEncoding(maxBitrate: 1050 * 1000, maxFramerate: 12),
     ),
   );
 
   /// simulcast: 3 طبقات بمقاسات مختلفة، والطالب بيختار بينها من التطبيق
-  /// (360p / 480p / 720p). مجموع الرفع = 1500 + 450 + 200 ≈ 2.15 ميجا،
+  /// (360p / 480p / 720p). مجموع الرفع = 1050 + 350 + 150 ≈ 1.55 ميجا
+  /// (كان 2.15) — رقم يقدر نت موبايل يرفعه من غير ما الصورة تتقطّع،
   /// والـ dynacast بيقفل أي طبقة محدش بيشوفها.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
-    videoEncoding: VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 15),
+    videoEncoding: VideoEncoding(maxBitrate: 1050 * 1000, maxFramerate: 12),
     // لو النت ضعف: نخسر فريمات مش دقة. maintainFramerate كان بيحافظ على
     // الفريمات ويبوّظ الوضوح، فالكتابة على الورق تبقى مش مقروءة.
     degradationPreference: DegradationPreference.maintainResolution,
@@ -58,11 +65,11 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     videoSimulcastLayers: [
       VideoParameters(
         dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 200 * 1000, maxFramerate: 12),
+        encoding: VideoEncoding(maxBitrate: 150 * 1000, maxFramerate: 12),
       ),
       VideoParameters(
         dimensions: VideoDimensions(854, 480),
-        encoding: VideoEncoding(maxBitrate: 450 * 1000, maxFramerate: 12),
+        encoding: VideoEncoding(maxBitrate: 350 * 1000, maxFramerate: 12),
       ),
     ],
   );
@@ -83,6 +90,9 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   bool _isCameraOn = false;
   bool _isScreenSharing = false;
   bool _isStartingShare = false;
+
+  /// بنقفل الكاميرا وقت مشاركة الشاشة (الطالب مش شايفها أصلاً) ونرجّعها بعدها.
+  bool _cameraPausedForShare = false;
   String? _connectionError;
 
   /// ساعة بتتحرك كل ثانية — الواجهة والمنيو بيقروا منها.
@@ -266,6 +276,8 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   Future<void> _toggleCamera() async {
     final localParticipant = _room?.localParticipant;
     if (localParticipant == null) return;
+    // لو المدرس بيفتح/يقفل الكاميرا بإيده، مبنرجّعهاش لوحده بعد المشاركة.
+    _cameraPausedForShare = false;
     final next = !_isCameraOn;
     setState(() => _isCameraOn = next);
     try {
@@ -352,10 +364,22 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         ),
       );
 
+      // الكاميرا مش معروضة للطلبة وقت المشاركة، فبنقفلها: ده بيوفّر
+      // ~1 ميجا من الرفع وبيقلل حمل الإنكودر، يعني المشاركة نفسها تبقى أسلس.
+      if (_isCameraOn) {
+        _cameraPausedForShare = true;
+        try {
+          await localParticipant.setCameraEnabled(false);
+        } catch (e) {
+          debugPrint('pause camera for share failed: $e');
+        }
+      }
+
       if (!mounted) return;
       setState(() {
         _isScreenSharing = true;
         _isStartingShare = false;
+        if (_cameraPausedForShare) _isCameraOn = false;
       });
       if (defaultTargetPlatform == TargetPlatform.iOS) {
         _snack(
@@ -379,6 +403,20 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
       debugPrint('stop screen share failed: $e');
     }
     await _stopCaptureService();
+
+    if (_cameraPausedForShare) {
+      _cameraPausedForShare = false;
+      try {
+        await _room?.localParticipant?.setCameraEnabled(
+          true,
+          cameraCaptureOptions: _cameraOptions,
+        );
+        if (mounted) setState(() => _isCameraOn = true);
+      } catch (e) {
+        debugPrint('resume camera after share failed: $e');
+      }
+    }
+
     if (!mounted) return;
     setState(() => _isScreenSharing = false);
   }

@@ -186,6 +186,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     // المشاركة ممكن تتغيّر (كاميرا ← مشاركة شاشة، أو إعادة اتصال)، فبنطبّق
     // الجودة المختارة على اللي معروض دلوقتي.
     unawaited(_reapplySelectedQuality());
+    _pauseUnusedVideoPublications();
 
     setState(() {});
   }
@@ -792,6 +793,24 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
         return '360p';
       default:
         return '720p';
+    }
+  }
+
+  /// بنوقف أي فيديو من المدرس مش معروض على الشاشة دلوقتي (زي الكاميرا وهو
+  /// شاير الشاشة): كان بيوصل للطالب ويتحمّل نت وبطارية على الفاضي، والـ SFU
+  /// كمان بيبعتله باكتات محدش شايفها.
+  void _pauseUnusedVideoPublications() {
+    final participant = _teacherParticipant;
+    if (participant == null) return;
+    final preferred = _preferredVideoPublication();
+    if (preferred == null) return;
+    for (final publication in participant.videoTrackPublications) {
+      final isPreferred = publication.sid == preferred.sid;
+      if (isPreferred) {
+        if (!publication.enabled) unawaited(publication.enable());
+      } else {
+        if (publication.enabled) unawaited(publication.disable());
+      }
     }
   }
 
