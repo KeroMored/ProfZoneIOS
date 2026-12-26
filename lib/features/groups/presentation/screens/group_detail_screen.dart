@@ -37,14 +37,27 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   late TabController _tabController;
   bool _isExporting = false;
 
-  /// عدد الطلاب المعروضين في تاب الطلاب. الـlistener بقى محدود بالرقم ده
-  /// بدل ما يقرا كل طلاب المجموعة مرة واحدة، و«عرض المزيد» بيوسّعه.
-  int _studentsLimit = 50;
-  static const int _studentsLimitStep = 50;
+  /// تاب الطلاب وتاب الحصص بقوا صفحة صفحة (10 في المرة) بكورسور،
+  /// واللي بعدهم بيتجاب لوحده مع السكرول. مفيش listener على المجموعة كلها.
+  static const int _pageSize = 10;
 
-  /// عدد الحصص المعروضة في تاب الحصص — نفس الفكرة.
-  int _sessionsLimit = 30;
-  static const int _sessionsLimitStep = 30;
+  final ScrollController _studentsScroll = ScrollController();
+  final ScrollController _sessionsScroll = ScrollController();
+
+  final List<Map<String, dynamic>> _studentLinks = [];
+  DocumentSnapshot<Map<String, dynamic>>? _studentsCursor;
+  bool _studentsLoading = true;
+  bool _studentsLoadingMore = false;
+  bool _studentsHasMore = true;
+  String? _studentsError;
+
+  final List<Map<String, dynamic>> _sessions = [];
+  DocumentSnapshot<Map<String, dynamic>>? _sessionsCursor;
+  bool _sessionsLoading = false;
+  bool _sessionsLoadingMore = false;
+  bool _sessionsHasMore = true;
+  bool _sessionsLoaded = false;
+  String? _sessionsError;
 
   /// بيانات الطلاب اللي على الشاشة (الصورة/الاسم/التليفون) — بتتجاب باستعلام
   /// واحد للصفحة، بدل get() لكل كارت في كل rebuild.
@@ -54,11 +67,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   @override
   void initState() {
     super.initState();
+    _studentsScroll.addListener(_onStudentsScroll);
+    _sessionsScroll.addListener(_onSessionsScroll);
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_onTabChanged);
     
     // ✅ تحميل الطلاب للكاش أول مرة (في الخلفية)
     _preloadStudentsToCache();
+
+    // أول صفحة طلاب
+    _loadStudentsPage(reset: true);
   }
   
   /// تحميل الطلاب للكاش أول مرة بذكاء
@@ -87,11 +105,175 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   }
 
   void _onTabChanged() {
+    // تاب الحصص بيحمّل أول صفحة أول ما يتفتح
+    if (_tabController.index == 1 && !_sessionsLoaded) {
+      _loadSessionsPage(reset: true);
+    }
     setState(() {}); // Rebuild to update FAB and AppBar actions
+  }
+
+  void _onStudentsScroll() {
+    if (!_studentsScroll.hasClients) return;
+    final position = _studentsScroll.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadStudentsPage();
+    }
+  }
+
+  void _onSessionsScroll() {
+    if (!_sessionsScroll.hasClients) return;
+    final position = _sessionsScroll.position;
+    if (position.pixels >= position.maxScrollExtent - 300) {
+      _loadSessionsPage();
+    }
+  }
+
+  // ==================== صفحة الطلاب ====================
+
+  Query<Map<String, dynamic>> _studentsQuery() {
+    var query = FirebaseFirestore.instance
+        .collection('teacher_student_links')
+        .where('teacherId', isEqualTo: widget.teacherId)
+        .where('groupId', isEqualTo: widget.group.id)
+        .orderBy('studentName')
+        .limit(_pageSize);
+    final cursor = _studentsCursor;
+    if (cursor != null) {
+      query = query.startAfterDocument(cursor);
+    }
+    return query;
+  }
+
+  Future<void> _loadStudentsPage({bool reset = false}) async {
+    if (!reset && (_studentsLoadingMore || !_studentsHasMore)) return;
+    if (!reset && _studentsCursor == null) return;
+
+    if (reset) {
+      setState(() {
+        _studentsLoading = true;
+        _studentsError = null;
+        _studentsCursor = null;
+        _studentsHasMore = true;
+        _studentLinks.clear();
+      });
+    } else {
+      setState(() => _studentsLoadingMore = true);
+    }
+
+    try {
+      // لو صفحة كاملة طلعت كلها غير نشطة بنكمل لحد 3 صفحات، عشان ما نقولش
+      // «مفيش طلاب» وفيه طلاب بعدهم.
+      var attempts = 0;
+      var added = 0;
+      do {
+        attempts++;
+        final snapshot = await _studentsQuery().get();
+        final docs = snapshot.docs
+            .map((doc) => <String, dynamic>{...doc.data(), 'id': doc.id})
+            .where((data) => (data['isActive'] ?? true) == true)
+            .toList();
+
+        if (!mounted) return;
+        final seen = _studentLinks.map((link) => link['id']).toSet();
+        final fresh = docs.where((data) => !seen.contains(data['id'])).toList();
+
+        setState(() {
+          _studentLinks.addAll(fresh);
+          if (snapshot.docs.isNotEmpty) _studentsCursor = snapshot.docs.last;
+          _studentsHasMore = snapshot.docs.length == _pageSize;
+          _studentsLoading = false;
+          _studentsLoadingMore = false;
+        });
+
+        added += fresh.length;
+
+        // بيانات الطلاب (الاسم/الصورة) باستعلام واحد للصفحة
+        await _loadStudentsFor(
+          docs
+              .map((data) => data['studentId'] as String?)
+              .whereType<String>()
+              .toSet()
+              .toList(),
+        );
+
+        if (added > 0 || !_studentsHasMore) break;
+      } while (attempts < 3);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _studentsLoading = false;
+        _studentsLoadingMore = false;
+        _studentsError = e.toString();
+      });
+    }
+  }
+
+  // ==================== صفحة الحصص ====================
+
+  Query<Map<String, dynamic>> _sessionsQuery() {
+    var query = FirebaseFirestore.instance
+        .collection('attendance_sessions')
+        .where('groupId', isEqualTo: widget.group.id)
+        .where('teacherId', isEqualTo: widget.teacherId)
+        .where('isSynced', isEqualTo: true)
+        .orderBy('sessionDate', descending: true)
+        .limit(_pageSize);
+    final cursor = _sessionsCursor;
+    if (cursor != null) {
+      query = query.startAfterDocument(cursor);
+    }
+    return query;
+  }
+
+  Future<void> _loadSessionsPage({bool reset = false}) async {
+    if (!reset && (_sessionsLoadingMore || !_sessionsHasMore)) return;
+    if (!reset && _sessionsCursor == null) return;
+
+    if (reset) {
+      setState(() {
+        _sessionsLoading = true;
+        _sessionsError = null;
+        _sessionsCursor = null;
+        _sessionsHasMore = true;
+        _sessions.clear();
+      });
+    } else {
+      setState(() => _sessionsLoadingMore = true);
+    }
+
+    try {
+      final snapshot = await _sessionsQuery().get();
+      final docs = snapshot.docs
+          .map((doc) => <String, dynamic>{...doc.data(), 'id': doc.id})
+          .toList();
+
+      if (!mounted) return;
+      final seen = _sessions.map((session) => session['id']).toSet();
+      setState(() {
+        _sessions.addAll(docs.where((data) => !seen.contains(data['id'])));
+        if (snapshot.docs.isNotEmpty) _sessionsCursor = snapshot.docs.last;
+        _sessionsHasMore = snapshot.docs.length == _pageSize;
+        _sessionsLoading = false;
+        _sessionsLoadingMore = false;
+        _sessionsLoaded = true;
+      });
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _sessionsLoading = false;
+        _sessionsLoadingMore = false;
+        _sessionsLoaded = true;
+        _sessionsError = e.toString();
+      });
+    }
   }
 
   @override
   void dispose() {
+    _studentsScroll.removeListener(_onStudentsScroll);
+    _studentsScroll.dispose();
+    _sessionsScroll.removeListener(_onSessionsScroll);
+    _sessionsScroll.dispose();
     _tabController.dispose();
     super.dispose();
   }
@@ -195,9 +377,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         teacherId: widget.teacherId,
       ),
     ).then((_) {
-      // Refresh when dialog closes
+      // نعيد أول صفحة بعد ما القائمة تتغيّر
       if (mounted) {
-        setState(() {});
+        _loadStudentsPage(reset: true);
       }
     });
   }
@@ -212,200 +394,146 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           teacherId: widget.teacherId,
         ),
       ),
-    );
+    ).then((_) {
+      if (mounted) {
+        _loadSessionsPage(reset: true);
+      }
+    });
   }
 
   Widget _buildStudentsTab() {
-    return RefreshIndicator(
-      onRefresh: () async {
-        // Force refresh by rebuilding the widget
-        setState(() {});
-        // Wait a bit for the stream to update
-        await Future.delayed(const Duration(milliseconds: 500));
-      },
-      child: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('teacher_student_links')
-            .where('teacherId', isEqualTo: widget.teacherId)
-            .where('groupId', isEqualTo: widget.group.id)
-            .orderBy('studentName')
-            .limit(_studentsLimit)
-            .snapshots(includeMetadataChanges: false),
-        builder: (context, snapshot) {
-          if (snapshot.connectionState == ConnectionState.waiting) {
-            // Shimmer loading state مع تفاصيل أكتر تشبه الكارد الفعلي
-            return ListView.builder(
-              padding: const EdgeInsets.all(16),
-              itemCount: 5, // نعرض 5 skeleton cards
-              itemBuilder: (context, index) {
-                return Padding(
-                  padding: const EdgeInsets.only(bottom: 12),
-                  child: Card(
-                    elevation: 2,
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(16),
-                      child: Row(
-                        children: [
-                          // Avatar skeleton
-                          ShimmerCard(
-                            width: 50,
-                            height: 50,
-                          ),
-                          const SizedBox(width: 16),
-                          // Text content skeleton
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                ShimmerCard(
-                                  width: double.infinity,
-                                  height: 16,
-                                ),
-                                const SizedBox(height: 8),
-                                ShimmerCard(
-                                  width: 120,
-                                  height: 14,
-                                ),
-                              ],
-                            ),
-                          ),
-                          // Icon skeleton
-                          ShimmerCard(
-                            width: 24,
-                            height: 24,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ),
-                );
-              },
-            );
-          }
+    if (_studentsError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
+              const SizedBox(height: 16),
+              Text(
+                'حدث خطأ في تحميل الطلاب',
+                style: TextStyle(fontSize: 16, color: Colors.grey[700]),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => _loadStudentsPage(reset: true),
+                child: const Text('إعادة المحاولة'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
 
-          if (snapshot.hasError) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-                    const SizedBox(height: 16),
-                    Text(
-                      'حدث خطأ في تحميل الطلاب',
-                      style: TextStyle(
-                        fontSize: 16,
-                        color: Colors.grey[700],
-                      ),
-                    ),
-                  ],
+    if (_studentsLoading) {
+      return _buildStudentsShimmer();
+    }
+
+    if (_studentLinks.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.people_outline, size: 80, color: Colors.grey[400]),
+              const SizedBox(height: 16),
+              Text(
+                'لا يوجد طلاب في هذه المجموعة',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[700],
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'اضغط زر "إضافة طلاب" للبدء',
+                style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _loadStudentsPage(reset: true),
+      child: ListView.builder(
+        controller: _studentsScroll,
+        padding: EdgeInsets.all(context.w(4)),
+        itemCount: _studentLinks.length + (_studentsHasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _studentLinks.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
                 ),
               ),
             );
           }
 
-          final docs = snapshot.data?.docs ?? [];
-          
-          // Filter out inactive students manually if isActive field exists
-          final activeDocs = docs.where((doc) {
-            final data = doc.data() as Map<String, dynamic>;
-            // If isActive field doesn't exist, consider it active
-            return data['isActive'] ?? true;
-          }).toList();
+          final data = Map<String, dynamic>.from(_studentLinks[index]);
+          final studentId = data['studentId'] as String?;
+          final studentData = studentId == null ? null : _studentDocs[studentId];
+          if (studentData != null) {
+            data['studentName'] =
+                studentData['name'] ?? data['studentName'] ?? 'غير معروف';
+            data['studentPhone'] =
+                studentData['phone'] ?? data['studentPhone'] ?? '';
+            data['studentPhotoUrl'] =
+                studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
+          }
 
-          if (activeDocs.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: const EdgeInsets.all(32),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.people_outline,
-                      size: 80,
-                      color: Colors.grey[400],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'لا يوجد طلاب في هذه المجموعة',
-                      style: TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      color: Colors.grey[700],
+          return Padding(
+            padding: EdgeInsets.only(bottom: context.h(1.5)),
+            child: _buildStudentCard(data),
+          );
+        },
+      ),
+    );
+  }
+
+  Widget _buildStudentsShimmer() {
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: 5,
+      itemBuilder: (context, index) {
+        return Padding(
+          padding: const EdgeInsets.only(bottom: 12),
+          child: Card(
+            elevation: 2,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.all(16),
+              child: Row(
+                children: [
+                  ShimmerCard(width: 50, height: 50),
+                  const SizedBox(width: 16),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        ShimmerCard(width: double.infinity, height: 16),
+                        const SizedBox(height: 8),
+                        ShimmerCard(width: 120, height: 14),
+                      ],
                     ),
                   ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'اضغط زر "إضافة طلاب" للبدء',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.grey[500],
-                    ),
-                  ),
+                  ShimmerCard(width: 24, height: 24),
                 ],
               ),
             ),
-          );
-        }
-
-        // بيانات الطلاب بتتجاب استعلام واحد للصفحة (مش get() لكل كارت)
-        final studentIds = activeDocs
-            .map((doc) =>
-                (doc.data() as Map<String, dynamic>)['studentId'] as String?)
-            .whereType<String>()
-            .toSet()
-            .toList();
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          _loadStudentsFor(studentIds);
-        });
-
-        final hasMoreStudents = activeDocs.length >= _studentsLimit;
-
-        return ListView.builder(
-          padding: EdgeInsets.all(context.w(4)),
-          itemCount: activeDocs.length + (hasMoreStudents ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index >= activeDocs.length) {
-              return Center(
-                child: TextButton(
-                  onPressed: () =>
-                      setState(() => _studentsLimit += _studentsLimitStep),
-                  child: const Text('عرض المزيد'),
-                ),
-              );
-            }
-
-            final doc = activeDocs[index];
-            final data = Map<String, dynamic>.from(
-              doc.data() as Map<String, dynamic>,
-            );
-            // Add document ID to data
-            data['id'] = doc.id;
-
-            final studentId = data['studentId'] as String?;
-            final studentData =
-                studentId == null ? null : _studentDocs[studentId];
-            if (studentData != null) {
-              data['studentName'] =
-                  studentData['name'] ?? data['studentName'] ?? 'غير معروف';
-              data['studentPhone'] =
-                  studentData['phone'] ?? data['studentPhone'] ?? '';
-              data['studentPhotoUrl'] =
-                  studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
-            }
-
-            return Padding(
-              padding: EdgeInsets.only(bottom: context.h(1.5)),
-              child: _buildStudentCard(data),
-            );
-          },
+          ),
         );
       },
-    ),
     );
   }
 
@@ -767,6 +895,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       }
 
       if (mounted) {
+        _loadStudentsPage(reset: true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✓ تم أرشفة الطالب بنجاح'),
@@ -827,6 +956,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       await batch.commit();
 
       if (mounted) {
+        _loadStudentsPage(reset: true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('✓ تم حذف الطالب من جميع مجموعاتك (${allLinksQuery.docs.length} مجموعة)'),
@@ -876,6 +1006,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       }
 
       if (mounted) {
+        _loadStudentsPage(reset: true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✓ تم حذف الطالب من المجموعة'),
@@ -900,157 +1031,128 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     if (_tabController.index != 1) {
       return const SizedBox();
     }
-    
-    return StreamBuilder<QuerySnapshot>(
-      stream: FirebaseFirestore.instance
-          .collection('attendance_sessions')
-          .where('groupId', isEqualTo: widget.group.id)
-          .where('teacherId', isEqualTo: widget.teacherId)
-          .where('isSynced', isEqualTo: true)
-          .orderBy('sessionDate', descending: true)
-          .limit(_sessionsLimit)
-          .snapshots(includeMetadataChanges: false),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState == ConnectionState.waiting) {
-          // Shimmer loading للحصص مع تفاصيل أكتر
-          return ListView.builder(
-            padding: const EdgeInsets.all(16),
-            itemCount: 3, // نعرض 3 skeleton cards
-            itemBuilder: (context, index) {
-              return Padding(
-                padding: const EdgeInsets.only(bottom: 12),
-                child: Card(
-                  elevation: 2,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.all(16),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
+
+    if (_sessionsError != null) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
+              const SizedBox(height: 16),
+              Text(
+                'حدث خطأ في تحميل الحصص',
+                style: TextStyle(color: Colors.grey[600]),
+              ),
+              const SizedBox(height: 12),
+              TextButton(
+                onPressed: () => _loadSessionsPage(reset: true),
+                child: const Text('إعادة المحاولة'),
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    if (_sessionsLoading) {
+      return ListView.builder(
+        padding: const EdgeInsets.all(16),
+        itemCount: 3,
+        itemBuilder: (context, index) {
+          return Padding(
+            padding: const EdgeInsets.only(bottom: 12),
+            child: Card(
+              elevation: 2,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: Padding(
+                padding: const EdgeInsets.all(16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
                       children: [
-                        Row(
-                          children: [
-                            ShimmerCard(
-                              width: 40,
-                              height: 40,
-                            ),
-                            const SizedBox(width: 12),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  ShimmerCard(
-                                    width: double.infinity,
-                                    height: 16,
-                                  ),
-                                  const SizedBox(height: 6),
-                                  ShimmerCard(
-                                    width: 100,
-                                    height: 12,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.spaceAround,
-                          children: [
-                            ShimmerCard(
-                              width: 80,
-                              height: 14,
-                            ),
-                            ShimmerCard(
-                              width: 80,
-                              height: 14,
-                            ),
-                            ShimmerCard(
-                              width: 80,
-                              height: 14,
-                            ),
-                          ],
+                        ShimmerCard(width: 40, height: 40),
+                        const SizedBox(width: 12),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              ShimmerCard(width: 120, height: 16),
+                              const SizedBox(height: 8),
+                              ShimmerCard(width: 80, height: 14),
+                            ],
+                          ),
                         ),
                       ],
                     ),
-                  ),
+                    const SizedBox(height: 12),
+                    ShimmerCard(width: double.infinity, height: 14),
+                  ],
                 ),
-              );
-            },
-          );
-        }
-
-        if (snapshot.hasError) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
-                  const SizedBox(height: 16),
-                  Text(
-                    'حدث خطأ في تحميل الحصص',
-                    style: TextStyle(color: Colors.grey[600]),
-                  ),
-                ],
               ),
             ),
           );
-        }
+        },
+      );
+    }
 
-        final sessions = snapshot.data?.docs ?? [];
-
-        if (sessions.isEmpty) {
-          return Center(
-            child: Padding(
-              padding: const EdgeInsets.all(32),
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.event_busy, size: 80, color: Colors.grey[400]),
-                  const SizedBox(height: 16),
-                  Text(
-                    'لا توجد حصص متزامنة',
-                    style: TextStyle(
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'قم بإنشاء حصة جديدة ومزامنتها',
-                    style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                    textAlign: TextAlign.center,
-                  ),
-                ],
-              ),
-            ),
-          );
-        }
-
-        final hasMoreSessions = sessions.length >= _sessionsLimit;
-
-        return ListView.builder(
-          padding: const EdgeInsets.all(16),
-          itemCount: sessions.length + (hasMoreSessions ? 1 : 0),
-          itemBuilder: (context, index) {
-            if (index >= sessions.length) {
-              return Center(
-                child: TextButton(
-                  onPressed: () =>
-                      setState(() => _sessionsLimit += _sessionsLimitStep),
-                  child: const Text('عرض المزيد'),
+    if (_sessions.isEmpty) {
+      return Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.event_busy, size: 80, color: Colors.grey[400]),
+              const SizedBox(height: 16),
+              Text(
+                'لا توجد حصص متزامنة',
+                style: TextStyle(
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.grey[600],
                 ),
-              );
-            }
-            final data = sessions[index].data() as Map<String, dynamic>;
-            return _buildSessionCard(data, sessions[index].id);
-          },
-        );
-      },
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'قم بإنشاء حصة جديدة ومزامنتها',
+                style: TextStyle(fontSize: 14, color: Colors.grey[500]),
+                textAlign: TextAlign.center,
+              ),
+            ],
+          ),
+        ),
+      );
+    }
+
+    return RefreshIndicator(
+      onRefresh: () => _loadSessionsPage(reset: true),
+      child: ListView.builder(
+        controller: _sessionsScroll,
+        padding: const EdgeInsets.all(16),
+        itemCount: _sessions.length + (_sessionsHasMore ? 1 : 0),
+        itemBuilder: (context, index) {
+          if (index >= _sessions.length) {
+            return const Padding(
+              padding: EdgeInsets.symmetric(vertical: 16),
+              child: Center(
+                child: SizedBox(
+                  width: 22,
+                  height: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
+              ),
+            );
+          }
+          final data = Map<String, dynamic>.from(_sessions[index]);
+          final sessionId = data['id'] as String? ?? '';
+          return _buildSessionCard(data, sessionId);
+        },
+      ),
     );
   }
 
@@ -1255,6 +1357,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       }
 
       if (mounted) {
+        _loadSessionsPage(reset: true);
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✓ تم حذف الحصة بنجاح'),
