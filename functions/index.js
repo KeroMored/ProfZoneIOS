@@ -238,43 +238,193 @@ exports.cleanupOldNotifications = functions.pubsub
     }
   });
 
+// ============================================
+// 👋 WELCOME NOTIFICATION — للطالب الجديد بس
+// ============================================
+
+const WELCOME_TITLE = 'مرحباً بك في ProfZone! 🎓';
+
+function welcomeBody(studentName) {
+  return `أهلاً ${studentName}! نتمنى لك تجربة تعليمية ممتعة ومفيدة.`;
+}
+
+function welcomeRef(studentId) {
+  return admin.firestore()
+    .collection('user_notifications')
+    .doc(studentId)
+    .collection('notifications')
+    .doc('welcome');
+}
+
 /**
- * Optional: Send welcome notification when new student is added
- * 
- * Trigger: Firestore onCreate
- * Collection: students
+ * رسالة FCM لجهاز الطالب نفسه (مش topic، فمفيش حد تاني بيستقبلها).
+ */
+function buildWelcomeMessage({ token, title, body, studentId }) {
+  return {
+    token,
+    notification: { title, body },
+    data: {
+      notificationId: `welcome_${studentId}`,
+      senderId: 'system',
+      senderName: 'ProfZone',
+      senderRole: 'system',
+      targetType: 'student',
+      type: 'welcome',
+      studentId: String(studentId),
+      sentAt: new Date().toISOString(),
+    },
+    android: {
+      priority: 'high',
+      notification: {
+        channelId: 'high_importance_channel',
+        sound: 'default',
+        priority: 'high',
+        defaultVibrateTimings: true,
+        defaultSound: true,
+        defaultLightSettings: true,
+        icon: 'ic_notification',
+        color: '#5fbdba',
+      },
+    },
+    apns: {
+      headers: { 'apns-priority': '10' },
+      payload: {
+        aps: {
+          sound: 'default',
+          badge: 1,
+          alert: { title, body },
+        },
+      },
+    },
+  };
+}
+
+/**
+ * يبعت الترحيب لجهاز الطالب لو عنده توكن مسجّل.
+ * بيرجع messageId، أو null لو الطالب لسه مفيش له جهاز.
+ */
+async function pushWelcomeToStudent(studentId, { title, body }) {
+  const tokenDoc = await admin.firestore()
+    .collection('fcm_tokens')
+    .doc(studentId)
+    .get();
+
+  const token = tokenDoc.exists ? tokenDoc.data().token : null;
+  if (!token) return null;
+
+  return admin.messaging().send(
+    buildWelcomeMessage({ token, title, body, studentId })
+  );
+}
+
+/**
+ * 👋 إشعار الترحيب لما المدرس يضيف طالب جديد
+ *
+ * Trigger: Firestore onCreate على students/{studentId}
+ *
+ * بيوصل للطالب الجديد بس:
+ *  - بيتكتب في صندوق إشعارات الطالب نفسه (user_notifications/{studentId})
+ *  - وبيتبعت push على جهاز الطالب
+ *
+ * الطالب الجديد لسه ماعملش حساب ولا عنده جهاز، فالبوش عادةً بيستنى:
+ * المستند بيفضل pushPending لحد أول تسجيل دخول للطالب، و
+ * deliverPendingWelcomeOnLogin بيبعته ساعتها.
+ *
+ * مفيش كتابة في collection الإشعارات العامة (notifications) خلاص:
+ * دي بتتبعت لـ topics زي all_users، وكل جهاز مسجل داخل مشترك فيها —
+ * وده اللي كان بيخلي إشعار الطالب يوصل على موبايل المدرس.
  */
 exports.sendWelcomeNotification = functions.firestore
   .document('students/{studentId}')
   .onCreate(async (snap, context) => {
     try {
-      const student = snap.data();
       const studentId = context.params.studentId;
-      
-      console.log(`👋 [WELCOME] Sending welcome notification to student: ${student.name}`);
-      
-      // Create welcome notification
-      await admin.firestore()
-        .collection('notifications')
-        .add({
-          senderId: 'system',
-          senderName: 'ProfZone',
-          senderRole: 'system',
-          title: 'مرحباً بك في ProfZone! 🎓',
-          body: `أهلاً ${student.name}! نتمنى لك تجربة تعليمية ممتعة ومفيدة.`,
-          targetType: 'all_users', // This will be sent via the main function
-          sentAt: admin.firestore.FieldValue.serverTimestamp(),
-          customData: {
-            type: 'welcome',
-            studentId: studentId,
-          },
+      const student = snap.data() || {};
+      const title = WELCOME_TITLE;
+      const body = welcomeBody(student.name || '');
+
+      console.log(`👋 [WELCOME] New student ${studentId} (${student.name || ''})`);
+
+      const ref = welcomeRef(studentId);
+      await ref.set({
+        senderId: 'system',
+        senderName: 'ProfZone',
+        senderRole: 'system',
+        title,
+        body,
+        targetType: 'student',
+        sentAt: admin.firestore.FieldValue.serverTimestamp(),
+        receivedAt: admin.firestore.FieldValue.serverTimestamp(),
+        isRead: false,
+        pushPending: true,
+        customData: { type: 'welcome', studentId: String(studentId) },
+      });
+
+      // طالب عنده التطبيق أصلاً: الترحيب يروح له على طول.
+      const messageId = await pushWelcomeToStudent(studentId, { title, body });
+
+      if (messageId) {
+        await ref.update({
+          pushPending: false,
+          pushMessageId: messageId,
+          pushedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
-      
-      console.log('✅ [WELCOME] Welcome notification created');
-      
+        console.log(`✅ [WELCOME] Pushed welcome to student ${studentId}`);
+      } else {
+        console.log(`⏳ [WELCOME] No device yet for student ${studentId} — waiting for first sign-in`);
+      }
+
       return null;
     } catch (error) {
       console.error('❌ [WELCOME] Error:', error);
+      return null;
+    }
+  });
+
+/**
+ * يبعت الترحيب المستني أول ما الطالب يسجل دخول على جهازه.
+ *
+ * Trigger: Firestore onCreate على fcm_tokens/{studentId}
+ * تطبيق الطالب بيحفظ توكن الجهاز بعد نجاح تسجيل الدخول مباشرة، فدي أول
+ * لحظة يكون فيها الطالب متاح على موبايله.
+ */
+exports.deliverPendingWelcomeOnLogin = functions.firestore
+  .document('fcm_tokens/{studentId}')
+  .onCreate(async (snap, context) => {
+    try {
+      const studentId = context.params.studentId;
+      const tokenData = snap.data() || {};
+
+      if (tokenData.role && tokenData.role !== 'student') return null;
+      if (!tokenData.token) return null;
+
+      const ref = welcomeRef(studentId);
+      const welcomeSnap = await ref.get();
+      if (!welcomeSnap.exists) return null;
+
+      const welcome = welcomeSnap.data() || {};
+      if (welcome.pushPending !== true) return null;
+
+      const messageId = await admin.messaging().send(
+        buildWelcomeMessage({
+          token: tokenData.token,
+          title: welcome.title || WELCOME_TITLE,
+          body: welcome.body ||
+            'أهلاً بيك في ProfZone! نتمنى لك تجربة تعليمية ممتعة ومفيدة.',
+          studentId,
+        })
+      );
+
+      await ref.update({
+        pushPending: false,
+        pushMessageId: messageId,
+        pushedAt: admin.firestore.FieldValue.serverTimestamp(),
+      });
+
+      console.log(`✅ [WELCOME] Pending welcome delivered to student ${studentId} on first sign-in`);
+      return null;
+    } catch (error) {
+      console.error('❌ [WELCOME] Error delivering pending welcome:', error);
       return null;
     }
   });
