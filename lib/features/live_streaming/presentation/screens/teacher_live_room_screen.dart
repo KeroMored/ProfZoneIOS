@@ -34,10 +34,13 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
-  /// الكاميرا نفسها: 1280x720 بـ12 فريم. الـ params دي هي اللي بتتبعت
+  /// الكاميرا نفسها: 1280x720 بـ20 فريم. الـ params دي هي اللي بتتبعت
   /// للكاميرا كـ constraints (width / height / frameRate) — يعني ده مقاس
-  /// التصوير الفعلي مش بس اللي بيتبعت. 720p أقل حاجة تنفع لقراية ورقة،
-  /// و12 فريم كفاية لورقة ثابتة وبتقلل شغل الإنكودر وحرارة التليفون.
+  /// التصوير الفعلي مش بس اللي بيتبعت. 720p أقل حاجة تنفع لقراية ورقة.
+  ///
+  /// 12 فريم كانت قليلة: الورقة الثابتة بتبان ناعمة/مش واضحة لأن كل فريم
+  /// بياخد بيتات أكتر بس الحركة بتبان مقطّعة، والكاميرا في الإضاءة العادية
+  /// بتعمل blur مع الفريمات القليلة. 20 فريم بتدي صورة أوضح بكتير.
   ///
   /// ملاحظة عن الفوكس والإكسبوجر: الستاك اللي تحت (WebRTC Camera2Session)
   /// بيشغّل الفوكس التلقائي المستمر (CONTROL_AF_MODE_CONTINUOUS_VIDEO) و
@@ -45,31 +48,44 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   /// أي API للفوكس باللمس — الفوكس باللمس محتاج شغل نيتف جوه كاميرا الـ WebRTC.
   static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
     cameraPosition: CameraPosition.back,
+    maxFrameRate: 20,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 1050 * 1000, maxFramerate: 12),
+      encoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
     ),
   );
 
   /// simulcast: 3 طبقات بمقاسات مختلفة، والطالب بيختار بينها من التطبيق
-  /// (360p / 480p / 720p). مجموع الرفع = 1050 + 350 + 150 ≈ 1.55 ميجا
-  /// (كان 2.15) — رقم يقدر نت موبايل يرفعه من غير ما الصورة تتقطّع،
-  /// والـ dynacast بيقفل أي طبقة محدش بيشوفها.
+  /// (360p / 480p / 720p).
+  ///
+  /// الأرقام دي متظبطة على إن الفرق يبان بالعين: الطبقة العالية 720p حقيقي
+  /// بـ1.3 ميجا و20 فريم (كانت 1.05 ميجا و12 فريم — ده اللي كان بيخلي
+  /// «720» مش واضحة أصلاً)، والـ480 بـ350 كيلو، والـ360 بـ130 كيلو عشان
+  /// تبقى فعلاً أضعف. سقف الرفع ≈ 1.8 ميجا، والـdynacast بيقفل أي طبقة
+  /// محدش بيشوفها فاللي بيتدفع فعلاً هو طبقة واحدة بس.
+  ///
+  /// 1.3 ميجا مقصودة مش 1.8: فوق ~1.5 ميجا اتصال المدرس كان بيتقطّع قبل
+  /// كده، وdegradationPreference تحت بيخسّرنا فريمات مش دقة، فالأمان هنا
+  /// أهم من زيادة البيتريت.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
-    videoEncoding: VideoEncoding(maxBitrate: 1050 * 1000, maxFramerate: 12),
+    videoEncoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
     // لو النت ضعف: نخسر فريمات مش دقة. maintainFramerate كان بيحافظ على
     // الفريمات ويبوّظ الوضوح، فالكتابة على الورق تبقى مش مقروءة.
     degradationPreference: DegradationPreference.maintainResolution,
+    // مشاركة الشاشة: نص المستند محتاج بيتات، فبنرفع الطبقة العالية لـ1.5 ميجا
+    // ونسيب الطبقات التانية على الافتراضي بتاع الـSDK (720p و360p).
+    screenShareEncoding:
+        VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 12),
     // طبقتين تحت الـ720p: 480p و 360p — دول اللي الطالب بيختار بينهم
     videoSimulcastLayers: [
       VideoParameters(
         dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 150 * 1000, maxFramerate: 12),
+        encoding: VideoEncoding(maxBitrate: 130 * 1000, maxFramerate: 15),
       ),
       VideoParameters(
         dimensions: VideoDimensions(854, 480),
-        encoding: VideoEncoding(maxBitrate: 350 * 1000, maxFramerate: 12),
+        encoding: VideoEncoding(maxBitrate: 350 * 1000, maxFramerate: 20),
       ),
     ],
   );
@@ -355,11 +371,11 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         true,
         screenShareCaptureOptions: ScreenShareCaptureOptions(
           useiOSBroadcastExtension: true,
-          // 1080p بـ10 فريم و1.2 ميجا: المستندات مش محتاجة 15 فريم،
-          // والنص بيفضل واضح مع رفع أقل بكتير.
+          // 1080p بـ12 فريم: المستندات مش محتاجة فريمات كتير، والبيتات
+          // بتروح للنص عشان يبقى مقروء (الـbitrate نفسه في _publishOptions).
           params: VideoParameters(
             dimensions: VideoDimensions(1920, 1080),
-            encoding: VideoEncoding(maxBitrate: 1200 * 1000, maxFramerate: 10),
+            encoding: VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 12),
           ),
         ),
       );

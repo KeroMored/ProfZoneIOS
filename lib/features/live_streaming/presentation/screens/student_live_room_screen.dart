@@ -35,13 +35,37 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   LiveSessionModel? _liveSession;
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
-  /// 'high' = 720p (أعلى طبقة المدرس بينشرها) / 'medium' = 480p / 'low' = 360p
+  /// 'high' = 720p (أعلى طبقة المدرس بينشرها) / 'medium' = 480p /
+  /// 'low' = 360p / 'auto' = أعلى جودة تناسب النت.
+  ///
+  /// الافتراضي 720p زي ما Kero طلب.
   String _qualityChoice = 'high';
   String? _myName;
   DateTime? _sessionStartedAt;
   bool _attendanceRecorded = false;
   int _creditedMinutes = 0;
   Timer? _attendanceTimer;
+
+  /// قياس الجودة اللي الطالب بيستقبلها فعلاً (مش اللي اختارها بس).
+  /// بنقرا من إحصائيات الـWebRTC المقاس اللي واصل والـfps والبيتريت،
+  /// ونعرضهم في شيت الجودة — كده الاختيار قابل للتأكد بالعين والرقم.
+  Timer? _statsTimer;
+  final ValueNotifier<String> _statsLine =
+      ValueNotifier<String>('بستنى الفيديو...');
+  num? _prevBytes;
+  num? _prevLost;
+  num? _prevReceived;
+  DateTime? _prevStatsAt;
+  num _lastBitrate = 0;
+
+  /// تدرّج «تلقائي»: بيبدأ من 720p وينزل لو النت بقى بيضيّع باكتات.
+  VideoQuality _autoTarget = VideoQuality.HIGH;
+  int _badSamples = 0;
+  int _goodSamples = 0;
+
+  /// اتعمل مرة واحدة لكل تغيير جودة: لو الـSFU مابعتش الطبقة المطلوبة
+  /// بنعمل إعادة اشتراك واحدة تجبره يوزّع من جديد.
+  bool _layerRetryDone = false;
 
   @override
   void initState() {
@@ -60,6 +84,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   void dispose() {
     _stateSub?.cancel();
     _attendanceTimer?.cancel();
+    _statsTimer?.cancel();
     _disconnectFromRoom();
     WakelockPlus.disable();
     super.dispose();
@@ -153,6 +178,9 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       setState(() {
         _isConnecting = false;
       });
+
+      // بنقيس اللي واصل فعلاً كل ثانيتين (شوف _refreshReceivedStats).
+      _startStatsMonitor();
     } catch (e) {
       setState(() {
         _isConnecting = false;
@@ -752,11 +780,13 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     return track is RemoteVideoTrack ? track : null;
   }
 
-  /// LiveKit عنده 3 مستويات بس: LOW = 360p، MEDIUM = 480p، HIGH = 720p
+  /// LiveKit عنده 3 مستويات: LOW = 360p، MEDIUM = 480p، HIGH = 720p
   /// (أعلى طبقة المدرس بينشرها). الاختيار بيتبعت للـ SFU كـ quality، وطول ما
   /// adaptiveStream مقفول مفيش حاجة بتلغيه، فاللي الطالب بيختاره هو اللي بيوصل.
   VideoQuality get _selectedQuality {
     switch (_qualityChoice) {
+      case 'auto':
+        return _autoTarget;
       case 'medium':
         return VideoQuality.MEDIUM;
       case 'low':
@@ -766,13 +796,41 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     }
   }
 
+  /// المقاس اللي المفروض يوصل للجودة دي — بنستخدمه للتأكد بس.
+  int _expectedHeight(VideoQuality quality) {
+    switch (quality) {
+      case VideoQuality.LOW:
+        return 360;
+      case VideoQuality.MEDIUM:
+        return 480;
+      default:
+        return 720;
+    }
+  }
+
+  /// الـSDK بيرجع من غير ما يبعت حاجة لو المطلوب هو نفس الجودة الحالية،
+  /// فبنبعت قيمة تانية لحظة ونرجّع المطلوبة — كده الـSFU بيستلم طلب جديد.
+  Future<void> _resendQuality(
+      RemoteTrackPublication publication, VideoQuality wanted) async {
+    final other = wanted == VideoQuality.HIGH
+        ? VideoQuality.MEDIUM
+        : VideoQuality.HIGH;
+    await publication.setVideoQuality(other);
+    await Future.delayed(const Duration(milliseconds: 120));
+    await publication.setVideoQuality(wanted);
+  }
+
   Future<void> _applyVideoQuality(VideoQuality quality) async {
     final publication = _preferredVideoPublication();
     if (publication == null) return;
-    // الـ SDK بيرجع من غير ما يبعت حاجة لو المطلوب هو نفس الجودة الحالية.
-    if (publication.videoQuality == quality) return;
+    _layerRetryDone = false;
     try {
-      await publication.setVideoQuality(quality);
+      if (publication.videoQuality == quality) {
+        await _resendQuality(publication, quality);
+      } else {
+        await publication.setVideoQuality(quality);
+      }
+      _verifyLayerSoon(quality);
     } catch (e) {
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -787,12 +845,50 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
   String get _qualityLabel {
     switch (_qualityChoice) {
+      case 'auto':
+        return 'تلقائي';
       case 'medium':
         return '480p';
       case 'low':
         return '360p';
       default:
         return '720p';
+    }
+  }
+
+  /// بعد ما الطالب يختار جودة، بنشوف بعد 3 ثواني اللي وصل فعلاً. لو الـSFU
+  /// بعت طبقة أقل من المطلوبة (ده اللي بيخلي التبديل مايعملش حاجة)، بنعمل
+  /// «خبطة» للاشتراك مرة واحدة تجبره يوزّع الطبقة من جديد.
+  void _verifyLayerSoon(VideoQuality quality) {
+    if (_qualityChoice == 'auto') return;
+    Timer(const Duration(seconds: 3), () async {
+      if (!mounted) return;
+      if (_selectedQuality != quality) return; // الطالب غيّر رأيه
+      if (_layerRetryDone) return;
+      final publication = _preferredVideoPublication();
+      final track = publication?.track;
+      if (publication == null || track is! RemoteVideoTrack) return;
+      final stats = await track.getReceiverStats();
+      final height = (stats?.frameHeight ?? 0).toInt();
+      final expected = _expectedHeight(quality);
+      if (height <= 0 || height >= expected * 0.8) return;
+      _layerRetryDone = true;
+      await _kickLayer(publication, quality);
+    });
+  }
+
+  /// بنقفل الفيديو لحظة ونرجّعه: الاشتراك والتراك بيفضلوا زي ما هم، والـSFU
+  /// بيعيد توزيع الطبقة. آمن أكتر من إلغاء الاشتراك وإعادته (ده ممكن يقطع
+  /// الفيديو لو الـSFU اتأخر).
+  Future<void> _kickLayer(
+      RemoteTrackPublication publication, VideoQuality wanted) async {
+    try {
+      await publication.disable();
+      await Future.delayed(const Duration(milliseconds: 250));
+      await publication.enable();
+      await _resendQuality(publication, wanted);
+    } catch (e) {
+      debugPrint('layer kick failed: $e');
     }
   }
 
@@ -829,12 +925,102 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     }
   }
 
-  Future<void> _chooseQuality(String choice, VideoQuality quality) async {
-    setState(() => _qualityChoice = choice);
-    await _applyVideoQuality(quality);
+  Future<void> _chooseQuality(String choice) async {
+    setState(() {
+      _qualityChoice = choice;
+      if (choice == 'auto') _autoTarget = VideoQuality.HIGH;
+    });
+    _badSamples = 0;
+    _goodSamples = 0;
+    await _applyVideoQuality(_selectedQuality);
+  }
+
+  void _startStatsMonitor() {
+    _statsTimer?.cancel();
+    _statsTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+      unawaited(_refreshReceivedStats());
+    });
+    unawaited(_refreshReceivedStats());
+  }
+
+  /// بيقرا من إحصائيات الـWebRTC اللي واصل فعلاً: المقاس، الفريمات، البيتريت،
+  /// ونسبة الباكتات الضايعة. ده اللي بيغذّي السطر اللي فوق خيارات الجودة،
+  /// وهو كمان اللي بيحرّك «تلقائي».
+  Future<void> _refreshReceivedStats() async {
+    if (!mounted) return;
+    final track = _pickPreferredTeacherVideo();
+    if (track == null) {
+      _statsLine.value = 'مفيش فيديو واصل دلوقتي';
+      return;
+    }
+
+    final stats = await track.getReceiverStats();
+    if (stats == null || !mounted) return;
+
+    final now = DateTime.now();
+    final bytes = stats.bytesReceived ?? 0;
+    final elapsedMs = _prevStatsAt == null
+        ? 0
+        : now.difference(_prevStatsAt!).inMilliseconds;
+    if (_prevBytes != null && elapsedMs > 0) {
+      final delta = bytes - _prevBytes!;
+      if (delta >= 0) {
+        _lastBitrate = (delta * 8 * 1000) / elapsedMs;
+      }
+    }
+
+    final width = (stats.frameWidth ?? 0).toInt();
+    final height = (stats.frameHeight ?? 0).toInt();
+    final fps = (stats.framesPerSecond ?? 0).round();
+    final mbps = (_lastBitrate / 1000000).toStringAsFixed(2);
+    _statsLine.value = width > 0
+        ? '$width×$height · $fps فريم · $mbps ميجا'
+        : 'بستنى الفيديو...';
+
+    // «تلقائي»: بينزل طبقة لو النت بقى بيضيّع باكتات، ويرجع يرفع لما يصفى.
+    if (_qualityChoice == 'auto') {
+      final lost = stats.packetsLost ?? 0;
+      final received = stats.packetsReceived ?? 0;
+      final lostDelta = _prevLost == null ? 0 : lost - _prevLost!;
+      final recvDelta =
+          _prevReceived == null ? 0 : received - _prevReceived!;
+      final total = lostDelta + recvDelta;
+      if (total > 20) {
+        final lossRatio = lostDelta / total;
+        if (lossRatio > 0.05) {
+          _badSamples++;
+          _goodSamples = 0;
+        } else if (lossRatio < 0.01) {
+          _goodSamples++;
+          _badSamples = 0;
+        }
+      }
+      if (_badSamples >= 2 && _autoTarget != VideoQuality.LOW) {
+        _autoTarget = _autoTarget == VideoQuality.HIGH
+            ? VideoQuality.MEDIUM
+            : VideoQuality.LOW;
+        _badSamples = 0;
+        _goodSamples = 0;
+        await _applyVideoQuality(_autoTarget);
+      } else if (_goodSamples >= 5 && _autoTarget != VideoQuality.HIGH) {
+        _autoTarget = _autoTarget == VideoQuality.LOW
+            ? VideoQuality.MEDIUM
+            : VideoQuality.HIGH;
+        _badSamples = 0;
+        _goodSamples = 0;
+        await _applyVideoQuality(_autoTarget);
+      }
+    }
+
+    _prevBytes = bytes;
+    _prevLost = stats.packetsLost ?? 0;
+    _prevReceived = stats.packetsReceived ?? 0;
+    _prevStatsAt = now;
   }
 
   void _showQualitySheet() {
+    // بنحدّث السطر اللي بيقول واصل إيه فعلاً أول ما الشيت يفتح.
+    unawaited(_refreshReceivedStats());
     showModalBottomSheet<void>(
       context: context,
       backgroundColor: Colors.transparent,
@@ -849,8 +1035,9 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
           top: 12,
           bottom: MediaQuery.of(context).padding.bottom + 16,
         ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
+        child: SingleChildScrollView(
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             Center(
@@ -877,14 +1064,45 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
               '720p هي أعلى جودة المدرس بيبعتها، والباقي أخف على النت',
               style: TextStyle(color: Colors.white38, fontSize: 11.5),
             ),
+            const SizedBox(height: 10),
+            // المقاس اللي واصل فعلاً — مش الاختيار اللي مكتوب بس.
+            Container(
+              width: double.infinity,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+              decoration: BoxDecoration(
+                color: const Color(0xFF0F1620),
+                borderRadius: BorderRadius.circular(10),
+              ),
+              child: ValueListenableBuilder<String>(
+                valueListenable: _statsLine,
+                builder: (_, line, __) => Text(
+                  'واصل دلوقتي: $line',
+                  style: const TextStyle(
+                    color: Color(0xFF7FD1DE),
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ),
             const SizedBox(height: 12),
+            _QualityTile(
+              label: 'تلقائي',
+              subtitle: 'أعلى جودة تناسب النت — بتقل لو النت ضعف',
+              selected: _qualityChoice == 'auto',
+              onTap: () {
+                Navigator.pop(sheetContext);
+                _chooseQuality('auto');
+              },
+            ),
             _QualityTile(
               label: '720p — أعلى جودة',
               subtitle: 'أوضح قراية للورق والكتابة',
               selected: _qualityChoice == 'high',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('high', VideoQuality.HIGH);
+                _chooseQuality('high');
               },
             ),
             _QualityTile(
@@ -893,7 +1111,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
               selected: _qualityChoice == 'medium',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('medium', VideoQuality.MEDIUM);
+                _chooseQuality('medium');
               },
             ),
             _QualityTile(
@@ -902,10 +1120,11 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
               selected: _qualityChoice == 'low',
               onTap: () {
                 Navigator.pop(sheetContext);
-                _chooseQuality('low', VideoQuality.LOW);
+                _chooseQuality('low');
               },
             ),
-          ],
+            ],
+          ),
         ),
       ),
     );
