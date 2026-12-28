@@ -67,6 +67,20 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   /// بنعمل إعادة اشتراك واحدة تجبره يوزّع من جديد.
   bool _layerRetryDone = false;
 
+  /// مستمع أحداث الغرفة. من غيره الطالب مابيعرفش ليه الاتصال اتقطع، فكان
+  /// بيفضل على شاشة فيها كاميرا مقفولة لحد ما هو اللي يدوس مغادرة.
+  EventsListener<RoomEvent>? _roomListener;
+
+  /// الطالب خرج بنفسه (زرار مغادرة / زرار الرجوع) — مفيش رسالة ولا تصرّف.
+  bool _leftRoom = false;
+
+  /// اتصرّفنا مع نهاية البث مرة واحدة بس.
+  bool _liveEndedHandled = false;
+
+  /// المدرس اختفى من الغرفة (نت قطع / التطبيق اتقفل). بنستناه شوية يرجع
+  /// قبل ما نطلّع الطالب، عشان قطعة نت لحظية ماتطردهوش من الحصة.
+  Timer? _hostGoneTimer;
+
   @override
   void initState() {
     super.initState();
@@ -85,6 +99,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     _stateSub?.cancel();
     _attendanceTimer?.cancel();
     _statsTimer?.cancel();
+    _hostGoneTimer?.cancel();
     _disconnectFromRoom();
     WakelockPlus.disable();
     super.dispose();
@@ -111,6 +126,11 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
         throw Exception('البث غير موجود');
       }
 
+      // البث خلص خلاص (المدرس أنهى وهو لسه بيدخل) — مفيش معنى للاتصال.
+      if (_liveSession!.status == LiveStatus.ended) {
+        throw Exception('البث ده خلص');
+      }
+
       // Get token from Cloud Function
       final tokenData = await cubit.getLiveKitToken(
         roomName: _liveSession!.roomName,
@@ -135,6 +155,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       // Connect to LiveKit room
       await _connectToRoom(url, token);
     } catch (e) {
+      if (!mounted || _liveEndedHandled) return;
       setState(() {
         _isConnecting = false;
         _hasError = true;
@@ -144,6 +165,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   Future<void> _connectToRoom(String url, String token) async {
+    if (!mounted || _liveEndedHandled) return;
     try {
       // adaptiveStream: false مقصود ومهم.
       // لما بيكون شغال، التطبيق بيبعت للـ SFU مقاس الفيديو اللي على الشاشة
@@ -157,7 +179,20 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
         roomOptions: const RoomOptions(adaptiveStream: false, dynacast: true),
       );
 
+      // بنسمع أحداث الغرفة من قبل الاتصال عشان مايفوتناش حاجة: المدرس خرج،
+      // الغرفة اتقفلت من السيرفر، أو الطالب نفسه اتفصل.
+      _roomListener = _room!.createListener()
+        ..on<RoomDisconnectedEvent>(_onRoomDisconnected)
+        ..on<ParticipantConnectedEvent>(_onParticipantConnected)
+        ..on<ParticipantDisconnectedEvent>(_onParticipantDisconnected);
+
       await _room!.connect(url, token);
+
+      // البث خلص وهو بيتصل (المدرس أنهى في اللحظة دي) — بنفصل على طول.
+      if (!mounted || _liveEndedHandled) {
+        await _disconnectFromRoom();
+        return;
+      }
 
       _room!.addListener(_onRoomUpdate);
 
@@ -170,10 +205,9 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       // بنسجّل الحضور من التطبيق نفسه — مش مستنيين webhook
       await _recordJoin();
 
-      // Listen for teacher's video track
-      for (var participant in _room!.remoteParticipants.values) {
-        _setupParticipant(participant);
-      }
+      // بنمسك المدرس (اللي بينشر فيديو) — مش أي مشارك، عشان طالب فاتح المايك
+      // مايتاخدش مكانه.
+      _onRoomUpdate();
 
       setState(() {
         _isConnecting = false;
@@ -182,12 +216,107 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       // بنقيس اللي واصل فعلاً كل ثانيتين (شوف _refreshReceivedStats).
       _startStatsMonitor();
     } catch (e) {
+      if (!mounted || _liveEndedHandled) return;
       setState(() {
         _isConnecting = false;
         _hasError = true;
         _errorMessage = 'فشل الاتصال بالبث: ${e.toString()}';
       });
     }
+  }
+
+  // ==================== نهاية البث / خروج المدرس ====================
+
+  /// مين المدرس في الغرفة؟ بنعرفه بالـ identity (توكن المدرس بيطلع بـ uid
+  /// بتاعه)، ولو مش معروف بنعتمد على إنه هو اللي بينشر فيديو — الطلبة
+  /// مابينشروش غير مايك.
+  bool _isTeacher(RemoteParticipant participant) {
+    final teacherId = _liveSession?.teacherId;
+    if (teacherId != null &&
+        teacherId.isNotEmpty &&
+        participant.identity == teacherId) {
+      return true;
+    }
+    return participant.videoTrackPublications.isNotEmpty;
+  }
+
+  void _onParticipantConnected(ParticipantConnectedEvent event) {
+    if (!mounted || _leftRoom || _liveEndedHandled) return;
+    // المدرس رجع بعد قطعة نت — بنلغي الطرد ونرجّع الفيديو.
+    _hostGoneTimer?.cancel();
+    _hostGoneTimer = null;
+    if (_teacherParticipant == null && _isTeacher(event.participant)) {
+      _setupParticipant(event.participant);
+    }
+  }
+
+  void _onParticipantDisconnected(ParticipantDisconnectedEvent event) {
+    if (!mounted || _leftRoom || _liveEndedHandled) return;
+
+    final participant = event.participant;
+    final wasTeacher = _teacherParticipant?.identity == participant.identity ||
+        _isTeacher(participant);
+    if (!wasTeacher) return;
+
+    // بنشيل المشارك القديم عشان لو رجع تاني نمسك المشارك الجديد ونرجّع
+    // الجودة المختارة عليه.
+    if (_teacherParticipant?.identity == participant.identity) {
+      setState(() => _teacherParticipant = null);
+    }
+
+    if (_liveSession?.status == LiveStatus.ended) {
+      unawaited(_exitAfterLiveEnded('البث خلص — المدرس أنهى البث'));
+      return;
+    }
+
+    _hostGoneTimer?.cancel();
+    _hostGoneTimer = Timer(const Duration(seconds: 20), () {
+      if (!mounted || _leftRoom || _liveEndedHandled) return;
+      final teacher = _teacherParticipant;
+      final stillGone = teacher == null ||
+          !(_room?.remoteParticipants.containsKey(teacher.identity) ?? false);
+      if (!stillGone) return;
+      if (_liveSession?.status == LiveStatus.ended) {
+        unawaited(_exitAfterLiveEnded('البث خلص — المدرس أنهى البث'));
+        return;
+      }
+      unawaited(_exitAfterLiveEnded('المدرس خرج من البث'));
+    });
+  }
+
+  void _onRoomDisconnected(RoomDisconnectedEvent event) {
+    if (!mounted || _leftRoom || _liveEndedHandled) return;
+    // إحنا اللي فصلنا — مفيش حاجة نعملها.
+    if (event.reason == DisconnectReason.clientInitiated) return;
+
+    if (_liveSession?.status == LiveStatus.ended) {
+      unawaited(_exitAfterLiveEnded('البث خلص — المدرس أنهى البث'));
+      return;
+    }
+    unawaited(_exitAfterLiveEnded('انقطع البث'));
+  }
+
+  /// بيطلّع الطالب من البث لوحده — كأنه داس «مغادرة» — ويرجّعه لصفحة
+  /// اللايفات ومعاه رسالة توضح إيه اللي حصل. بيقفل الحضور الأول عشان
+  /// الدقايق تتسجل صح.
+  Future<void> _exitAfterLiveEnded(String message) async {
+    if (!mounted || _liveEndedHandled || _leftRoom) return;
+    _liveEndedHandled = true;
+    _hostGoneTimer?.cancel();
+    _hostGoneTimer = null;
+    _statsTimer?.cancel();
+    _attendanceTimer?.cancel();
+
+    await _disconnectFromRoom();
+    if (!mounted) return;
+    // لو في شيت جودة أو dialog فاتح فوق شاشة البث، بنقفلهم الأول — من غير
+    // كده الـpop هيقفل الشيت ويسيب الطالب في الغرفة على كاميرا مقفولة.
+    final route = ModalRoute.of(context);
+    final navigator = Navigator.of(context);
+    if (route != null && !route.isCurrent) {
+      navigator.popUntil((r) => r == route);
+    }
+    navigator.pop(context, message);
   }
 
   void _setupParticipant(RemoteParticipant participant) {
@@ -206,9 +335,16 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   void _onRoomUpdate() {
     if (_room == null || !mounted) return;
 
-    // Update teacher participant
-    if (_teacherParticipant == null && _room!.remoteParticipants.isNotEmpty) {
-      _setupParticipant(_room!.remoteParticipants.values.first);
+    // Update teacher participant: بنفضّل اللي بينشر فيديو (هو المدرس)، عشان
+    // مشارك تاني (طالب فاتح المايك) مايتاخدش مكانه.
+    if (_teacherParticipant == null) {
+      final remotes = _room!.remoteParticipants.values;
+      final publishers =
+          remotes.where((p) => p.videoTrackPublications.isNotEmpty);
+      final pick = publishers.isNotEmpty
+          ? publishers.first
+          : (remotes.length == 1 ? remotes.first : null);
+      if (pick != null) _setupParticipant(pick);
     }
 
     // المشاركة ممكن تتغيّر (كاميرا ← مشاركة شاشة، أو إعادة اتصال)، فبنطبّق
@@ -320,7 +456,10 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   Future<void> _disconnectFromRoom() async {
+    _leftRoom = true;
     await _recordLeave();
+    _roomListener?.dispose();
+    _roomListener = null;
     try {
       _room?.removeListener(_onRoomUpdate);
       await _room?.disconnect();
@@ -375,6 +514,13 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     if (live == null || !mounted) return;
 
     _liveSession = live;
+
+    // المدرس داس «إنهاء البث» — بنطلّع الطالب لوحده بدل ما يقعد على كاميرا
+    // مقفولة يستنى هو اللي يدوس مغادرة.
+    if (live.status == LiveStatus.ended) {
+      unawaited(_exitAfterLiveEnded('البث خلص — المدرس أنهى البث'));
+      return;
+    }
 
     final uid = FirebaseAuth.instance.currentUser?.uid;
     if (uid == null) return;

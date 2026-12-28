@@ -322,8 +322,19 @@ class _LiveCard extends StatelessWidget {
     );
   }
 
-  void _joinLive(BuildContext context) {
-    context.push('/student-live-room/${live.id}');
+  /// بيفتح غرفة البث. لو الغرفة رجعت برسالة، معناها إن البث خلص أو المدرس
+  /// خرج والطالب اتطلّع لوحده — بنوريه السبب وهو راجع على صفحة اللايفات.
+  Future<void> _joinLive(BuildContext context) async {
+    final message =
+        await context.push<String>('/student-live-room/${live.id}');
+    if (!context.mounted || message == null || message.isEmpty) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 4),
+      ),
+    );
   }
 
   String _formatScheduledTime(DateTime dateTime) {
