@@ -316,7 +316,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     if (route != null && !route.isCurrent) {
       navigator.popUntil((r) => r == route);
     }
-    navigator.pop(context, message);
+    navigator.pop(message);
   }
 
   void _setupParticipant(RemoteParticipant participant) {
