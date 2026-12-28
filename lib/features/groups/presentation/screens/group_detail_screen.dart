@@ -13,7 +13,7 @@ import '../../../attendance/presentation/screens/offline_attendance_scanner_scre
 import '../../../students/presentation/screens/student_detail_screen.dart';
 import '../../../students/presentation/screens/add_single_student_screen.dart';
 import '../../../students/data/models/student_model.dart';
-import '../widgets/add_students_to_group_dialog.dart';
+import 'add_students_to_group_screen.dart';
 import '../../../../core/services/student_export_service.dart';
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart';
@@ -368,13 +368,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
   }
 
+  /// إضافة الطلاب بقت صفحة كاملة فيها كل اختيارات الإضافة،
+  /// مش شيت صغير فوق الصفحة.
   void _showAddStudentsDialog() {
-    showDialog(
-      context: context,
-      builder: (context) => AddStudentsToGroupDialog(
-        groupId: widget.group.id,
-        groupName: widget.group.name,
-        teacherId: widget.teacherId,
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => AddStudentsToGroupScreen(
+          groupId: widget.group.id,
+          groupName: widget.group.name,
+          teacherId: widget.teacherId,
+        ),
       ),
     ).then((_) {
       // نعيد أول صفحة بعد ما القائمة تتغيّر

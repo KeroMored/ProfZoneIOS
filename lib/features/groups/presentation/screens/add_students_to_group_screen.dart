@@ -6,6 +6,7 @@ import '../../../students/presentation/screens/import_excel_students_screen.dart
 import '../../../students/data/models/student_model.dart';
 import 'transfer_student_screen.dart';
 import 'copy_students_from_group_screen.dart';
+import 'select_existing_students_screen.dart';
 
 class AddStudentsToGroupScreen extends StatelessWidget {
   final String groupId;
@@ -87,6 +88,18 @@ class AddStudentsToGroupScreen extends StatelessWidget {
             
             const SizedBox(height: 32),
             
+            // Option 0: Select from the teacher's own students (multi-select)
+            _buildOptionCard(
+              context: context,
+              icon: Icons.checklist_rounded,
+              title: 'اختر من طلابك',
+              subtitle: 'حدد عدة طلاب وأضفهم مرة واحدة',
+              color: Colors.teal,
+              onTap: () => _navigateToSelectExisting(context),
+            ),
+
+            const SizedBox(height: 16),
+
             // Option 1: Add Single Student
             _buildOptionCard(
               context: context,
@@ -206,6 +219,32 @@ class AddStudentsToGroupScreen extends StatelessWidget {
         ),
       ),
     );
+  }
+
+  void _navigateToSelectExisting(BuildContext context) async {
+    final result = await Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => SelectExistingStudentsScreen(
+          teacherId: teacherId,
+          groupId: groupId,
+          groupName: groupName,
+        ),
+      ),
+    );
+
+    if (result != null && result is int && result > 0) {
+      if (!context.mounted) return;
+
+      Navigator.pop(context, true); // العودة مع نتيجة إيجابية
+
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text('✓ تم إضافة $result طالب للمجموعة'),
+          backgroundColor: Colors.green,
+        ),
+      );
+    }
   }
 
   void _navigateToAddSingle(BuildContext context) async {

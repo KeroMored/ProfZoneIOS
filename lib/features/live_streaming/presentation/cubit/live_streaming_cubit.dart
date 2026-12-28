@@ -126,8 +126,12 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
         .toList();
   }
 
+  /// آخر طالب اتحمّلت لايفاته — بنستخدمه في التحديث اليدوي.
+  String? _studentId;
+
   /// Load student's live sessions
   void loadStudentLiveSessions(String studentId) {
+    _studentId = studentId;
     emit(state.copyWith(isLoading: true, error: null));
 
     _liveSessionsSubscription?.cancel();
@@ -146,6 +150,25 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
         emit(state.copyWith(isLoading: false, error: error.toString()));
       },
     );
+  }
+
+  /// تحديث يدوي لصفحة لايفات الطالب (زرار التحديث / السحب لتحت).
+  ///
+  /// مفيش listener دايم على اللايفات: الطالب بيحدّث بنفسه لما مدرس ينزّل
+  /// لايف جديد. بنستنى أول نتيجة ترجع عشان مؤشر التحديث يقفل صح.
+  Future<void> refreshStudentLiveSessions() async {
+    final studentId = _studentId;
+    if (studentId == null) return;
+
+    loadStudentLiveSessions(studentId);
+
+    try {
+      await stream
+          .firstWhere((state) => state.isLoading == false)
+          .timeout(const Duration(seconds: 6));
+    } catch (_) {
+      // مهلة أو قفل للـ stream: الحالة اللي وصلت هي اللي هتتعرض.
+    }
   }
 
   /// Load a single live session

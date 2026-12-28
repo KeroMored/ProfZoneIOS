@@ -9,6 +9,11 @@ import '../cubit/live_streaming_cubit.dart';
 class StudentLivesScreen extends StatelessWidget {
   const StudentLivesScreen({super.key});
 
+  /// مفيش listener دايم على اللايفات: التحديث يدوي بالزرار أو بالسحب لتحت.
+  Future<void> _refresh(BuildContext context) {
+    return context.read<LiveStreamingCubit>().refreshStudentLiveSessions();
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -24,79 +29,90 @@ class StudentLivesScreen extends StatelessWidget {
           ),
         ),
         centerTitle: true,
+        actions: [
+          IconButton(
+            tooltip: 'تحديث',
+            icon: const Icon(Icons.refresh),
+            onPressed: () => _refresh(context),
+          ),
+        ],
       ),
       body: BlocBuilder<LiveStreamingCubit, LiveStreamingState>(
         builder: (context, state) {
-          if (state.isLoading) {
+          if (state.isLoading && state.liveSessions.isEmpty) {
             return const Center(child: CircularProgressIndicator());
           }
 
           if (state.error != null) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(context.w(4)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: context.icon(15),
-                      color: Colors.red,
-                    ),
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      state.error!,
-                      style: TextStyle(fontSize: context.sp(14)),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            return _buildCenteredState(
+              context,
+              children: [
+                Icon(
+                  Icons.error_outline,
+                  size: context.icon(15),
+                  color: Colors.red,
                 ),
-              ),
+                SizedBox(height: context.h(2)),
+                Text(
+                  state.error!,
+                  style: TextStyle(fontSize: context.sp(14)),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: context.h(2)),
+                ElevatedButton.icon(
+                  onPressed: () => _refresh(context),
+                  icon: const Icon(Icons.refresh),
+                  label: const Text('إعادة المحاولة'),
+                ),
+              ],
             );
           }
 
           final lives = state.liveSessions;
 
           if (lives.isEmpty) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(context.w(4)),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Icon(
-                      Icons.videocam_off,
-                      size: context.icon(15),
-                      color: Colors.grey,
-                    ),
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      'لا توجد Lives متاحة حالياً',
-                      style: TextStyle(
-                        fontSize: context.sp(16),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    SizedBox(height: context.h(1)),
-                    Text(
-                      'سيتم عرض الـ Lives الخاصة بمجموعاتك هنا',
-                      style: TextStyle(
-                        fontSize: context.sp(14),
-                        color: Colors.grey,
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ],
+            return _buildCenteredState(
+              context,
+              children: [
+                Icon(
+                  Icons.videocam_off,
+                  size: context.icon(15),
+                  color: Colors.grey,
                 ),
-              ),
+                SizedBox(height: context.h(2)),
+                Text(
+                  'لا توجد Lives متاحة حالياً',
+                  style: TextStyle(
+                    fontSize: context.sp(16),
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                SizedBox(height: context.h(1)),
+                Text(
+                  'سيتم عرض الـ Lives الخاصة بمجموعاتك هنا',
+                  style: TextStyle(
+                    fontSize: context.sp(14),
+                    color: Colors.grey,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+                SizedBox(height: context.h(1)),
+                Text(
+                  'اسحب لتحت أو اضغط على زرار التحديث لو المدرس نزّل لايف جديد',
+                  style: TextStyle(
+                    fontSize: context.sp(13),
+                    color: Colors.grey,
+                  ),
+                  textAlign: TextAlign.center,
+                ),
+              ],
             );
           }
 
           return RefreshIndicator(
-            onRefresh: () async {
-              // Refresh will be handled by cubit
-            },
+            onRefresh: () => _refresh(context),
             child: ListView.builder(
+              physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.all(context.w(4)),
               itemCount: lives.length,
               itemBuilder: (context, index) {
@@ -104,6 +120,35 @@ class StudentLivesScreen extends StatelessWidget {
                 return _LiveCard(live: live);
               },
             ),
+          );
+        },
+      ),
+    );
+  }
+
+  /// حالة فاضية أو خطأ — لسه قابلة للسحب لتحت عشان التحديث يشتغل.
+  Widget _buildCenteredState(
+    BuildContext context, {
+    required List<Widget> children,
+  }) {
+    return RefreshIndicator(
+      onRefresh: () => _refresh(context),
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          return ListView(
+            physics: const AlwaysScrollableScrollPhysics(),
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                child: Padding(
+                  padding: EdgeInsets.all(context.w(4)),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: children,
+                  ),
+                ),
+              ),
+            ],
           );
         },
       ),

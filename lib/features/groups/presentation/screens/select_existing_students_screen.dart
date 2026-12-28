@@ -2,7 +2,28 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../config/theme/app_colors.dart';
-import '../../../students/data/models/student_model.dart';
+
+/// طالب متاح للإضافة للمجموعة.
+///
+/// البيانات بتتجاب من teacher_student_links نفسه (الرابط فيه اسم الطالب
+/// وتليفونه وكوده)، فمفيش قراءة زيادة من collection الطلاب كلها.
+class _AvailableStudent {
+  final String id;
+  final String name;
+  final String phone;
+  final String parentPhone;
+  final String studentCode;
+  final String grade;
+
+  const _AvailableStudent({
+    required this.id,
+    required this.name,
+    required this.phone,
+    required this.parentPhone,
+    required this.studentCode,
+    required this.grade,
+  });
+}
 
 class SelectExistingStudentsScreen extends StatefulWidget {
   final String teacherId;
@@ -24,216 +45,144 @@ class SelectExistingStudentsScreen extends StatefulWidget {
 class _SelectExistingStudentsScreenState
     extends State<SelectExistingStudentsScreen> {
   final ScrollController _scrollController = ScrollController();
-  final Set<String> _selectedStudentIds = {};
-  final List<StudentModel> _students = [];
-  final Set<String> _existingStudentIds = {};
-  final Set<String> _allTeacherStudentIds = {}; // All teacher's student IDs
-  
-  bool _isLoading = false;
-  bool _isLoadingMore = false;
-  bool _hasMore = true;
-  DocumentSnapshot? _lastDocument;
-  String? _error;
-  bool _isAddingStudents = false;
+  final TextEditingController _searchController = TextEditingController();
 
-  static const int _pageSize = 15; // ✅ Pagination: 15 students per page
+  final Set<String> _selectedStudentIds = <String>{};
+
+  /// كل طلاب المدرس اللي مش في المجموعة دي (من أي مجموعة تانية أو بدون مجموعة)
+  final List<_AvailableStudent> _allStudents = <_AvailableStudent>[];
+
+  /// اللي معروض فعلاً بعد البحث
+  List<_AvailableStudent> _visibleStudents = <_AvailableStudent>[];
+
+  String _searchQuery = '';
+  bool _isLoading = false;
+  bool _isAddingStudents = false;
+  String? _error;
+
+  static const int _pageSize = 30;
+  int _visibleCount = _pageSize;
 
   @override
   void initState() {
     super.initState();
     _scrollController.addListener(_onScroll);
-    _loadExistingStudents();
+    _loadAvailableStudents();
   }
 
   @override
   void dispose() {
     _scrollController.dispose();
+    _searchController.dispose();
     super.dispose();
   }
 
   void _onScroll() {
+    if (!_scrollController.hasClients) return;
     if (_scrollController.position.pixels >=
-            _scrollController.position.maxScrollExtent - 200) {
-      if (!_isLoadingMore && _hasMore) {
-        _loadMore();
+        _scrollController.position.maxScrollExtent - 200) {
+      if (_visibleCount < _visibleStudents.length) {
+        setState(() {
+          _visibleCount = (_visibleCount + _pageSize)
+              .clamp(0, _visibleStudents.length)
+              .toInt();
+        });
       }
     }
   }
 
-  // ✅ Step 1: Load existing students in the group + Get all teacher's student IDs
-  Future<void> _loadExistingStudents() async {
-    try {
-      setState(() {
-        _isLoading = true;
-        _error = null;
-      });
+  /// كل طلاب المدرس، ناقص اللي متضافين بالفعل للمجموعة دي.
+  ///
+  /// قبل كده كان بيقرا أول 15 طالب من collection الطلاب كلها ويفلترهم بعد
+  /// كده، فكانت القايمة بتطلع طالب واحد أو فاضية. دلوقتي المصدر هو روابط
+  /// المدرس نفسه، فاللي بيظهر هو كل طلابه فعلاً.
+  Future<void> _loadAvailableStudents() async {
+    setState(() {
+      _isLoading = true;
+      _error = null;
+    });
 
-      // Get students already in this group
-      final linksSnapshot = await FirebaseFirestore.instance
+    try {
+      // 1) طلاب المجموعة دي
+      final groupLinks = await FirebaseFirestore.instance
           .collection('teacher_student_links')
           .where('teacherId', isEqualTo: widget.teacherId)
           .where('groupId', isEqualTo: widget.groupId)
           .get();
 
-      _existingStudentIds.clear();
-      for (var doc in linksSnapshot.docs) {
-        final studentId = doc.data()['studentId'] as String?;
-        if (studentId != null) {
-          _existingStudentIds.add(studentId);
-        }
+      final existingIds = <String>{};
+      for (final doc in groupLinks.docs) {
+        final id = doc.data()['studentId'] as String?;
+        if (id != null && id.isNotEmpty) existingIds.add(id);
       }
 
-      // ✅ Get ALL teacher's student IDs (from any group) for filtering
-      final allLinksSnapshot = await FirebaseFirestore.instance
+      // 2) كل روابط المدرس
+      final allLinks = await FirebaseFirestore.instance
           .collection('teacher_student_links')
           .where('teacherId', isEqualTo: widget.teacherId)
           .get();
 
-      _allTeacherStudentIds.clear();
-      for (var doc in allLinksSnapshot.docs) {
-        final studentId = doc.data()['studentId'] as String?;
-        if (studentId != null) {
-          _allTeacherStudentIds.add(studentId);
-        }
+      final byId = <String, _AvailableStudent>{};
+      for (final doc in allLinks.docs) {
+        final data = doc.data();
+        final id = data['studentId'] as String?;
+        if (id == null || id.isEmpty) continue;
+        if (existingIds.contains(id)) continue;
+        if (byId.containsKey(id)) continue;
+
+        final code = (data['studentCode'] as String?) ?? id;
+        final rawName = (data['studentName'] as String?)?.trim() ?? '';
+
+        byId[id] = _AvailableStudent(
+          id: id,
+          name: rawName.isEmpty ? 'طالب $code' : rawName,
+          phone: (data['studentPhone'] as String?) ?? '',
+          parentPhone: (data['parentPhone'] as String?) ?? '',
+          studentCode: code,
+          grade: (data['studentGrade'] as String?) ?? '',
+        );
       }
 
-      // Now load first page of students
-      await _loadStudents();
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'حدث خطأ في تحميل البيانات';
-          _isLoading = false;
-        });
-      }
-    }
-  }
+      final students = byId.values.toList()
+        ..sort((a, b) => a.name.compareTo(b.name));
 
-  // ✅ Load available students with proper pagination
-  Future<void> _loadStudents() async {
-    if (_isLoading && _students.isNotEmpty) return;
-
-    try {
+      if (!mounted) return;
       setState(() {
-        if (_students.isEmpty) {
-          _isLoading = true;
-        }
-        _error = null;
-      });
-
-      // ✅ Query students collection with pagination
-      Query query = FirebaseFirestore.instance
-          .collection('students')
-          .orderBy('name')
-          .limit(_pageSize);
-
-      // Add startAfter for pagination
-      if (_lastDocument != null) {
-        query = query.startAfterDocument(_lastDocument!);
-      }
-
-      final snapshot = await query.get();
-
-      if (snapshot.docs.isEmpty) {
-        setState(() {
-          _hasMore = false;
-          _isLoading = false;
-        });
-        return;
-      }
-
-      // Filter students: must be teacher's student AND not in current group
-      for (var doc in snapshot.docs) {
-        if (!doc.exists) continue;
-        
-        final studentId = doc.id;
-        
-        // ✅ Check if this student belongs to teacher AND not in current group
-        if (_allTeacherStudentIds.contains(studentId) && 
-            !_existingStudentIds.contains(studentId)) {
-          try {
-            final student = StudentModel.fromFirestore(doc);
-            // Check for duplicates before adding
-            if (!_students.any((s) => s.id == student.id)) {
-              _students.add(student);
-            }
-          } catch (e) {
-            print('Error parsing student ${doc.id}: $e');
-          }
-        }
-      }
-
-      setState(() {
-        _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-        _hasMore = snapshot.docs.length == _pageSize;
+        _allStudents
+          ..clear()
+          ..addAll(students);
+        _applyFilter();
         _isLoading = false;
       });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _error = 'حدث خطأ في تحميل الطلاب';
-          _isLoading = false;
-        });
-      }
+      if (!mounted) return;
+      setState(() {
+        _error = 'حدث خطأ في تحميل الطلاب';
+        _isLoading = false;
+      });
     }
   }
 
-  Future<void> _loadMore() async {
-    if (_isLoadingMore || !_hasMore || _lastDocument == null) return;
-
-    setState(() {
-      _isLoadingMore = true;
-    });
-
-    try {
-      // ✅ Query next page
-      final query = FirebaseFirestore.instance
-          .collection('students')
-          .orderBy('name')
-          .startAfterDocument(_lastDocument!)
-          .limit(_pageSize);
-
-      final snapshot = await query.get();
-
-      if (snapshot.docs.isEmpty) {
-        setState(() {
-          _hasMore = false;
-          _isLoadingMore = false;
-        });
-        return;
-      }
-
-      // Filter students
-      for (var doc in snapshot.docs) {
-        if (!doc.exists) continue;
-        
-        final studentId = doc.id;
-        
-        if (_allTeacherStudentIds.contains(studentId) && 
-            !_existingStudentIds.contains(studentId)) {
-          try {
-            final student = StudentModel.fromFirestore(doc);
-            if (!_students.any((s) => s.id == student.id)) {
-              _students.add(student);
-            }
-          } catch (e) {
-            print('Error parsing student ${doc.id}: $e');
-          }
-        }
-      }
-
-      setState(() {
-        _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-        _hasMore = snapshot.docs.length == _pageSize;
-        _isLoadingMore = false;
-      });
-    } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoadingMore = false;
-        });
-      }
+  void _applyFilter() {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) {
+      _visibleStudents = List<_AvailableStudent>.of(_allStudents);
+    } else {
+      _visibleStudents = _allStudents.where((student) {
+        return student.name.toLowerCase().contains(query) ||
+            student.phone.contains(query) ||
+            student.parentPhone.contains(query) ||
+            student.studentCode.contains(query);
+      }).toList();
     }
+    _visibleCount = _pageSize;
+  }
+
+  void _onSearchChanged(String value) {
+    setState(() {
+      _searchQuery = value;
+      _applyFilter();
+    });
   }
 
   void _toggleStudent(String studentId) {
@@ -267,7 +216,9 @@ class _SelectExistingStudentsScreenState
       int addedCount = 0;
 
       for (final studentId in _selectedStudentIds) {
-        final student = _students.firstWhere((s) => s.id == studentId);
+        final index = _allStudents.indexWhere((s) => s.id == studentId);
+        if (index == -1) continue;
+        final student = _allStudents[index];
 
         // Create new link for this group
         final linkRef = FirebaseFirestore.instance
@@ -297,13 +248,18 @@ class _SelectExistingStudentsScreenState
         addedCount++;
       }
 
+      if (addedCount == 0) {
+        setState(() => _isAddingStudents = false);
+        return;
+      }
+
       // 🔥 المهم: نزود عدد الطلاب في المجموعة
       final groupRef = FirebaseFirestore.instance
           .collection('groups')
           .doc(widget.groupId);
-      
+
       batch.update(groupRef, {
-        'studentCount': FieldValue.increment(_selectedStudentIds.length),
+        'studentCount': FieldValue.increment(addedCount),
         'updatedAt': FieldValue.serverTimestamp(),
       });
 
@@ -390,7 +346,8 @@ class _SelectExistingStudentsScreenState
       bottomNavigationBar: _selectedStudentIds.isNotEmpty
           ? SafeArea(
               child: Container(
-                padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+                padding: EdgeInsets.all(
+                    context.isMobile ? context.w(4) : context.w(3)),
                 decoration: BoxDecoration(
                   color: Colors.white,
                   boxShadow: [
@@ -406,7 +363,8 @@ class _SelectExistingStudentsScreenState
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AppColors.primary,
                     padding: EdgeInsets.symmetric(
-                      vertical: context.isMobile ? context.h(2) : context.h(1.5),
+                      vertical:
+                          context.isMobile ? context.h(2) : context.h(1.5),
                     ),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(
@@ -426,7 +384,9 @@ class _SelectExistingStudentsScreenState
                       : Text(
                           'إضافة ${_selectedStudentIds.length} طالب',
                           style: TextStyle(
-                            fontSize: context.isMobile ? context.f(4) : context.f(3.5),
+                            fontSize: context.isMobile
+                                ? context.f(4)
+                                : context.f(3.5),
                             fontWeight: FontWeight.bold,
                           ),
                         ),
@@ -438,7 +398,7 @@ class _SelectExistingStudentsScreenState
   }
 
   Widget _buildBody() {
-    if (_isLoading && _students.isEmpty) {
+    if (_isLoading && _allStudents.isEmpty) {
       return const Center(
         child: CircularProgressIndicator(),
       );
@@ -463,7 +423,7 @@ class _SelectExistingStudentsScreenState
             ),
             SizedBox(height: context.h(2)),
             ElevatedButton(
-              onPressed: _loadExistingStudents,
+              onPressed: _loadAvailableStudents,
               child: const Text('إعادة المحاولة'),
             ),
           ],
@@ -471,7 +431,7 @@ class _SelectExistingStudentsScreenState
       );
     }
 
-    if (_students.isEmpty) {
+    if (_allStudents.isEmpty) {
       return Center(
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
@@ -502,34 +462,116 @@ class _SelectExistingStudentsScreenState
       );
     }
 
-    return ListView.builder(
-      controller: _scrollController,
-      padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-      itemCount: _students.length + ((_isLoadingMore || _hasMore) ? 1 : 0),
-      itemBuilder: (context, index) {
-        if (index == _students.length) {
-          // Show loading indicator when loading more
-          if (_isLoadingMore) {
-            return Center(
-              child: Padding(
-                padding: EdgeInsets.all(context.h(2)),
-                child: const CircularProgressIndicator(),
+    final shown = _visibleCount < _visibleStudents.length
+        ? _visibleCount
+        : _visibleStudents.length;
+
+    return Column(
+      children: [
+        Padding(
+          padding: EdgeInsets.fromLTRB(
+            context.isMobile ? context.w(4) : context.w(3),
+            context.h(1.5),
+            context.isMobile ? context.w(4) : context.w(3),
+            context.h(1),
+          ),
+          child: TextField(
+            controller: _searchController,
+            onChanged: _onSearchChanged,
+            textInputAction: TextInputAction.search,
+            decoration: InputDecoration(
+              hintText: 'ابحث بالاسم أو التليفون أو الكود',
+              prefixIcon: const Icon(Icons.search),
+              suffixIcon: _searchQuery.isEmpty
+                  ? null
+                  : IconButton(
+                      icon: const Icon(Icons.close),
+                      onPressed: () {
+                        _searchController.clear();
+                        _onSearchChanged('');
+                      },
+                    ),
+              filled: true,
+              fillColor: Colors.white,
+              contentPadding: EdgeInsets.symmetric(
+                horizontal: context.w(4),
+                vertical: context.h(1.5),
               ),
-            );
-          }
-          // Placeholder to trigger load more
-          return const SizedBox(height: 1);
-        }
-
-        final student = _students[index];
-        final isSelected = _selectedStudentIds.contains(student.id);
-
-        return _buildStudentCard(student, isSelected);
-      },
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(context.w(3)),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(context.w(3)),
+                borderSide: BorderSide(color: Colors.grey.shade300),
+              ),
+            ),
+          ),
+        ),
+        Padding(
+          padding: EdgeInsets.symmetric(
+            horizontal: context.isMobile ? context.w(4) : context.w(3),
+          ),
+          child: Row(
+            children: [
+              Text(
+                '${_visibleStudents.length} طالب متاح للإضافة',
+                style: TextStyle(
+                  fontSize: context.isMobile ? context.f(3.2) : context.f(2.8),
+                  color: Colors.grey[600],
+                ),
+              ),
+              const Spacer(),
+              if (_selectedStudentIds.isNotEmpty)
+                TextButton(
+                  onPressed: () {
+                    setState(() => _selectedStudentIds.clear());
+                  },
+                  child: Text(
+                    'إلغاء الاختيار',
+                    style: TextStyle(
+                      fontSize:
+                          context.isMobile ? context.f(3.2) : context.f(2.8),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+        Expanded(
+          child: _visibleStudents.isEmpty
+              ? Center(
+                  child: Padding(
+                    padding: EdgeInsets.all(context.w(6)),
+                    child: Text(
+                      'مفيش طالب بالاسم ده',
+                      style: TextStyle(
+                        fontSize:
+                            context.isMobile ? context.f(3.5) : context.f(3),
+                        color: Colors.grey[600],
+                      ),
+                    ),
+                  ),
+                )
+              : ListView.builder(
+                  controller: _scrollController,
+                  padding: EdgeInsets.all(
+                    context.isMobile ? context.w(4) : context.w(3),
+                  ),
+                  itemCount: shown,
+                  itemBuilder: (context, index) {
+                    final student = _visibleStudents[index];
+                    final isSelected =
+                        _selectedStudentIds.contains(student.id);
+                    return _buildStudentCard(student, isSelected);
+                  },
+                ),
+        ),
+      ],
     );
   }
 
-  Widget _buildStudentCard(StudentModel student, bool isSelected) {
+  Widget _buildStudentCard(_AvailableStudent student, bool isSelected) {
     return Container(
       margin: EdgeInsets.only(bottom: context.h(1.5)),
       decoration: BoxDecoration(
@@ -538,9 +580,7 @@ class _SelectExistingStudentsScreenState
           context.isMobile ? context.w(4) : context.w(3),
         ),
         border: Border.all(
-          color: isSelected
-              ? AppColors.primary
-              : Colors.grey.shade200,
+          color: isSelected ? AppColors.primary : Colors.grey.shade200,
           width: isSelected ? 2 : 1,
         ),
         boxShadow: [
@@ -560,7 +600,8 @@ class _SelectExistingStudentsScreenState
             context.isMobile ? context.w(4) : context.w(3),
           ),
           child: Padding(
-            padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+            padding:
+                EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
             child: Row(
               children: [
                 // Checkbox
@@ -578,7 +619,9 @@ class _SelectExistingStudentsScreenState
                   child: isSelected
                       ? Icon(
                           Icons.check,
-                          size: context.isMobile ? context.icon(4) : context.icon(3.5),
+                          size: context.isMobile
+                              ? context.icon(4)
+                              : context.icon(3.5),
                           color: Colors.white,
                         )
                       : null,
@@ -600,10 +643,13 @@ class _SelectExistingStudentsScreenState
                   ),
                   child: Center(
                     child: Text(
-                      student.name.isNotEmpty ? student.name[0].toUpperCase() : '؟',
+                      student.name.isNotEmpty
+                          ? student.name[0].toUpperCase()
+                          : '؟',
                       style: TextStyle(
                         color: Colors.white,
-                        fontSize: context.isMobile ? context.f(5) : context.f(4.5),
+                        fontSize:
+                            context.isMobile ? context.f(5) : context.f(4.5),
                         fontWeight: FontWeight.bold,
                       ),
                     ),
@@ -619,7 +665,8 @@ class _SelectExistingStudentsScreenState
                       Text(
                         student.name,
                         style: TextStyle(
-                          fontSize: context.isMobile ? context.f(4) : context.f(3.5),
+                          fontSize:
+                              context.isMobile ? context.f(4) : context.f(3.5),
                           fontWeight: FontWeight.bold,
                         ),
                         maxLines: 1,
@@ -630,14 +677,20 @@ class _SelectExistingStudentsScreenState
                         children: [
                           Icon(
                             Icons.phone,
-                            size: context.isMobile ? context.icon(3.5) : context.icon(3),
+                            size: context.isMobile
+                                ? context.icon(3.5)
+                                : context.icon(3),
                             color: Colors.grey[600],
                           ),
                           SizedBox(width: context.w(1)),
                           Text(
-                            student.parentPhone,
+                            student.parentPhone.isNotEmpty
+                                ? student.parentPhone
+                                : student.phone,
                             style: TextStyle(
-                              fontSize: context.isMobile ? context.f(3) : context.f(2.5),
+                              fontSize: context.isMobile
+                                  ? context.f(3)
+                                  : context.f(2.5),
                               color: Colors.grey[600],
                             ),
                           ),
@@ -657,7 +710,9 @@ class _SelectExistingStudentsScreenState
                           child: Text(
                             student.grade,
                             style: TextStyle(
-                              fontSize: context.isMobile ? context.f(2.5) : context.f(2),
+                              fontSize: context.isMobile
+                                  ? context.f(2.5)
+                                  : context.f(2),
                               color: Colors.blue[700],
                               fontWeight: FontWeight.w600,
                             ),
