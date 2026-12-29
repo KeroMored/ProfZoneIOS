@@ -363,7 +363,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
       debugPrint('✅ Notification saved to Firestore with ID: ${docRef.id}');
 
       // بنستنى نتيجة الإرسال الحقيقية من الدالة (كام جهاز استلم فعلاً)
-      final result = await _waitForSendResult(docRef.id);
+      final result = await _waitForSendResult(docRef.id, _targetType);
 
       if (!mounted) return;
 
@@ -397,11 +397,14 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   }
 
   /// بتقرا نتيجة الإرسال الحقيقية اللي الدالة بتكتبها على مستند الإشعار:
-  /// كام جهاز كان مستهدف، وكام واحد استلم فعلاً.
-  Future<({bool ok, String message})> _waitForSendResult(String id) async {
+  /// كام جهاز كان مستهدف، كام واحد استلم، وكام طالب مالوش توكن خالص.
+  Future<({bool ok, String message})> _waitForSendResult(
+    String id,
+    String targetType,
+  ) async {
     final ref = FirebaseFirestore.instance.collection('notifications').doc(id);
 
-    for (var attempt = 0; attempt < 5; attempt++) {
+    for (var attempt = 0; attempt < 6; attempt++) {
       await Future.delayed(const Duration(seconds: 2));
       try {
         final snap = await ref.get();
@@ -414,13 +417,33 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
         final target = (data['targetCount'] ?? 0) as int;
         final sent = (data['successCount'] ?? 0) as int;
         final removed = (data['tokensRemoved'] ?? 0) as int;
+        final studentCount = data['studentCount'] as int?;
+        final reached = data['reachedStudentCount'] as int?;
+        final unreached = data['unreachedCount'] as int?;
 
         if (status == 'no_recipients') {
           return (
             ok: false,
-            message:
-                'مفيش أجهزة مسجّلة للمستلمين — اتأكد إن الطلاب فتحوا التطبيق مرة بعد التحديث'
+            message: targetType == 'my_students'
+                ? 'مفيش ولا طالب من طلابك عنده جهاز مسجّل — اتأكد إنهم فتحوا التطبيق بعد التحديث'
+                : 'مفيش أي جهاز مسجّل — مفيش حد هيتستلم',
           );
+        }
+
+        if (targetType == 'my_students' &&
+            studentCount != null &&
+            reached != null) {
+          final parts = <String>['وصل لـ $reached من $studentCount طالب'];
+          if ((unreached ?? 0) > 0) {
+            parts.add('$unreached لسه ماتسجلوش (مافتحوش التطبيق بعد التحديث)');
+          }
+          if (sent > reached) {
+            parts.add('$sent جهاز استلم');
+          }
+          if (removed > 0) {
+            parts.add('اتشال $removed توكن قديم');
+          }
+          return (ok: reached > 0, message: parts.join(' — '));
         }
 
         if (sent > 0) {
