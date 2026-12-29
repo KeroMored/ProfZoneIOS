@@ -16,6 +16,8 @@ import '../../../students/data/models/student_model.dart';
 import 'add_students_to_group_screen.dart';
 import '../../../../core/services/student_export_service.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart';
 
 class GroupDetailScreen extends StatefulWidget {
@@ -435,30 +437,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
 
     if (_studentLinks.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.people_outline, size: 80, color: Colors.grey[400]),
-              const SizedBox(height: 16),
-              Text(
-                'لا يوجد طلاب في هذه المجموعة',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[700],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'اضغط زر "إضافة طلاب" للبدء',
-                style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-              ),
-            ],
-          ),
-        ),
+      return TeacherEmptyState(
+        icon: Icons.groups_2_rounded,
+        title: 'لا يوجد طلاب في هذه المجموعة',
+        subtitle: 'اضغط زر "إضافة طلاب" للبدء',
       );
     }
 
@@ -578,61 +560,27 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     final studentId = data['studentId'] as String? ?? '';
     final linkId = data['id'] as String? ?? ''; // Document ID
 
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.w(3)),
-      ),
-      child: InkWell(
-        onTap: () => _openStudentDetails(studentId),
-        onLongPress: () => _showStudentOptionsMenu(context, data, linkId),
-        borderRadius: BorderRadius.circular(context.w(3)),
-        child: Padding(
-          padding: EdgeInsets.symmetric(
-            horizontal: context.w(4),
-            vertical: context.h(1.5),
+    return TeacherStudentCard(
+      name: name,
+      phone: phone,
+      photoUrl: photoUrl,
+      dense: true,
+      onTap: () => _openStudentDetails(studentId),
+      onLongPress: () => _showStudentOptionsMenu(context, data, linkId),
+      trailing: InkWell(
+        onTap: () => _showStudentOptionsMenu(context, data, linkId),
+        borderRadius: BorderRadius.circular(20),
+        child: Container(
+          width: 30,
+          height: 30,
+          decoration: BoxDecoration(
+            color: AppColors.surfaceVariant,
+            shape: BoxShape.circle,
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: context.isMobile ? context.w(7) : context.w(6),
-                backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                backgroundImage: photoUrl != null ? NetworkImage(photoUrl) : null,
-                child: photoUrl == null
-                    ? Icon(
-                        Icons.person,
-                        color: Theme.of(context).primaryColor,
-                        size: context.isMobile ? context.icon(7) : context.icon(6),
-                      )
-                    : null,
-              ),
-              SizedBox(width: context.w(4)),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      name,
-                      style: TextStyle(
-                        fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
-                    if (phone.isNotEmpty)
-                      Padding(
-                        padding: EdgeInsets.only(top: context.h(0.5)),
-                        child: Text(
-                          phone,
-                          style: TextStyle(
-                            fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ],
+          child: const Icon(
+            Icons.more_horiz_rounded,
+            size: 18,
+            color: AppColors.textSecondary,
           ),
         ),
       ),
