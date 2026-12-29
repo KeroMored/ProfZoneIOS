@@ -32,7 +32,7 @@ abstract class LiveStreamingRemoteDataSource {
   });
 
   /// Get all live sessions for a student (from their teachers)
-  Stream<List<LiveSessionModel>> getStudentLiveSessions(String studentId);
+  Future<List<LiveSessionModel>> getStudentLiveSessions(String studentId);
 
   /// Get a single live session
   Stream<LiveSessionModel> getLiveSession(String liveId);
@@ -175,10 +175,16 @@ class LiveStreamingRemoteDataSourceImpl
   }
 
   @override
-  Stream<List<LiveSessionModel>> getStudentLiveSessions(
-      String studentId) async* {
+
+  /// قراءة واحدة لقايمة اللايفات المتاحة للطالب.
+  ///
+  /// قبل كده كانت snapshots() — listener بيفضل مفتوح على كل لايفات مجموعاته
+  /// ويقراها من جديد مع أي تغيير. القايمة مش محتاجة تحديث لحظي، فبقت قراءة
+  /// واحدة، والتحديث بزرار أو بسحب القايمة أو أول ما الصفحة ترجع تظهر.
+  @override
+  Future<List<LiveSessionModel>> getStudentLiveSessions(
+      String studentId) async {
     try {
-      // First, get all groups this student belongs to using teacher_student_links
       final linksSnapshot = await firestore
           .collection('teacher_student_links')
           .where('studentId', isEqualTo: studentId)
@@ -191,40 +197,31 @@ class LiveStreamingRemoteDataSourceImpl
           .toSet()
           .toList();
 
-      if (studentGroupIds.isEmpty) {
-        yield [];
-        return;
+      if (studentGroupIds.isEmpty) return [];
+
+      // 'array-contains-any' بتاخد 10 عناصر كحد أقصى، فبنقسّم المجموعات
+      // على دفعات ونجمع النتيجة من غير تكرار.
+      final lives = <String, LiveSessionModel>{};
+      for (var i = 0; i < studentGroupIds.length; i += 10) {
+        final chunk = studentGroupIds.skip(i).take(10).toList();
+        final snapshot = await firestore
+            .collection('lives')
+            .where('groupIds', arrayContainsAny: chunk)
+            .where('status', whereIn: ['scheduled', 'live'])
+            .orderBy('createdAt', descending: true)
+            .get();
+
+        for (final doc in snapshot.docs) {
+          lives[doc.id] = LiveSessionModel.fromFirestore(doc);
+        }
       }
 
-      // Get live sessions that include any of the student's groups
-      // Note: Firestore 'array-contains-any' is limited to 10 items
-      // Split into batches if needed
-      if (studentGroupIds.length <= 10) {
-        yield* firestore
-            .collection('lives')
-            .where('groupIds', arrayContainsAny: studentGroupIds)
-            .where('status', whereIn: ['scheduled', 'live'])
-            .orderBy('createdAt', descending: true)
-            .snapshots()
-            .map((snapshot) => snapshot.docs
-                .map((doc) => LiveSessionModel.fromFirestore(doc))
-                .toList());
-      } else {
-        // If student has more than 10 groups, query in batches
-        yield* firestore
-            .collection('lives')
-            .where('groupIds',
-                arrayContainsAny: studentGroupIds.take(10).toList())
-            .where('status', whereIn: ['scheduled', 'live'])
-            .orderBy('createdAt', descending: true)
-            .snapshots()
-            .map((snapshot) => snapshot.docs
-                .map((doc) => LiveSessionModel.fromFirestore(doc))
-                .toList());
-      }
+      final result = lives.values.toList()
+        ..sort((a, b) => b.createdAt.compareTo(a.createdAt));
+      return result;
     } catch (e) {
       print('❌ Error in getStudentLiveSessions: $e');
-      yield [];
+      rethrow;
     }
   }
 

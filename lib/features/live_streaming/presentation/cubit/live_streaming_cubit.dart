@@ -129,46 +129,32 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
   /// آخر طالب اتحمّلت لايفاته — بنستخدمه في التحديث اليدوي.
   String? _studentId;
 
-  /// Load student's live sessions
-  void loadStudentLiveSessions(String studentId) {
+  /// تحميل لايفات الطالب — قراءة واحدة بس.
+  ///
+  /// مفيش listener بيفضل مفتوح: القايمة مش محتاجة تحديث لحظي، والتحديث بيحصل
+  /// بزرار التحديث أو بالسحب لتحت أو أول ما الصفحة ترجع تظهر.
+  Future<void> loadStudentLiveSessions(String studentId) async {
     _studentId = studentId;
     emit(state.copyWith(isLoading: true, error: null));
 
-    _liveSessionsSubscription?.cancel();
-    _liveSessionsSubscription =
-        repository.getStudentLiveSessions(studentId).listen(
-      (result) {
-        result.fold(
-          (error) => emit(state.copyWith(isLoading: false, error: error)),
-          (sessions) => emit(state.copyWith(
-            isLoading: false,
-            liveSessions: sessions,
-          )),
-        );
-      },
-      onError: (error) {
-        emit(state.copyWith(isLoading: false, error: error.toString()));
-      },
+    final result = await repository.getStudentLiveSessions(studentId);
+
+    if (isClosed) return;
+
+    result.fold(
+      (error) => emit(state.copyWith(isLoading: false, error: error)),
+      (sessions) => emit(state.copyWith(
+        isLoading: false,
+        liveSessions: sessions,
+      )),
     );
   }
 
-  /// تحديث يدوي لصفحة لايفات الطالب (زرار التحديث / السحب لتحت).
-  ///
-  /// مفيش listener دايم على اللايفات: الطالب بيحدّث بنفسه لما مدرس ينزّل
-  /// لايف جديد. بنستنى أول نتيجة ترجع عشان مؤشر التحديث يقفل صح.
-  Future<void> refreshStudentLiveSessions() async {
-    final studentId = _studentId;
-    if (studentId == null) return;
-
-    loadStudentLiveSessions(studentId);
-
-    try {
-      await stream
-          .firstWhere((state) => state.isLoading == false)
-          .timeout(const Duration(seconds: 6));
-    } catch (_) {
-      // مهلة أو قفل للـ stream: الحالة اللي وصلت هي اللي هتتعرض.
-    }
+  /// تحديث يدوي لصفحة لايفات الطالب (زرار التحديث / السحب لتحت / رجوع للصفحة).
+  Future<void> refreshStudentLiveSessions({String? studentId}) async {
+    final id = studentId ?? _studentId;
+    if (id == null) return;
+    await loadStudentLiveSessions(id);
   }
 
   /// Load a single live session
@@ -259,9 +245,8 @@ class LiveStreamingCubit extends Cubit<LiveStreamingState> {
       (error) => emit(state.copyWith(isLoading: false, error: error)),
       (_) => emit(state.copyWith(
         isLoading: false,
-        liveSessions: state.liveSessions
-            .where((live) => live.id != liveId)
-            .toList(),
+        liveSessions:
+            state.liveSessions.where((live) => live.id != liveId).toList(),
         message: 'تم حذف الـ Live',
       )),
     );

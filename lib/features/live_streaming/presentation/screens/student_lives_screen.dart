@@ -5,13 +5,49 @@ import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../data/models/live_session_model.dart';
 import '../cubit/live_streaming_cubit.dart';
+import '../../../../core/di/injection.dart';
+import '../../../auth/presentation/cubit/auth_cubit.dart';
+import '../../../auth/presentation/cubit/auth_state.dart';
 
-class StudentLivesScreen extends StatelessWidget {
+class StudentLivesScreen extends StatefulWidget {
   const StudentLivesScreen({super.key});
 
-  /// مفيش listener دايم على اللايفات: التحديث يدوي بالزرار أو بالسحب لتحت.
-  Future<void> _refresh(BuildContext context) {
-    return context.read<LiveStreamingCubit>().refreshStudentLiveSessions();
+  @override
+  State<StudentLivesScreen> createState() => _StudentLivesScreenState();
+}
+
+class _StudentLivesScreenState extends State<StudentLivesScreen>
+    with WidgetsBindingObserver {
+  /// مفيش listener دايم على اللايفات: قراءة واحدة، والتحديث بالزرار أو
+  /// بالسحب لتحت أو أول ما الصفحة ترجع تظهر تاني.
+  Future<void> _load() async {
+    final authState = getIt<AuthCubit>().state;
+    final studentId = authState is AuthAuthenticated ? authState.user.id : null;
+
+    await context
+        .read<LiveStreamingCubit>()
+        .refreshStudentLiveSessions(studentId: studentId);
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+    _load();
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // رجع للتطبيق بعد ما كان في الخلفية: بنقرا اللايفات مرة تانية.
+    if (state == AppLifecycleState.resumed) {
+      _load();
+    }
   }
 
   @override
@@ -33,7 +69,7 @@ class StudentLivesScreen extends StatelessWidget {
           IconButton(
             tooltip: 'تحديث',
             icon: const Icon(Icons.refresh),
-            onPressed: () => _refresh(context),
+            onPressed: () => _load(),
           ),
         ],
       ),
@@ -60,7 +96,7 @@ class StudentLivesScreen extends StatelessWidget {
                 ),
                 SizedBox(height: context.h(2)),
                 ElevatedButton.icon(
-                  onPressed: () => _refresh(context),
+                  onPressed: () => _load(),
                   icon: const Icon(Icons.refresh),
                   label: const Text('إعادة المحاولة'),
                 ),
@@ -110,14 +146,14 @@ class StudentLivesScreen extends StatelessWidget {
           }
 
           return RefreshIndicator(
-            onRefresh: () => _refresh(context),
+            onRefresh: () => _load(),
             child: ListView.builder(
               physics: const AlwaysScrollableScrollPhysics(),
               padding: EdgeInsets.all(context.w(4)),
               itemCount: lives.length,
               itemBuilder: (context, index) {
                 final live = lives[index];
-                return _LiveCard(live: live);
+                return _LiveCard(live: live, onReturn: _load);
               },
             ),
           );
@@ -132,7 +168,7 @@ class StudentLivesScreen extends StatelessWidget {
     required List<Widget> children,
   }) {
     return RefreshIndicator(
-      onRefresh: () => _refresh(context),
+      onRefresh: () => _load(),
       child: LayoutBuilder(
         builder: (context, constraints) {
           return ListView(
@@ -159,7 +195,10 @@ class StudentLivesScreen extends StatelessWidget {
 class _LiveCard extends StatelessWidget {
   final LiveSessionModel live;
 
-  const _LiveCard({required this.live});
+  /// بتتنادى لما الطالب يرجع من غرفة البث — بنحدّث القايمة ساعتها.
+  final VoidCallback? onReturn;
+
+  const _LiveCard({required this.live, this.onReturn});
 
   @override
   Widget build(BuildContext context) {
@@ -325,8 +364,10 @@ class _LiveCard extends StatelessWidget {
   /// بيفتح غرفة البث. لو الغرفة رجعت برسالة، معناها إن البث خلص أو المدرس
   /// خرج والطالب اتطلّع لوحده — بنوريه السبب وهو راجع على صفحة اللايفات.
   Future<void> _joinLive(BuildContext context) async {
-    final message =
-        await context.push<String>('/student-live-room/${live.id}');
+    final message = await context.push<String>('/student-live-room/${live.id}');
+
+    onReturn?.call();
+
     if (!context.mounted || message == null || message.isEmpty) return;
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(

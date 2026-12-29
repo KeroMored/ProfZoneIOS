@@ -29,7 +29,7 @@ abstract class LiveStreamingRepository {
   });
 
   /// Get all live sessions for a student
-  Stream<Either<String, List<LiveSessionModel>>> getStudentLiveSessions(
+  Future<Either<String, List<LiveSessionModel>>> getStudentLiveSessions(
       String studentId);
 
   /// Get a single live session

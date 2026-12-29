@@ -71,16 +71,14 @@ class LiveStreamingRepositoryImpl implements LiveStreamingRepository {
   }
 
   @override
-  Stream<Either<String, List<LiveSessionModel>>> getStudentLiveSessions(
-      String studentId) {
+  @override
+  Future<Either<String, List<LiveSessionModel>>> getStudentLiveSessions(
+      String studentId) async {
     try {
-      return remoteDataSource
-          .getStudentLiveSessions(studentId)
-          .map<Either<String, List<LiveSessionModel>>>(
-              (sessions) => Right(sessions))
-          .handleError((error) => Left(error.toString()));
+      final sessions = await remoteDataSource.getStudentLiveSessions(studentId);
+      return Right(sessions);
     } catch (e) {
-      return Stream.value(Left(e.toString()));
+      return Left(e.toString());
     }
   }
 
