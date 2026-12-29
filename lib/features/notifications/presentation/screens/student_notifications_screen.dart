@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
-import '../../data/models/notification_model.dart';
+import '../../data/datasources/student_notifications_data_source.dart';
 
 class StudentNotificationsScreen extends StatefulWidget {
   final String studentId;
@@ -13,16 +13,21 @@ class StudentNotificationsScreen extends StatefulWidget {
   });
 
   @override
-  State<StudentNotificationsScreen> createState() => _StudentNotificationsScreenState();
+  State<StudentNotificationsScreen> createState() =>
+      _StudentNotificationsScreenState();
 }
 
-class _StudentNotificationsScreenState extends State<StudentNotificationsScreen> {
+class _StudentNotificationsScreenState
+    extends State<StudentNotificationsScreen> {
   final ScrollController _scrollController = ScrollController();
-  final List<DocumentSnapshot> _notifications = [];
-  DocumentSnapshot? _lastDocument;
+  final StudentNotificationsDataSource _dataSource =
+      StudentNotificationsDataSource();
+  final List<StudentNotificationItem> _notifications = [];
   bool _isLoading = false;
   bool _hasMore = true;
-  static const int _pageSize = 10;
+  bool _loadFailed = false;
+  int? _nextBefore;
+  static const int _pageSize = 15;
 
   @override
   void initState() {
@@ -46,87 +51,67 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
     }
   }
 
+  /// بتجيب صفحة الإشعارات من الـ Cloud Function: بث المدرسين اللي يخصه
+  /// (الكل + مدرسينه) + إشعاراته الشخصية، مرتبة من الأحدث للأقدم.
+  /// الإشعارات دي محفوظة في فايرستور، فمش بتعتمد على إن الـ push وصل.
   Future<void> _loadFirstPage() async {
     if (_isLoading) return;
 
-    print('🔔 Loading first page of notifications for student: ${widget.studentId}');
-
     setState(() {
       _isLoading = true;
+      _loadFailed = false;
       _notifications.clear();
-      _lastDocument = null;
+      _nextBefore = null;
       _hasMore = true;
     });
 
     try {
-      final query = FirebaseFirestore.instance
-          .collection('user_notifications')
-          .doc(widget.studentId)
-          .collection('notifications')
-          .orderBy('receivedAt', descending: true)
-          .limit(_pageSize);
-
-      print('📡 Executing query...');
-      final snapshot = await query.get();
-      print('✅ Query completed. Found ${snapshot.docs.length} notifications');
-
-      if (mounted) {
-        setState(() {
-          _notifications.addAll(snapshot.docs);
-          _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-          _hasMore = snapshot.docs.length == _pageSize;
-          _isLoading = false;
-        });
-        print('✅ State updated. Total notifications: ${_notifications.length}');
-      }
+      final page = await _dataSource.fetch(limit: _pageSize);
+      if (!mounted) return;
+      setState(() {
+        _notifications.addAll(page.items);
+        _nextBefore = page.nextBefore;
+        _hasMore = page.hasMore;
+        _isLoading = false;
+      });
     } catch (e) {
-      print('❌ Error loading notifications: $e');
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      debugPrint('❌ Error loading notifications: $e');
+      if (!mounted) return;
+      setState(() {
+        _isLoading = false;
+        _loadFailed = true;
+      });
     }
   }
 
   Future<void> _loadMore() async {
-    if (_isLoading || !_hasMore || _lastDocument == null) return;
+    if (_isLoading || !_hasMore || _nextBefore == null) return;
 
     setState(() => _isLoading = true);
 
     try {
-      final query = FirebaseFirestore.instance
-          .collection('user_notifications')
-          .doc(widget.studentId)
-          .collection('notifications')
-          .orderBy('receivedAt', descending: true)
-          .startAfterDocument(_lastDocument!)
-          .limit(_pageSize);
-
-      final snapshot = await query.get();
-
-      if (mounted) {
-        setState(() {
-          _notifications.addAll(snapshot.docs);
-          _lastDocument = snapshot.docs.isNotEmpty ? snapshot.docs.last : null;
-          _hasMore = snapshot.docs.length == _pageSize;
-          _isLoading = false;
-        });
-      }
+      final page = await _dataSource.fetch(
+        limit: _pageSize,
+        beforeMillis: _nextBefore,
+      );
+      if (!mounted) return;
+      setState(() {
+        _notifications.addAll(page.items);
+        _nextBefore = page.nextBefore;
+        _hasMore = page.hasMore;
+        _isLoading = false;
+      });
     } catch (e) {
-      if (mounted) {
-        setState(() {
-          _isLoading = false;
-        });
-      }
+      debugPrint('❌ Error loading more notifications: $e');
+      if (!mounted) return;
+      setState(() => _isLoading = false);
     }
   }
 
   int _getUnreadCount() {
-    return _notifications.where((doc) {
-      final data = doc.data() as Map<String, dynamic>?;
-      return data?['isRead'] == false;
-    }).length;
+    return _notifications
+        .where((item) => !item.isBroadcast && item.isRead == false)
+        .length;
   }
 
   @override
@@ -174,7 +159,8 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                     // Unread count banner
                     if (_getUnreadCount() > 0)
                       Container(
-                        padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 16),
+                        padding: const EdgeInsets.symmetric(
+                            vertical: 12, horizontal: 16),
                         color: Colors.blue.withValues(alpha: 0.1),
                         child: Row(
                           children: [
@@ -220,9 +206,10 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                                 ),
                               );
                             }
-                            final notificationDoc = _notifications[index];
-                            final notification = NotificationModel.fromFirestore(notificationDoc);
-                            return _buildNotificationCard(notification, index);
+                            return _buildNotificationCard(
+                              _notifications[index],
+                              index,
+                            );
                           },
                         ),
                       ),
@@ -232,9 +219,19 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
     );
   }
 
-  Widget _buildNotificationCard(NotificationModel notification, int index) {
+  Widget _buildNotificationCard(
+    StudentNotificationItem notification,
+    int index,
+  ) {
     final dateFormat = DateFormat('dd/MM/yyyy - hh:mm a', 'ar');
-    final isUnread = notification.isRead == false;
+    final isBroadcast = notification.isBroadcast;
+    final isUnread = !isBroadcast && notification.isRead == false;
+    // في البث بنعرض اسم المدرس اللي بعت، وفي الشخصي بنعرض عنوان الإشعار
+    final headerText = isBroadcast
+        ? notification.senderName
+        : (notification.title.isNotEmpty
+            ? notification.title
+            : notification.senderName);
 
     return Container(
       margin: EdgeInsets.only(
@@ -313,7 +310,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
             children: [
               Expanded(
                 child: Text(
-                  notification.title,
+                  headerText,
                   style: TextStyle(
                     fontSize: 16,
                     fontWeight: isUnread ? FontWeight.bold : FontWeight.w600,
@@ -369,7 +366,9 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
                     ),
                     const SizedBox(width: 4),
                     Text(
-                      dateFormat.format(notification.receivedAt ?? notification.sentAt),
+                      dateFormat.format(
+                        notification.date ?? DateTime.now(),
+                      ),
                       style: TextStyle(
                         fontSize: 12,
                         color: Colors.grey[600],
@@ -448,7 +447,9 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
           ),
           const SizedBox(height: 8),
           Text(
-            'سيتم عرض الإشعارات هنا عند استلامها',
+            _loadFailed
+                ? 'مش قادرين نجيب الإشعارات دلوقتي — اسحب لتحت وحاول تاني'
+                : 'هتلاقي هنا إشعارات مدرسينك وأي تنبيهات جديدة',
             style: TextStyle(
               fontSize: 14,
               color: Colors.grey[600],
@@ -467,7 +468,7 @@ class _StudentNotificationsScreenState extends State<StudentNotificationsScreen>
           .collection('notifications')
           .doc(notificationId)
           .update({'isRead': true});
-      
+
       // ✅ Reload the page to reflect changes
       await _loadFirstPage();
     } catch (e) {

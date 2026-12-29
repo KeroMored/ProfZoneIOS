@@ -193,6 +193,155 @@ exports.sendNotificationToTopic = functions.firestore
     }
   });
 
+// ============================================
+// 📥 إشعارات الطالب — صفحة الإشعارات
+// ============================================
+
+/**
+ * بترجّع للطالب كل الإشعارات اللي تخصه من غير أي نسخ لكل طالب:
+ *  1) البث الموجه للكل (targetType = all_users)
+ *  2) البث اللي مدرسينه بعتوه (targetType = my_students + senderId بتاعهم)
+ *  3) إشعاراته الشخصية (user_notifications/{studentId}/notifications)
+ *
+ * المصدر الوحيد للحقيقة هو مستند notifications اللي بيتكتب وقت الإرسال،
+ * فالإشعار بيفضل موجود حتى لو الطالب مسح الـ push من موبايله.
+ *
+ * التكلفة: مستند الطالب + روابط مدرسينه + آخر 120 إشعار + صندوقه الشخصي.
+ * مفيش كتابة لأي مستند لكل طالب، ومفيش composite index مطلوب.
+ */
+exports.getStudentNotifications = functions.https.onCall(async (data, context) => {
+  try {
+    if (!context.auth) {
+      throw new functions.https.HttpsError(
+        'unauthenticated',
+        'المستخدم غير مسجل دخول'
+      );
+    }
+
+    const uid = context.auth.uid;
+    const pageSize = Math.min(Math.max(Number(data && data.limit) || 15, 1), 50);
+    const beforeMillis = Number(data && data.before) || null;
+    const SCAN_WINDOW = 120;
+
+    const db = admin.firestore();
+
+    // 1) مين الطالب صاحب الجلسة دي؟
+    let studentId = null;
+    const byAuth = await db
+      .collection('users')
+      .where('currentAuthUid', '==', uid)
+      .where('role', '==', 'student')
+      .limit(1)
+      .get();
+
+    if (!byAuth.empty) studentId = byAuth.docs[0].id;
+
+    if (!studentId) {
+      const direct = await db.collection('users').doc(uid).get();
+      if (direct.exists && direct.data().role === 'student') studentId = direct.id;
+    }
+
+    if (!studentId) {
+      throw new functions.https.HttpsError(
+        'permission-denied',
+        'مفيش حساب طالب مرتبط بالجلسة دي'
+      );
+    }
+
+    // 2) مدرسينه (الروابط النشطة)
+    const links = await db
+      .collection('teacher_student_links')
+      .where('studentId', '==', studentId)
+      .where('isActive', '==', true)
+      .get();
+
+    const teacherIds = [
+      ...new Set(links.docs.map((d) => d.data().teacherId).filter(Boolean)),
+    ];
+
+    // 3) البث — نافذة من الأحدث، والفلترة في الميموري
+    let notifQuery = db.collection('notifications').orderBy('sentAt', 'desc');
+    if (beforeMillis) {
+      notifQuery = notifQuery.where(
+        'sentAt',
+        '<',
+        admin.firestore.Timestamp.fromMillis(beforeMillis)
+      );
+    }
+    const notifSnap = await notifQuery.limit(SCAN_WINDOW).get();
+
+    const items = [];
+    notifSnap.docs.forEach((doc) => {
+      const n = doc.data() || {};
+      const forEveryone = n.targetType === 'all_users';
+      const forMyTeacher =
+        n.targetType === 'my_students' && teacherIds.includes(n.senderId);
+      if (!forEveryone && !forMyTeacher) return;
+
+      const ts = n.sentAt || null;
+      items.push({
+        id: doc.id,
+        kind: 'broadcast',
+        audience: forEveryone ? 'all' : 'teacher',
+        senderId: n.senderId || '',
+        senderName: n.senderName || n.title || 'مدرس',
+        title: n.title || '',
+        body: n.body || '',
+        dateMillis: ts && ts.toMillis ? ts.toMillis() : null,
+        isRead: null,
+      });
+    });
+
+    // 4) صندوق الطالب الشخصي (الترحيب)
+    const inbox = await db
+      .collection('user_notifications')
+      .doc(studentId)
+      .collection('notifications')
+      .orderBy('receivedAt', 'desc')
+      .limit(30)
+      .get();
+
+    inbox.docs.forEach((doc) => {
+      const n = doc.data() || {};
+      const ts = n.receivedAt || n.sentAt || null;
+      items.push({
+        id: doc.id,
+        kind: 'personal',
+        audience: 'student',
+        senderId: n.senderId || 'system',
+        senderName: n.senderName || 'ProfZone',
+        title: n.title || '',
+        body: n.body || '',
+        dateMillis: ts && ts.toMillis ? ts.toMillis() : null,
+        isRead: n.isRead === true,
+      });
+    });
+
+    items.sort((a, b) => (b.dateMillis || 0) - (a.dateMillis || 0));
+
+    const merged = beforeMillis
+      ? items.filter((i) => (i.dateMillis || 0) < beforeMillis)
+      : items;
+    const page = merged.slice(0, pageSize);
+
+    return {
+      success: true,
+      studentId,
+      teacherCount: teacherIds.length,
+      items: page,
+      hasMore: merged.length > pageSize,
+      nextBefore: page.length ? page[page.length - 1].dateMillis : null,
+    };
+  } catch (error) {
+    console.error('❌ [STUDENT_NOTIFICATIONS] Error:', error);
+    if (error instanceof functions.https.HttpsError) throw error;
+    throw new functions.https.HttpsError(
+      'internal',
+      (error && error.message) || 'حصل خطأ في تحميل الإشعارات'
+    );
+  }
+});
+
 /**
  * Optional: Clean up old notifications (runs daily)
  * 
