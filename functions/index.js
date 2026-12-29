@@ -18,93 +18,171 @@ const LIVEKIT_URL = defineString('LIVEKIT_URL');
 const LIVEKIT_API_KEY = defineString('LIVEKIT_API_KEY');
 const LIVEKIT_API_SECRET = defineString('LIVEKIT_API_SECRET');
 
+// ============================================
+// 📤 إرسال إشعارات المدرس — مستلمين محددين من السيرفر
+// ============================================
+
 /**
- * Send notification to FCM Topic when new notification is created
- * 
- * Trigger: Firestore onCreate
- * Collection: notifications
- * 
- * This function:
- * 1. Reads the notification document (1 read)
- * 2. Determines the appropriate FCM topic
- * 3. Sends notification to topic (ZERO Firestore reads!)
- * 4. Updates notification with sent status
- * 
- * Cost: ~$0.00006 per notification (basically free)
+ * بيبعت البث بتاع المدرس على أجهزة المستلمين نفسهم، مش topics.
+ *
+ * - my_students: الطلبة المربوطين بالمدرس (روابط نشطة في teacher_student_links)
+ * - all_users:   كل اللي عنده توكن جهاز مسجل في fcm_tokens
+ * - all_students / all_teachers: بالدور من مستندات users
+ *
+ * بيقرا التوكنات بـ Admin SDK ويبعت بـ sendEachForMulticast على دفعات 500،
+ * وبيمسح التوكنات اللي FCM بيرجّعها مش صالحة (عشان المجموعة ماتبوظش)،
+ * وبيسجل النتيجة على مستند الإشعار نفسه.
  */
-exports.sendNotificationToTopic = functions.firestore
+exports.sendNotificationToRecipients = functions.firestore
   .document('notifications/{notificationId}')
   .onCreate(async (snap, context) => {
+    const notificationId = context.params.notificationId;
+    const notification = snap.data() || {};
+    const db = admin.firestore();
+
     try {
-      const notificationId = context.params.notificationId;
-      const notification = snap.data();
-      
-      console.log('📤 [NOTIFICATION] Starting send process...');
-      console.log(`📋 [NOTIFICATION] ID: ${notificationId}`);
-      console.log(`👤 [NOTIFICATION] Sender: ${notification.senderName} (${notification.senderId})`);
-      console.log(`🎯 [NOTIFICATION] Target: ${notification.targetType}`);
-      console.log(`📝 [NOTIFICATION] Title: ${notification.title}`);
-      console.log(`📝 [NOTIFICATION] Body: ${notification.body}`);
-      
-      // Validate notification data
+      console.log(
+        `📤 [NOTIFY] start id=${notificationId} target=${notification.targetType} sender=${notification.senderId}`
+      );
+
       if (!notification.senderId || !notification.targetType || !notification.body) {
-        console.error('❌ [NOTIFICATION] Invalid notification data');
         await snap.ref.update({
           sent: false,
+          deliveryStatus: 'failed',
           error: 'Invalid notification data',
           processedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         return null;
       }
-      
-      // Determine which FCM topic to send to
-      let topic;
-      let topicDescription;
-      
-      if (notification.targetType === 'all_users') {
-        topic = 'all_users';
-        topicDescription = 'All users (students + teachers + admins)';
-      } else if (notification.targetType === 'all_students') {
-        topic = 'all_students';
-        topicDescription = 'All students';
-      } else if (notification.targetType === 'all_teachers') {
-        topic = 'all_teachers';
-        topicDescription = 'All teachers';
-      } else if (notification.targetType === 'my_students') {
-        // Send to specific teacher's students
-        topic = `teacher_${notification.senderId}`;
-        topicDescription = `Students of teacher ${notification.senderName}`;
+
+      // ---------- 1) المستلمين ----------
+      let recipientIds = [];
+      let audience = '';
+      let tokenEntries = [];
+
+      if (notification.targetType === 'my_students') {
+        // روابط المدرس ده. خد بالك: الرابط بيخزّن studentId = مستند
+        // students، بينما التوكنات متخزنة بمفتاح مستند users (اللي هو
+        // studentCode للطالب). فبنحوّل بينهم قبل ما نقرا التوكنات.
+        const links = await db
+          .collection('teacher_student_links')
+          .where('teacherId', '==', notification.senderId)
+          .where('isActive', '==', true)
+          .get();
+
+        const linkStudentIds = [...new Set(
+          links.docs.map((d) => d.data().studentId).filter(Boolean)
+        )];
+        const linkCodes = [...new Set(
+          links.docs.map((d) => d.data().studentCode).filter(Boolean)
+        )];
+
+        // مستند users اللي بيخص كل طالب
+        const userDocIds = new Set(linkCodes);
+        for (let i = 0; i < linkStudentIds.length; i += 30) {
+          const chunk = linkStudentIds.slice(i, i + 30);
+          const usersSnap = await db
+            .collection('users')
+            .where('studentId', 'in', chunk)
+            .get();
+          usersSnap.docs.forEach((doc) => {
+            if ((doc.data().role || 'student') === 'student') {
+              userDocIds.add(doc.id);
+            }
+          });
+        }
+        // احتمال إن بعض الروابط القديمة مخزنة مستند users نفسه
+        linkStudentIds.forEach((id) => userDocIds.add(id));
+
+        recipientIds = [...userDocIds];
+        audience = `students of teacher ${notification.senderId}`;
+      } else if (notification.targetType === 'all_users') {
+        // كل اللي عنده جهاز مسجل — التوكنات نفسها هي قائمة المستلمين
+        const tokensSnap = await db.collection('fcm_tokens').get();
+        tokensSnap.docs.forEach((doc) => {
+          const token = (doc.data().token || '').trim();
+          if (token) tokenEntries.push({ docId: doc.id, token });
+        });
+        recipientIds = tokenEntries.map((e) => e.docId);
+        audience = 'all users with a registered device';
+      } else if (
+        notification.targetType === 'all_students' ||
+        notification.targetType === 'all_teachers'
+      ) {
+        const role =
+          notification.targetType === 'all_students' ? 'student' : 'teacher';
+        const usersSnap = await db
+          .collection('users')
+          .where('role', '==', role)
+          .get();
+        recipientIds = usersSnap.docs.map((d) => d.id);
+        audience = `all ${role}s`;
       } else {
-        console.error(`❌ [NOTIFICATION] Unknown target type: ${notification.targetType}`);
         await snap.ref.update({
           sent: false,
+          deliveryStatus: 'failed',
           error: `Unknown target type: ${notification.targetType}`,
           processedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
         return null;
       }
-      
-      console.log(`🎯 [NOTIFICATION] Target topic: ${topic}`);
-      console.log(`📢 [NOTIFICATION] Target description: ${topicDescription}`);
-      
-      // Prepare FCM message
-      const message = {
-        topic: topic,
-        notification: {
-          title: notification.title || notification.senderName,
-          body: notification.body,
-        },
+
+      // ---------- 2) التوكنات (لباقي الأنواع) ----------
+      if (notification.targetType !== 'all_users') {
+        for (let i = 0; i < recipientIds.length; i += 300) {
+          const refs = recipientIds
+            .slice(i, i + 300)
+            .map((id) => db.collection('fcm_tokens').doc(id));
+          if (refs.length === 0) break;
+          const docs = await db.getAll(...refs);
+          docs.forEach((doc) => {
+            const data = doc.exists ? doc.data() : null;
+            const token = data && data.token ? String(data.token).trim() : '';
+            if (token) tokenEntries.push({ docId: doc.id, token });
+          });
+        }
+      }
+
+      // نفس الجهاز ممكن يكون متسجل أكتر من مرة — نبعتله مرة واحدة
+      const seenTokens = new Set();
+      tokenEntries = tokenEntries.filter((entry) => {
+        if (seenTokens.has(entry.token)) return false;
+        seenTokens.add(entry.token);
+        return true;
+      });
+
+      // ---------- 3) مفيش أجهزة ----------
+      if (tokenEntries.length === 0) {
+        await snap.ref.update({
+          sent: false,
+          deliveryStatus: 'no_recipients',
+          audience,
+          recipientCount: recipientIds.length,
+          targetCount: 0,
+          successCount: 0,
+          failureCount: 0,
+          tokensRemoved: 0,
+          processedAt: admin.firestore.FieldValue.serverTimestamp(),
+        });
+        console.log(
+          `⚠️ [NOTIFY] no device tokens — audience="${audience}" recipients=${recipientIds.length}`
+        );
+        return null;
+      }
+
+      // ---------- 4) الإرسال ----------
+      const title = notification.title || notification.senderName || 'ProfZone';
+      const baseMessage = {
+        notification: { title, body: notification.body },
         data: {
           notificationId: notificationId,
           senderId: notification.senderId,
-          senderName: notification.senderName,
+          senderName: notification.senderName || '',
           senderRole: notification.senderRole || 'teacher',
           targetType: notification.targetType,
           sentAt: new Date().toISOString(),
-          // Add custom data if needed
           ...(notification.customData || {}),
         },
-        // Android-specific options
         android: {
           priority: 'high',
           notification: {
@@ -114,82 +192,100 @@ exports.sendNotificationToTopic = functions.firestore
             defaultVibrateTimings: true,
             defaultSound: true,
             defaultLightSettings: true,
-            // Large icon (app icon)
             icon: 'ic_notification',
-            // Notification color (teal from your theme)
             color: '#5fbdba',
           },
         },
-        // iOS-specific options
         apns: {
-          headers: {
-            'apns-priority': '10', // High priority
-          },
+          headers: { 'apns-priority': '10' },
           payload: {
             aps: {
               sound: 'default',
               badge: 1,
-              alert: {
-                title: notification.title || notification.senderName,
-                body: notification.body,
-              },
+              alert: { title, body: notification.body },
             },
           },
         },
       };
-      
-      console.log('📨 [NOTIFICATION] Sending to FCM...');
-      
-      // Send notification to FCM Topic
-      // This sends to ALL devices subscribed to this topic
-      // ZERO Firestore reads! Just one FCM API call.
-      const response = await admin.messaging().send(message);
-      
-      console.log('✅ [NOTIFICATION] Successfully sent to FCM!');
-      console.log(`📬 [NOTIFICATION] FCM Response: ${response}`);
-      
-      // Update notification document with success status
+
+      const invalidTokenCodes = new Set([
+        'messaging/registration-token-not-registered',
+        'messaging/invalid-registration-token',
+        'messaging/invalid-argument',
+      ]);
+
+      let successCount = 0;
+      let failureCount = 0;
+      let tokensRemoved = 0;
+
+      for (let i = 0; i < tokenEntries.length; i += 500) {
+        const chunk = tokenEntries.slice(i, i + 500);
+        const result = await admin.messaging().sendEachForMulticast({
+          ...baseMessage,
+          tokens: chunk.map((e) => e.token),
+        });
+
+        successCount += result.successCount;
+        failureCount += result.failureCount;
+
+        const deadEntries = [];
+        result.responses.forEach((response, index) => {
+          if (response.success) return;
+          const code = response.error && response.error.code;
+          if (invalidTokenCodes.has(code)) deadEntries.push(chunk[index]);
+        });
+
+        if (deadEntries.length > 0) {
+          const batch = db.batch();
+          deadEntries.forEach((entry) => {
+            batch.delete(db.collection('fcm_tokens').doc(entry.docId));
+          });
+          await batch.commit();
+          tokensRemoved += deadEntries.length;
+        }
+
+        console.log(
+          `📬 [NOTIFY] batch ${Math.floor(i / 500) + 1}: ok=${result.successCount} fail=${result.failureCount} dead=${deadEntries.length}`
+        );
+      }
+
       await snap.ref.update({
-        sent: true,
-        sentToTopic: topic,
-        fcmMessageId: response,
+        sent: successCount > 0,
+        deliveryStatus: successCount > 0 ? 'sent' : 'failed',
+        audience,
+        recipientCount: recipientIds.length,
+        targetCount: tokenEntries.length,
+        successCount,
+        failureCount,
+        tokensRemoved,
         processedAt: admin.firestore.FieldValue.serverTimestamp(),
-        deliveryStatus: 'sent',
       });
-      
-      console.log('💾 [NOTIFICATION] Updated notification status in Firestore');
-      console.log('🎉 [NOTIFICATION] Process completed successfully!');
-      
+
+      console.log(
+        `✅ [NOTIFY] done id=${notificationId} targeted=${tokenEntries.length} ok=${successCount} fail=${failureCount} removed=${tokensRemoved}`
+      );
+
       return {
-        success: true,
-        messageId: response,
-        topic: topic,
+        success: successCount > 0,
+        targetCount: tokenEntries.length,
+        successCount,
+        failureCount,
+        tokensRemoved,
       };
-      
     } catch (error) {
-      console.error('❌ [NOTIFICATION] Error:', error);
-      console.error('❌ [NOTIFICATION] Error code:', error.code);
-      console.error('❌ [NOTIFICATION] Error message:', error.message);
-      console.error('❌ [NOTIFICATION] Stack trace:', error.stack);
-      
-      // Update notification with error status
+      console.error('❌ [NOTIFY] Error:', error);
       try {
         await snap.ref.update({
           sent: false,
-          error: error.message,
-          errorCode: error.code || 'unknown',
-          processedAt: admin.firestore.FieldValue.serverTimestamp(),
           deliveryStatus: 'failed',
+          error: (error && error.message) || 'unknown error',
+          errorCode: (error && error.code) || 'unknown',
+          processedAt: admin.firestore.FieldValue.serverTimestamp(),
         });
       } catch (updateError) {
-        console.error('❌ [NOTIFICATION] Failed to update error status:', updateError);
+        console.error('❌ [NOTIFY] Failed to update error status:', updateError);
       }
-      
-      // Don't throw - we don't want to retry on permanent failures
-      return {
-        success: false,
-        error: error.message,
-      };
+      return null;
     }
   });
 
@@ -600,7 +696,8 @@ exports.logNotificationAnalytics = functions.firestore
           .doc(new Date().toISOString().split('T')[0]) // YYYY-MM-DD
           .set({
             notificationsSent: admin.firestore.FieldValue.increment(1),
-            [`notificationsByTopic.${after.sentToTopic}`]: admin.firestore.FieldValue.increment(1),
+            [`notificationsByAudience.${after.audience || after.targetType || 'unknown'}`]:
+              admin.firestore.FieldValue.increment(1),
             lastUpdated: admin.firestore.FieldValue.serverTimestamp(),
           }, { merge: true });
         

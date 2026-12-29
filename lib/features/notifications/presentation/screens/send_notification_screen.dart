@@ -20,7 +20,7 @@ class SendNotificationScreen extends StatefulWidget {
 class _SendNotificationScreenState extends State<SendNotificationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _bodyController = TextEditingController();
-  
+
   String _targetType = 'my_students';
   bool _isSending = false;
 
@@ -46,7 +46,8 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           ),
         ),
         leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
+          icon: const Icon(Icons.arrow_back_ios_new,
+              color: Colors.white, size: 20),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -361,14 +362,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
 
       debugPrint('✅ Notification saved to Firestore with ID: ${docRef.id}');
 
+      // بنستنى نتيجة الإرسال الحقيقية من الدالة (كام جهاز استلم فعلاً)
+      final result = await _waitForSendResult(docRef.id);
+
       if (!mounted) return;
 
-      // Show success message
       ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('✅ تم إرسال الإشعار بنجاح'),
-          backgroundColor: Colors.green,
-          duration: Duration(seconds: 3),
+        SnackBar(
+          content: Text(result.message),
+          backgroundColor: result.ok ? Colors.green : Colors.red,
+          duration: const Duration(seconds: 5),
         ),
       );
 
@@ -376,7 +379,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
       Navigator.pop(context, true);
     } catch (e) {
       debugPrint('❌ Error sending notification: $e');
-      
+
       if (!mounted) return;
 
       ScaffoldMessenger.of(context).showSnackBar(
@@ -393,9 +396,59 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
     }
   }
 
+  /// بتقرا نتيجة الإرسال الحقيقية اللي الدالة بتكتبها على مستند الإشعار:
+  /// كام جهاز كان مستهدف، وكام واحد استلم فعلاً.
+  Future<({bool ok, String message})> _waitForSendResult(String id) async {
+    final ref = FirebaseFirestore.instance.collection('notifications').doc(id);
+
+    for (var attempt = 0; attempt < 5; attempt++) {
+      await Future.delayed(const Duration(seconds: 2));
+      try {
+        final snap = await ref.get();
+        final data = snap.data();
+        if (data == null) continue;
+
+        final status = data['deliveryStatus'] as String?;
+        if (status == null) continue; // الدالة لسه مابدأتش
+
+        final target = (data['targetCount'] ?? 0) as int;
+        final sent = (data['successCount'] ?? 0) as int;
+        final removed = (data['tokensRemoved'] ?? 0) as int;
+
+        if (status == 'no_recipients') {
+          return (
+            ok: false,
+            message:
+                'مفيش أجهزة مسجّلة للمستلمين — اتأكد إن الطلاب فتحوا التطبيق مرة بعد التحديث'
+          );
+        }
+
+        if (sent > 0) {
+          return (
+            ok: true,
+            message: 'تم الإرسال لـ $sent جهاز من $target'
+                '${removed > 0 ? ' — اتشال $removed توكن قديم' : ''}'
+          );
+        }
+
+        return (
+          ok: false,
+          message: 'الإرسال فشل — كان فيه $target جهاز ومحدش استلم'
+        );
+      } catch (_) {
+        // نحاول تاني في اللفة اللي بعدها
+      }
+    }
+
+    return (
+      ok: true,
+      message:
+          'الإشعار اتحفظ، بس ماقدرناش نأكد الإرسال — راجع مستند الإشعار في فايرستور'
+    );
+  }
+
   void debugPrint(String message) {
     // ignore: avoid_print
     print('[SendNotification] $message');
   }
 }
-

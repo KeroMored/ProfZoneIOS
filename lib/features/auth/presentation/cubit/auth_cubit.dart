@@ -21,7 +21,7 @@ class AuthCubit extends Cubit<AuthState> {
         try {
           // ✅ Check if cubit is closed BEFORE any emit
           if (isClosed) return;
-          
+
           if (firebaseUser == null) {
             if (!isClosed) emit(AuthUnauthenticated());
           } else {
@@ -60,7 +60,7 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthError(result.failure!.message));
     } else if (result.user != null) {
       emit(AuthAuthenticated(result.user!));
-      
+
       // 🔔 Subscribe to FCM topics after successful login
       await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
@@ -84,14 +84,14 @@ class AuthCubit extends Cubit<AuthState> {
       AppLogger.warning('⚠️ Cubit is closed, skipping state emission');
       return; // Only check before emit after async operation
     }
-    
+
     if (result.failure != null) {
       AppLogger.error('❌ Auth failed', result.failure!.message);
       emit(AuthError(result.failure!.message));
     } else if (result.user != null) {
       AppLogger.info('✅ Auth successful for user: ${result.user!.name}');
       emit(AuthAuthenticated(result.user!));
-      
+
       // 🔔 Subscribe to FCM topics after successful login
       await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
@@ -113,7 +113,7 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthError(result.failure!.message));
     } else if (result.user != null) {
       emit(AuthAuthenticated(result.user!));
-      
+
       // 🔔 Subscribe to FCM topics after successful login
       await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
@@ -130,7 +130,7 @@ class AuthCubit extends Cubit<AuthState> {
     } else if (result.user != null) {
       // Emit authenticated state immediately
       emit(AuthAuthenticated(result.user!));
-      
+
       // 🔔 Subscribe to FCM topics after successful login
       await _subscribeToFCMTopics(result.user!.id, result.user!.role.name);
     }
@@ -169,17 +169,18 @@ class AuthCubit extends Cubit<AuthState> {
   Future<void> signOut() async {
     // ✅ Check if already closed
     if (isClosed) return;
-    
+
     // 🔔 Unsubscribe from topics and delete FCM token before sign out
     final currentState = state;
     if (currentState is AuthAuthenticated) {
       try {
         // If user is student, unsubscribe from all topics
         if (currentState.user.role.name == 'student') {
-          await FCMService().unsubscribeStudentFromAllTopics(currentState.user.id);
+          await FCMService()
+              .unsubscribeStudentFromAllTopics(currentState.user.id);
           AppLogger.info('✅ Student unsubscribed from all topics');
         }
-        
+
         // Delete FCM token
         await FCMService().deleteTokenFromFirestore(currentState.user.id);
         AppLogger.info('✅ FCM token deleted');
@@ -188,7 +189,7 @@ class AuthCubit extends Cubit<AuthState> {
         // Continue with sign out even if FCM cleanup fails
       }
     }
-    
+
     final result = await authRepository.signOut();
 
     if (isClosed) return; // Only check before emit after async operation
@@ -198,18 +199,19 @@ class AuthCubit extends Cubit<AuthState> {
       emit(AuthUnauthenticated());
     }
   }
-  
+
   /// 🔔 Helper method to subscribe to FCM topics
   Future<void> _subscribeToFCMTopics(String userId, String role) async {
     try {
-      print('[AUTH_CUBIT] 🔔 Starting FCM topic subscription for user: $userId, role: $role');
-      
+      print(
+          '[AUTH_CUBIT] 🔔 Starting FCM topic subscription for user: $userId, role: $role');
+
       // Subscribe to FCM topics (no Firestore writes)
       await FCMService().autoSubscribeToTopics(
         userId: userId,
         role: role,
       );
-      
+
       print('[AUTH_CUBIT] ✅ FCM subscription completed successfully');
       AppLogger.info('🔔 FCM subscription completed for user: $userId');
     } catch (e, stackTrace) {
@@ -222,15 +224,20 @@ class AuthCubit extends Cubit<AuthState> {
 
   Future<void> _loadCurrentUser() async {
     if (isClosed) return; // Don't emit if cubit is closed
-    
+
     final result = await authRepository.getCurrentUser();
 
     if (isClosed) return; // Check again after async operation
-    
+
     if (result.failure != null) {
       emit(AuthError(result.failure!.message));
     } else if (result.user != null) {
       emit(AuthAuthenticated(result.user!));
+      // 🔔 كل مرة الجلسة تترجع (فتح التطبيق) بنسجّل توكن الجهاز من جديد
+      await FCMService().registerDevice(
+        userId: result.user!.id,
+        role: result.user!.role.name,
+      );
     } else {
       emit(AuthUnauthenticated());
     }

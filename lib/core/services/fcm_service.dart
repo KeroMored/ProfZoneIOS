@@ -1,6 +1,5 @@
 import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
@@ -16,6 +15,11 @@ class FCMService {
 
   String? _fcmToken;
   String? get fcmToken => _fcmToken;
+
+  /// آخر مستخدم اتسجل له الجهاز ده — بنستخدمه لو التوكن اتجدد،
+  /// عشان ماكتبش التوكن على الـ anonymous uid بتاع الطالب.
+  String? _lastUserId;
+  String? _lastRole;
 
   /// Initialize FCM
   Future<void> initialize() async {
@@ -68,7 +72,8 @@ class FCMService {
 
   /// Configure local notifications for foreground display
   Future<void> _configureLocalNotifications() async {
-    const androidSettings = AndroidInitializationSettings('@mipmap/ic_launcher');
+    const androidSettings =
+        AndroidInitializationSettings('@mipmap/ic_launcher');
     const iosSettings = DarwinInitializationSettings(
       requestAlertPermission: true,
       requestBadgePermission: true,
@@ -174,7 +179,11 @@ class FCMService {
     required String role,
   }) async {
     try {
-      debugPrint('🔔 Auto-subscribing to topics for user: $userId (role: $role)');
+      debugPrint(
+          '🔔 Auto-subscribing to topics for user: $userId (role: $role)');
+
+      _lastUserId = userId;
+      _lastRole = role;
 
       // ✅ SAVE FCM TOKEN TO FIRESTORE FIRST!
       if (_fcmToken != null) {
@@ -213,7 +222,11 @@ class FCMService {
   }) async {
     try {
       final deviceInfo = await _getDeviceInfo();
-      final platform = Platform.isAndroid ? 'android' : Platform.isIOS ? 'ios' : 'unknown';
+      final platform = Platform.isAndroid
+          ? 'android'
+          : Platform.isIOS
+              ? 'ios'
+              : 'unknown';
 
       await FirebaseFirestore.instance
           .collection('fcm_tokens')
@@ -233,31 +246,50 @@ class FCMService {
     }
   }
 
+  /// بيسجّل توكن الجهاز للمستخدم الحالي في fcm_tokens/{userId}.
+  ///
+  /// userId هو معرّف المستخدم في التطبيق (مستند users): للمدرس هو الـ uid،
+  /// وللطالب هو مستند الطالب (studentCode) مش الـ anonymous uid — عشان كده
+  /// مابنستخدمش FirebaseAuth.currentUser.uid هنا.
+  Future<void> registerDevice({
+    required String userId,
+    required String role,
+  }) async {
+    if (userId.isEmpty) return;
+
+    _lastUserId = userId;
+    _lastRole = role;
+
+    try {
+      final token = _fcmToken ?? await _firebaseMessaging.getToken();
+      if (token == null || token.isEmpty) {
+        debugPrint('⚠️ No FCM token yet — device not registered');
+        return;
+      }
+      _fcmToken = token;
+      await saveFCMToken(userId: userId, token: token, role: role);
+      debugPrint('✅ Device registered for user: $userId');
+    } catch (e) {
+      debugPrint('❌ Error registering device: $e');
+    }
+  }
+
   /// Update token in Firestore (called on token refresh)
   Future<void> updateTokenInFirestore(String newToken) async {
     try {
-      // Get current user from Firebase Auth
-      final currentUser = FirebaseAuth.instance.currentUser;
-      if (currentUser == null) {
-        debugPrint('⚠️ No user logged in, cannot update token');
+      final userId = _lastUserId;
+      if (userId == null || userId.isEmpty) {
+        debugPrint('⚠️ No registered user yet, token refresh ignored');
         return;
       }
 
-      // Get user role from Firestore
-      final userDoc = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(currentUser.uid)
-          .get();
-
-      final role = userDoc.data()?['role'] as String?;
-
       await saveFCMToken(
-        userId: currentUser.uid,
+        userId: userId,
         token: newToken,
-        role: role,
+        role: _lastRole,
       );
 
-      debugPrint('🔄 Token updated in Firestore: $newToken');
+      debugPrint('🔄 Token updated in Firestore for user: $userId');
     } catch (e) {
       debugPrint('❌ Error updating token in Firestore: $e');
     }
@@ -270,6 +302,11 @@ class FCMService {
           .collection('fcm_tokens')
           .doc(userId)
           .delete();
+
+      if (_lastUserId == userId) {
+        _lastUserId = null;
+        _lastRole = null;
+      }
 
       debugPrint('🗑️ FCM token deleted for user: $userId');
     } catch (e) {
@@ -309,7 +346,7 @@ class FCMService {
   Future<void> subscribeStudentToTeachersTopics(String studentId) async {
     try {
       debugPrint('🔍 Finding teachers for student: $studentId');
-      
+
       // Get all teacher-student links for this student
       final linksSnapshot = await FirebaseFirestore.instance
           .collection('teacher_student_links')
@@ -368,7 +405,7 @@ class FCMService {
   Future<void> unsubscribeStudentFromAllTopics(String studentId) async {
     try {
       debugPrint('🔍 Unsubscribing student from all topics: $studentId');
-      
+
       // Get all teacher-student links
       final linksSnapshot = await FirebaseFirestore.instance
           .collection('teacher_student_links')
