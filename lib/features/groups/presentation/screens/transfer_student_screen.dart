@@ -4,6 +4,9 @@ import 'package:mobile_scanner/mobile_scanner.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../../students/data/models/student_model.dart';
+import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 class TransferStudentScreen extends StatefulWidget {
   final String targetGroupId;
@@ -441,30 +444,23 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
           Row(
             children: [
               Expanded(
-                child: OutlinedButton(
+                child: TeacherButton(
+                  label: 'إلغاء',
+                  style: TeacherButtonStyle.ghost,
                   onPressed: _cancel,
-                  style: OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: const Text('إلغاء'),
                 ),
               ),
-              const SizedBox(width: 16),
+              const SizedBox(width: 12),
               Expanded(
-                child: ElevatedButton(
+                flex: 2,
+                child: TeacherButton(
+                  label: _selectedMode == TransferMode.move
+                      ? 'نقل للمجموعة'
+                      : 'إضافة للمجموعة',
+                  icon: _selectedMode == TransferMode.move
+                      ? Icons.swap_horiz_rounded
+                      : Icons.add_rounded,
                   onPressed: _transferStudent,
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(vertical: 16),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                  ),
-                  child: Text(_selectedMode == TransferMode.move 
-                      ? 'نقل للمجموعة' 
-                      : 'إضافة للمجموعة'),
                 ),
               ),
             ],
@@ -652,84 +648,17 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
   }
 
   Widget _buildStudentResultCard(TeacherStudentLink link) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TeacherStudentCard(
+        name: link.studentName,
+        phone: link.studentPhone,
+        photoUrl: link.studentPhotoUrl,
+        meta: [
+          if (link.groupName.trim().isNotEmpty) link.groupName.trim(),
+          if (link.studentGrade.trim().isNotEmpty) link.studentGrade.trim(),
+        ].join(' • '),
         onTap: () => _selectStudent(link),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 28,
-                backgroundColor: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                backgroundImage: link.studentPhotoUrl != null
-                    ? NetworkImage(link.studentPhotoUrl!)
-                    : null,
-                child: link.studentPhotoUrl == null
-                    ? Icon(
-                        Icons.person,
-                        size: 28,
-                        color: Theme.of(context).primaryColor,
-                      )
-                    : null,
-              ),
-              
-              const SizedBox(width: 16),
-              
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      link.studentName,
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      link.studentPhone,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.orange[50],
-                        borderRadius: BorderRadius.circular(6),
-                      ),
-                      child: Text(
-                        'المجموعة: ${link.groupName.isNotEmpty ? link.groupName : "غير محدد"}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.orange[700],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              
-              Icon(
-                Icons.arrow_forward,
-                color: Colors.grey[400],
-              ),
-            ],
-          ),
-        ),
       ),
     );
   }
@@ -827,70 +756,79 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
 
   Widget _buildModeOption(TransferMode mode) {
     final isSelected = _selectedMode == mode;
-    
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedMode = mode;
-        });
-      },
-      borderRadius: BorderRadius.circular(8),
-      child: Container(
-        padding: const EdgeInsets.all(12),
-        decoration: BoxDecoration(
-          color: isSelected 
-              ? Theme.of(context).primaryColor.withValues(alpha: 0.1)
-              : Colors.grey[50],
-          border: Border.all(
-            color: isSelected 
-                ? Theme.of(context).primaryColor
-                : Colors.grey[300]!,
-            width: 2,
+    final color = AppColors.primary;
+
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: () {
+          setState(() {
+            _selectedMode = mode;
+          });
+        },
+        borderRadius: BorderRadius.circular(16),
+        child: Ink(
+          decoration: BoxDecoration(
+            color: isSelected ? color.withValues(alpha: 0.07) : AppColors.surface,
+            border: Border.all(
+              color: isSelected ? color.withValues(alpha: 0.55) : AppColors.border,
+              width: isSelected ? 1.6 : 1,
+            ),
+            borderRadius: BorderRadius.circular(16),
           ),
-          borderRadius: BorderRadius.circular(8),
-        ),
-        child: Row(
-          children: [
-            Icon(
-              mode.icon,
-              color: isSelected 
-                  ? Theme.of(context).primaryColor
-                  : Colors.grey[600],
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    mode.displayName,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected 
-                          ? Theme.of(context).primaryColor
-                          : Colors.grey[800],
-                    ),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+            child: Row(
+              children: [
+                Container(
+                  width: 38,
+                  height: 38,
+                  decoration: BoxDecoration(
+                    color: isSelected
+                        ? color.withValues(alpha: 0.12)
+                        : AppColors.surfaceVariant,
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    mode.description,
-                    style: TextStyle(
-                      fontSize: 12,
-                      color: isSelected 
-                          ? Theme.of(context).primaryColor.withValues(alpha: 0.7)
-                          : Colors.grey[600],
-                    ),
+                  child: Icon(
+                    mode.icon,
+                    size: 20,
+                    color: isSelected ? color : AppColors.textSecondary,
                   ),
-                ],
-              ),
+                ),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Text(
+                        mode.displayName,
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                          color: isSelected ? color : AppColors.textPrimary,
+                        ),
+                      ),
+                      const SizedBox(height: 2),
+                      Text(
+                        mode.description,
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  isSelected
+                      ? Icons.radio_button_checked_rounded
+                      : Icons.radio_button_off_rounded,
+                  size: 20,
+                  color: isSelected ? color : AppColors.textDisabled,
+                ),
+              ],
             ),
-            if (isSelected)
-              Icon(
-                Icons.check_circle,
-                color: Theme.of(context).primaryColor,
-              ),
-          ],
+          ),
         ),
       ),
     );

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
+import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 class CopyStudentsFromGroupScreen extends StatefulWidget {
   final String targetGroupId;
@@ -362,7 +365,10 @@ class _CopyStudentsFromGroupScreenState
         // Back to groups button
         Container(
           margin: const EdgeInsets.symmetric(horizontal: 16),
-          child: ElevatedButton.icon(
+          child: TeacherButton(
+            label: 'رجوع للمجموعات | ${_selectedGroupName ?? ''}',
+            icon: Icons.arrow_back_rounded,
+            style: TeacherButtonStyle.tonal,
             onPressed: () {
               setState(() {
                 _selectedGroupId = null;
@@ -370,17 +376,6 @@ class _CopyStudentsFromGroupScreenState
                 _selectedStudents.clear();
               });
             },
-            icon: const Icon(Icons.arrow_back, size: 20),
-            label: Text('رجوع للمجموعات | $_selectedGroupName'),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.grey[100],
-              foregroundColor: Colors.grey[800],
-              elevation: 0,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
-            ),
           ),
         ),
         const SizedBox(height: 12),
@@ -559,129 +554,42 @@ class _CopyStudentsFromGroupScreenState
   Widget _buildStudentCard(Map<String, dynamic> student) {
     final studentId = student['id'] as String;
     final isSelected = _selectedStudents.contains(studentId);
+    final name = (student['studentName'] ?? student['name'] ?? 'غير معروف') as String;
+    final phone = (student['studentPhone'] ?? student['phone'] ?? '') as String;
+    final photo = (student['studentPhotoUrl'] ?? student['profilePhotoUrl']) as String?;
 
-    return Container(
-      margin: const EdgeInsets.only(bottom: 12),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isSelected
-              ? const Color(0xFFec8345)
-              : Colors.grey.withValues(alpha: 0.2),
-          width: isSelected ? 2 : 1,
-        ),
-        boxShadow: isSelected
-            ? [
-                BoxShadow(
-                  color: const Color(0xFFec8345).withValues(alpha: 0.3),
-                  blurRadius: 8,
-                  offset: const Offset(0, 2),
-                ),
-              ]
-            : [],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            setState(() {
-              if (isSelected) {
-                _selectedStudents.remove(studentId);
-              } else {
-                _selectedStudents.add(studentId);
-              }
-            });
-          },
-          borderRadius: BorderRadius.circular(16),
-          child: Padding(
-            padding: const EdgeInsets.all(16),
-            child: Row(
-              children: [
-                // Checkbox
-                Container(
-                  width: 28,
-                  height: 28,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? const Color(0xFFec8345)
-                        : Colors.transparent,
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: isSelected
-                          ? const Color(0xFFec8345)
-                          : Colors.grey.withValues(alpha: 0.4),
-                      width: 2,
-                    ),
-                  ),
-                  child: isSelected
-                      ? const Icon(
-                          Icons.check,
-                          color: Colors.white,
-                          size: 18,
-                        )
-                      : null,
-                ),
-                const SizedBox(width: 16),
-
-                // Student info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        student['name'],
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: isSelected
-                              ? const Color(0xFFec8345)
-                              : const Color(0xFF1F2937),
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Row(
-                        children: [
-                          if (student['studentCode'].toString().isNotEmpty) ...[
-                            Icon(
-                              Icons.badge,
-                              size: 14,
-                              color: Colors.grey[500],
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              student['studentCode'],
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                                fontFamily: 'monospace',
-                              ),
-                            ),
-                          ],
-                          if (student['grade'].toString().isNotEmpty) ...[
-                            const SizedBox(width: 12),
-                            Icon(
-                              Icons.school,
-                              size: 14,
-                              color: Colors.grey[500],
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              student['grade'],
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TeacherStudentCard(
+        name: name,
+        phone: phone,
+        photoUrl: photo,
+        onTap: () {
+          setState(() {
+            if (isSelected) {
+              _selectedStudents.remove(studentId);
+            } else {
+              _selectedStudents.add(studentId);
+            }
+          });
+        },
+        trailing: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.secondary : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: isSelected
+                  ? AppColors.secondary
+                  : AppColors.border,
+              width: 1.6,
             ),
           ),
+          child: isSelected
+              ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+              : null,
         ),
       ),
     );
