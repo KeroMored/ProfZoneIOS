@@ -8,7 +8,10 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../data/datasources/attendance_local_datasource.dart';
 import '../../data/models/attendance_record_local.dart';
 import '../../../../core/di/injection.dart';
-import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ProfessionalShimmer;
+import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
+    show ProfessionalShimmer;
+import 'dart:async';
+import '../../domain/services/attendance_count_service.dart';
 
 class AttendanceListScreen extends StatefulWidget {
   final String sessionId;
@@ -27,7 +30,7 @@ class AttendanceListScreen extends StatefulWidget {
 class _AttendanceListScreenState extends State<AttendanceListScreen> {
   late final AttendanceLocalDataSource _localDataSource;
   final ScrollController _scrollController = ScrollController();
-  
+
   List<AttendanceRecordLocal> _attendances = [];
   bool _isLoading = true;
   int _currentPage = 0;
@@ -59,14 +62,14 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
 
   Future<void> _loadAttendances() async {
     setState(() => _isLoading = true);
-    
+
     try {
       // Always load local unsynced records
       final localRecords = await _localDataSource.getRecentAttendances(
         widget.sessionId,
         1000,
       );
-      
+
       // Try to fetch from Firestore (synced records) if online
       List<AttendanceRecordLocal> firestoreRecords = [];
       try {
@@ -75,20 +78,20 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
         // Offline or error - just use local records
         print('Could not load from Firestore: $e');
       }
-      
+
       // Merge: Unsynced (local) first, then synced (firestore)
       final allRecords = <String, AttendanceRecordLocal>{};
-      
+
       // Add Firestore records (synced)
       for (var record in firestoreRecords) {
         allRecords[record.studentId] = record;
       }
-      
+
       // Add local records (unsynced) - will override if duplicate
       for (var record in localRecords) {
         allRecords[record.studentId] = record;
       }
-      
+
       // Sort: Unsynced first, then by time (newest first)
       final sortedList = allRecords.values.toList()
         ..sort((a, b) {
@@ -98,13 +101,17 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
           // Then sort by time (newest first)
           return b.scannedAt.compareTo(a.scannedAt);
         });
-      
+
       setState(() {
         _attendances = sortedList;
         _hasMore = false;
         _isLoading = false;
       });
-      
+
+      // الرقم اللي على كارت الحصة لازم يطابق السجلات اللي هنا. لو مختلف
+      // (حصة قديمة اتزامنت قبل إصلاح العدّاد) بنصححه مرة واحدة، ولو مطابق
+      // مفيش أي كتابة.
+      unawaited(_repairStoredCountIfNeeded(firestoreRecords.length));
     } catch (e) {
       setState(() => _isLoading = false);
       if (mounted) {
@@ -115,15 +122,37 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
     }
   }
 
+  /// بتقارن العدّاد المخزّن على الحصة بعدد السجلات الحقيقي وتصلحه لو مختلف.
+  /// قراءة واحدة، وكتابة واحدة بس لما يكون فيه فرق.
+  Future<void> _repairStoredCountIfNeeded(int actualCount) async {
+    try {
+      final snapshot = await FirebaseFirestore.instance
+          .collection('attendance_sessions')
+          .doc(widget.sessionId)
+          .get();
+      if (!snapshot.exists) return;
+
+      final stored = snapshot.data()?['attendanceCount'] as int?;
+      if (stored == actualCount) return;
+
+      await AttendanceCountService().repairSession(
+        sessionId: widget.sessionId,
+      );
+    } catch (_) {
+      // أوفلاين أو صلاحيات: الحصة هتتصحح أول مزامنة أو تعديل
+    }
+  }
+
   Future<List<AttendanceRecordLocal>> _loadFromFirestore() async {
     try {
       final snapshot = await FirebaseFirestore.instance
           .collection('attendance_records')
           .where('sessionId', isEqualTo: widget.sessionId)
           .orderBy('markedAt', descending: true)
-          .limit(100) // ✅ Reduced from 1000 to 100 (reasonable for most sessions)
+          .limit(
+              100) // ✅ Reduced from 1000 to 100 (reasonable for most sessions)
           .get();
-      
+
       return snapshot.docs.map((doc) {
         final data = doc.data();
         return AttendanceRecordLocal(
@@ -132,7 +161,8 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
           studentId: data['studentId'] ?? '',
           studentName: data['studentName'] ?? 'طالب',
           studentCode: data['studentCode'] ?? '',
-          scannedAt: (data['markedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
+          scannedAt:
+              (data['markedAt'] as Timestamp?)?.toDate() ?? DateTime.now(),
           isSynced: true,
         );
       }).toList();
@@ -146,13 +176,13 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
     // For simplicity, we're just loading all records
     // In a real app, you'd implement proper pagination with offset
     setState(() => _isLoading = true);
-    
+
     try {
       final newRecords = await _localDataSource.getRecentAttendances(
         widget.sessionId,
         (_currentPage + 1) * _pageSize,
       );
-      
+
       setState(() {
         _attendances = newRecords;
         _currentPage++;
@@ -174,7 +204,8 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
           children: [
             Text(
               'قائمة الحضور',
-              style: TextStyle(fontSize: context.isMobile ? context.f(4.5) : context.f(4)),
+              style: TextStyle(
+                  fontSize: context.isMobile ? context.f(4.5) : context.f(4)),
             ),
             Text(
               widget.groupName,
@@ -188,7 +219,8 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
         toolbarHeight: context.isMobile ? context.h(9) : context.h(8),
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: Icon(Icons.arrow_back,
+              size: context.isMobile ? context.icon(6) : context.icon(5)),
           onPressed: () => Navigator.pop(context),
         ),
       ),
@@ -427,7 +459,7 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
               ),
             ),
             const SizedBox(width: 16),
-            
+
             // Student Info
             Expanded(
               child: Column(
@@ -469,14 +501,12 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
                 ],
               ),
             ),
-            
+
             // Sync Status
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               decoration: BoxDecoration(
-                color: record.isSynced
-                    ? Colors.green[50]
-                    : Colors.orange[50],
+                color: record.isSynced ? Colors.green[50] : Colors.orange[50],
                 borderRadius: BorderRadius.circular(20),
               ),
               child: Row(
@@ -507,4 +537,3 @@ class _AttendanceListScreenState extends State<AttendanceListScreen> {
     );
   }
 }
-

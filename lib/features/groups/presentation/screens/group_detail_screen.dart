@@ -73,14 +73,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     _sessionsScroll.addListener(_onSessionsScroll);
     _tabController = TabController(length: 2, vsync: this);
     _tabController.addListener(_onTabChanged);
-    
+
     // ✅ تحميل الطلاب للكاش أول مرة (في الخلفية)
     _preloadStudentsToCache();
 
     // أول صفحة طلاب
     _loadStudentsPage(reset: true);
   }
-  
+
   /// تحميل الطلاب للكاش أول مرة بذكاء
   ///
   /// ⚠️ ده اللي بيخلّي البحث بالاسم شغال أوفلاين في شاشة الحضور: الشاشة دي
@@ -89,16 +89,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   Future<void> _preloadStudentsToCache() async {
     try {
       print('🔄 Preloading students to Firestore cache...');
-      
+
       // ✅ استخدام Source.server للتحميل الأولي فقط
       // ده هيحفظ البيانات في Firestore Persistence تلقائيًا
       await FirebaseFirestore.instance
           .collection('teacher_student_links')
           .where('groupId', isEqualTo: widget.group.id)
           .where('teacherId', isEqualTo: widget.teacherId)
-          .limit(200) // ✅ Reasonable limit for precaching (most groups < 200 students)
+          .limit(
+              200) // ✅ Reasonable limit for precaching (most groups < 200 students)
           .get(const GetOptions(source: Source.server));
-      
+
       print('✅ Students preloaded to cache successfully');
     } catch (e) {
       // Silent fail - مش مشكلة لو فشل، هنقدر نقرأ من cache لو موجود
@@ -287,19 +288,22 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       appBar: AppBar(
         title: Text(
           widget.group.name,
-          style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
+          style: TextStyle(
+              fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
         ),
         toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
         elevation: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: Icon(Icons.arrow_back,
+              size: context.isMobile ? context.icon(6) : context.icon(5)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
           // Download button - only show in students tab
           if (_tabController.index == 0)
             IconButton(
-              icon: Icon(Icons.download, size: context.isMobile ? context.icon(6) : context.icon(5)),
+              icon: Icon(Icons.download,
+                  size: context.isMobile ? context.icon(6) : context.icon(5)),
               tooltip: 'تحميل بيانات الطلاب',
               onPressed: _showDownloadOptions,
             ),
@@ -317,12 +321,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           labelPadding: EdgeInsets.symmetric(horizontal: context.w(2)),
           tabs: [
             Tab(
-              icon: Icon(Icons.people, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+              icon: Icon(Icons.people,
+                  size: context.isMobile ? context.icon(5) : context.icon(4.5)),
               text: 'الطلاب',
               height: context.h(9),
             ),
             Tab(
-              icon: Icon(Icons.event_note, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+              icon: Icon(Icons.event_note,
+                  size: context.isMobile ? context.icon(5) : context.icon(4.5)),
               text: 'الحصص',
               height: context.h(9),
             ),
@@ -346,10 +352,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       return FloatingActionButton.extended(
         onPressed: _showAddStudentsDialog,
         heroTag: 'add_students',
-        icon: Icon(Icons.person_add, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+        icon: Icon(Icons.person_add,
+            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
         label: Text(
           'إضافة طلاب',
-          style: TextStyle(fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
+          style: TextStyle(
+              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
         ),
         foregroundColor: Colors.white,
         backgroundColor: Theme.of(context).primaryColor,
@@ -359,10 +367,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       return FloatingActionButton.extended(
         onPressed: _startNewSession,
         heroTag: 'new_session',
-        icon: Icon(Icons.qr_code_scanner, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+        icon: Icon(Icons.qr_code_scanner,
+            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
         label: Text(
           'حصة جديدة',
-          style: TextStyle(fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
+          style: TextStyle(
+              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
         ),
         foregroundColor: Colors.white,
         backgroundColor: Theme.of(context).primaryColor,
@@ -466,7 +476,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
           final data = Map<String, dynamic>.from(_studentLinks[index]);
           final studentId = data['studentId'] as String?;
-          final studentData = studentId == null ? null : _studentDocs[studentId];
+          final studentData =
+              studentId == null ? null : _studentDocs[studentId];
           if (studentData != null) {
             data['studentName'] =
                 studentData['name'] ?? data['studentName'] ?? 'غير معروف';
@@ -597,10 +608,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 
-  void _showStudentOptionsMenu(BuildContext context, Map<String, dynamic> data, String linkId) {
+  void _showStudentOptionsMenu(
+      BuildContext context, Map<String, dynamic> data, String linkId) {
     final name = data['studentName'] as String? ?? 'غير معروف';
     final studentId = data['studentId'] as String? ?? '';
-    
+
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -651,7 +663,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
               },
             ),
             ListTile(
-              leading: const Icon(Icons.remove_circle_outline, color: Colors.red),
+              leading:
+                  const Icon(Icons.remove_circle_outline, color: Colors.red),
               title: const Text(
                 'حذف الطالب من المجموعة',
                 style: TextStyle(color: Colors.red),
@@ -665,7 +678,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
               leading: const Icon(Icons.person_remove, color: Colors.orange),
               title: const Text(
                 'حذف من طلابي',
-                style: TextStyle(color: Colors.orange, fontWeight: FontWeight.bold),
+                style: TextStyle(
+                    color: Colors.orange, fontWeight: FontWeight.bold),
               ),
               subtitle: const Text(
                 'سيبقى موجود عند المدرسين الآخرين',
@@ -733,7 +747,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
   }
 
-  void _confirmRemoveStudent(BuildContext context, String studentName, String linkId) {
+  void _confirmRemoveStudent(
+      BuildContext context, String studentName, String linkId) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -762,7 +777,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 
-  void _confirmArchiveStudent(BuildContext context, String studentName, String studentId) {
+  void _confirmArchiveStudent(
+      BuildContext context, String studentName, String studentId) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -791,7 +807,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 
-  void _confirmDeleteStudent(BuildContext context, String studentName, String studentId, String linkId) {
+  void _confirmDeleteStudent(BuildContext context, String studentName,
+      String studentId, String linkId) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -865,43 +882,43 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
   }
 
-  Future<void> _deleteStudentPermanently(String studentId, String linkId) async {
+  Future<void> _deleteStudentPermanently(
+      String studentId, String linkId) async {
     try {
       // ✅ حذف آمن: حذف كل العلاقات بين المدرس والطالب
       // من جميع المجموعات بتاعة المدرس
-      
+
       // Get all links for this teacher and student
       final allLinksQuery = await FirebaseFirestore.instance
           .collection('teacher_student_links')
           .where('teacherId', isEqualTo: widget.teacherId)
           .where('studentId', isEqualTo: studentId)
           .get();
-      
+
       // Delete all links and update group counts
       final batch = FirebaseFirestore.instance.batch();
       final groupIds = <String>{};
-      
+
       for (final linkDoc in allLinksQuery.docs) {
         final groupId = linkDoc.data()['groupId'] as String?;
         if (groupId != null && groupId.isNotEmpty) {
           groupIds.add(groupId);
         }
-        
+
         // Delete this link
         batch.delete(linkDoc.reference);
       }
-      
+
       // Decrement studentCount in all affected groups
       for (final groupId in groupIds) {
-        final groupRef = FirebaseFirestore.instance
-            .collection('groups')
-            .doc(groupId);
-        
+        final groupRef =
+            FirebaseFirestore.instance.collection('groups').doc(groupId);
+
         batch.update(groupRef, {
           'studentCount': FieldValue.increment(-1),
         });
       }
-      
+
       // Execute batch
       await batch.commit();
 
@@ -909,7 +926,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         _loadStudentsPage(reset: true);
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('✓ تم حذف الطالب من جميع مجموعاتك (${allLinksQuery.docs.length} مجموعة)'),
+            content: Text(
+                '✓ تم حذف الطالب من جميع مجموعاتك (${allLinksQuery.docs.length} مجموعة)'),
             backgroundColor: Colors.orange,
           ),
         );
@@ -933,9 +951,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           .collection('teacher_student_links')
           .doc(linkId)
           .get();
-      
+
       final oldGroupId = linkDoc.data()?['groupId'] as String?;
-      
+
       // Update link: clear groupId and groupName
       await FirebaseFirestore.instance
           .collection('teacher_student_links')
@@ -1107,12 +1125,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   }
 
   Widget _buildSessionCard(Map<String, dynamic> data, String sessionId) {
-    final sessionDate = (data['sessionDate'] as Timestamp?)?.toDate() ?? DateTime.now();
+    final sessionDate =
+        (data['sessionDate'] as Timestamp?)?.toDate() ?? DateTime.now();
     final attendanceCount = data['attendanceCount'] as int? ?? 0;
     final totalStudents = data['totalStudents'] as int? ?? 0;
-    final attendanceRate = totalStudents > 0
-        ? (attendanceCount / totalStudents * 100)
-        : 0.0;
+    final attendanceRate =
+        totalStudents > 0 ? (attendanceCount / totalStudents * 100) : 0.0;
 
     final rateColor = attendanceRate >= 80
         ? Colors.green
@@ -1146,9 +1164,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                   size: 28,
                 ),
               ),
-              
               const SizedBox(width: 16),
-              
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1185,9 +1201,9 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                   ],
                 ),
               ),
-              
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
                 decoration: BoxDecoration(
                   color: rateColor.withValues(alpha: 0.1),
                   borderRadius: BorderRadius.circular(20),
@@ -1208,7 +1224,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 
-  void _showSessionOptions(BuildContext context, String sessionId, DateTime sessionDate) {
+  void _showSessionOptions(
+      BuildContext context, String sessionId, DateTime sessionDate) {
     showModalBottomSheet(
       context: context,
       shape: const RoundedRectangleBorder(
@@ -1257,7 +1274,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 
-  void _confirmDeleteSession(BuildContext context, String sessionId, DateTime sessionDate) {
+  void _confirmDeleteSession(
+      BuildContext context, String sessionId, DateTime sessionDate) {
     showDialog(
       context: context,
       builder: (context) => AlertDialog(
@@ -1299,7 +1317,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       final attendances = await FirebaseFirestore.instance
           .collection('attendance')
           .where('sessionId', isEqualTo: sessionId)
-          .limit(500) // ✅ Safety limit for deletion (most sessions < 500 records)
+          .limit(
+              500) // ✅ Safety limit for deletion (most sessions < 500 records)
           .get();
 
       for (var doc in attendances.docs) {
@@ -1339,9 +1358,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           existingSessionId: sessionId, // ← استخدام الحصة الموجودة
         ),
       ),
-    );
+    ).then((_) {
+      // العدّاد بيتصلح جوّه الحصة، فبنعيد تحميل القايمة عند الرجوع.
+      if (mounted) _loadSessionsPage(reset: true);
+    });
   }
-
 
   /// عرض خيارات التحميل: Excel أو PDF
   void _showDownloadOptions() {
@@ -1385,7 +1406,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                 child: const Icon(Icons.table_chart, color: Colors.green),
               ),
               title: const Text('تحميل بيانات Excel'),
-              subtitle: const Text('ملف Excel يحتوي على بيانات الطلاب وإحصائيات الحضور'),
+              subtitle: const Text(
+                  'ملف Excel يحتوي على بيانات الطلاب وإحصائيات الحضور'),
               onTap: () {
                 Navigator.pop(context);
                 _exportGroupStudentsToExcel();
@@ -1427,7 +1449,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           .collection('teacher_student_links')
           .where('teacherId', isEqualTo: widget.teacherId)
           .where('groupId', isEqualTo: widget.group.id)
-          .limit(500) // ✅ Safety limit for PDF export (most groups < 500 students)
+          .limit(
+              500) // ✅ Safety limit for PDF export (most groups < 500 students)
           // Removed isActive filter to match the students list display
           .get(const GetOptions(source: Source.server));
 
@@ -1468,20 +1491,20 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
       // تجهيز بيانات الطلاب - نجيب البيانات من students collection مباشرة
       final List<StudentExportData> students = [];
-      
+
       print('📋 Processing ${studentsSnapshot.docs.length} students...');
-      
+
       // نجمع كل الـ futures ونشغلها parallel بدل sequential
       final List<Future<StudentExportData>> studentFutures = [];
-      
+
       for (final doc in studentsSnapshot.docs) {
         final data = doc.data();
         final studentId = data['studentId'] as String? ?? '';
-        
+
         // نعمل Future لكل طالب
         studentFutures.add(_fetchStudentExportData(studentId, data));
       }
-      
+
       // ننتظر كل الطلاب مرة واحدة (parallel execution)
       try {
         final fetchedStudents = await Future.wait(
@@ -1525,10 +1548,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     } catch (e, stackTrace) {
       print('❌ Error in _exportStudentQRCodesPDF: $e');
       print('Stack trace: $stackTrace');
-      
+
       if (!mounted) return;
       ScaffoldMessenger.of(context).clearSnackBars();
-      
+
       // رسالة خطأ أوضح
       String errorMessage = 'خطأ في إنشاء PDF';
       if (e.toString().contains('studentCard.png')) {
@@ -1537,12 +1560,14 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         errorMessage = 'ملفات الخطوط العربية غير موجودة';
       } else if (e.toString().contains('QR')) {
         errorMessage = 'خطأ في إنشاء QR Code';
-      } else if (e.toString().contains('timeout') || e.toString().contains('Timeout')) {
+      } else if (e.toString().contains('timeout') ||
+          e.toString().contains('Timeout')) {
         errorMessage = 'انتهت مهلة جلب البيانات - حاول مرة أخرى';
       } else {
-        errorMessage = 'خطأ: ${e.toString().substring(0, e.toString().length > 100 ? 100 : e.toString().length)}';
+        errorMessage =
+            'خطأ: ${e.toString().substring(0, e.toString().length > 100 ? 100 : e.toString().length)}';
       }
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ $errorMessage'),
@@ -1573,7 +1598,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
               SizedBox(
                 width: 20,
                 height: 20,
-                child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                child: CircularProgressIndicator(
+                    color: Colors.white, strokeWidth: 2),
               ),
               SizedBox(width: 16),
               Text('جاري تصدير البيانات...'),
@@ -1634,7 +1660,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       ];
 
       for (int i = 0; i < headers.length; i++) {
-        final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
+        final cell =
+            sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: 0));
         cell.value = TextCellValue(headers[i]);
         cell.cellStyle = headerStyle;
       }
@@ -1656,12 +1683,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       int rowIndex = 3; // Start after header and group info
       for (final doc in studentsSnapshot.docs) {
         final data = doc.data();
-        
+
         final studentId = data['studentId'] as String? ?? '';
         String studentName = data['studentName'] as String? ?? '';
         final studentPhone = data['studentPhone'] as String? ?? '';
         final studentGrade = data['studentGrade'] as String? ?? '';
-        
+
         // Get student code and latest name from student document using Source.server
         String studentCode = '';
         String parentPhone = '';
@@ -1670,7 +1697,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
               .collection('students')
               .doc(studentId)
               .get(const GetOptions(source: Source.server));
-          
+
           if (studentDoc.exists) {
             final studentData = studentDoc.data()!;
             studentCode = studentData['studentCode'] as String? ?? studentId;
@@ -1705,9 +1732,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         ];
 
         for (int i = 0; i < rowData.length; i++) {
-          final cell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: i, rowIndex: rowIndex));
+          final cell = sheet.cell(
+              CellIndex.indexByColumnRow(columnIndex: i, rowIndex: rowIndex));
           cell.value = TextCellValue(rowData[i]);
-          
+
           // Alternate row colors
           if (rowIndex % 2 == 0) {
             cell.cellStyle = CellStyle(
@@ -1726,9 +1754,11 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: summaryRow),
         CellIndex.indexByColumnRow(columnIndex: 4, rowIndex: summaryRow),
       );
-      
-      final summaryCell = sheet.cell(CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: summaryRow));
-      summaryCell.value = TextCellValue('إجمالي عدد الطلاب: ${studentsSnapshot.docs.length}');
+
+      final summaryCell = sheet.cell(
+          CellIndex.indexByColumnRow(columnIndex: 0, rowIndex: summaryRow));
+      summaryCell.value =
+          TextCellValue('إجمالي عدد الطلاب: ${studentsSnapshot.docs.length}');
       summaryCell.cellStyle = CellStyle(
         bold: true,
         fontSize: 11,
@@ -1739,25 +1769,26 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       // Save file
       final directory = await getApplicationDocumentsDirectory();
       final timestamp = DateFormat('yyyyMMdd_HHmmss').format(DateTime.now());
-      final fileName = 'طلاب_${widget.group.name.replaceAll(' ', '_')}_$timestamp.xlsx';
+      final fileName =
+          'طلاب_${widget.group.name.replaceAll(' ', '_')}_$timestamp.xlsx';
       final filePath = '${directory.path}/$fileName';
-      
+
       final file = File(filePath);
       final bytes = excel.encode();
-      
+
       if (bytes != null) {
         await file.writeAsBytes(bytes);
-        
+
         if (!mounted) return;
         ScaffoldMessenger.of(context).clearSnackBars();
-        
+
         // Share the file
         await Share.shareXFiles(
           [XFile(filePath)],
           subject: 'قائمة طلاب ${widget.group.name}',
           text: 'قائمة طلاب المجموعة مع إحصائيات الحضور',
         );
-        
+
         if (!mounted) return;
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
@@ -1792,20 +1823,20 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     String studentCode = '';
     String parentPhone = '';
     String studentName = linkData['studentName'] as String? ?? '';
-    
+
     try {
       final studentDoc = await FirebaseFirestore.instance
           .collection('students')
           .doc(studentId)
           .get(const GetOptions(source: Source.server))
           .timeout(
-            const Duration(seconds: 2),
-            onTimeout: () {
-              print('⚠️ Timeout fetching student $studentId');
-              throw TimeoutException('Timeout');
-            },
-          );
-      
+        const Duration(seconds: 2),
+        onTimeout: () {
+          print('⚠️ Timeout fetching student $studentId');
+          throw TimeoutException('Timeout');
+        },
+      );
+
       if (studentDoc.exists) {
         final studentData = studentDoc.data()!;
         studentName = studentData['studentName'] as String? ?? studentName;
@@ -1818,7 +1849,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       print('❌ Error fetching student $studentId: $e');
       // نستخدم البيانات من teacher_student_links
     }
-    
+
     return StudentExportData(
       studentId: studentId,
       studentName: studentName,
@@ -1835,4 +1866,3 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     );
   }
 }
-

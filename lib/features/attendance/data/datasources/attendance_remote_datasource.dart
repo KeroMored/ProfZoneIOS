@@ -3,6 +3,7 @@ import 'package:uuid/uuid.dart';
 
 import '../models/attendance_record_model.dart';
 import '../models/attendance_session_model.dart';
+import '../../domain/services/attendance_count_service.dart';
 
 abstract class AttendanceRemoteDataSource {
   // Sessions
@@ -60,9 +61,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
     AttendanceSessionModel session,
   ) async {
     try {
-      final docRef = firestore.collection('attendance_sessions').doc(session.id);
+      final docRef =
+          firestore.collection('attendance_sessions').doc(session.id);
       await docRef.set(session.toFirestore());
-      
+
       final doc = await docRef.get();
       return AttendanceSessionModel.fromFirestore(doc);
     } catch (e) {
@@ -255,15 +257,13 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
   Future<void> deleteRecord(String recordId) async {
     try {
       // Get record to update session counts
-      final doc = await firestore
-          .collection('attendance_records')
-          .doc(recordId)
-          .get();
+      final doc =
+          await firestore.collection('attendance_records').doc(recordId).get();
 
       if (doc.exists) {
         final record = AttendanceRecordModel.fromFirestore(doc);
         await doc.reference.delete();
-        
+
         // Update session counts
         await _updateSessionCounts(record.sessionId);
       }
@@ -394,10 +394,10 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
         totalExcused += (data['excusedCount'] as int? ?? 0);
       }
 
-      final totalMarked =
-          totalPresent + totalAbsent + totalLate + totalExcused;
-      final attendanceRate =
-          totalMarked > 0 ? ((totalPresent + totalLate) / totalMarked) * 100 : 0.0;
+      final totalMarked = totalPresent + totalAbsent + totalLate + totalExcused;
+      final attendanceRate = totalMarked > 0
+          ? ((totalPresent + totalLate) / totalMarked) * 100
+          : 0.0;
 
       return {
         'totalSessions': totalSessions,
@@ -423,39 +423,9 @@ class AttendanceRemoteDataSourceImpl implements AttendanceRemoteDataSource {
 
   Future<void> _updateSessionCounts(String sessionId) async {
     try {
-      final records = await getSessionRecords(sessionId);
-
-      int totalStudents = records.length;
-      int presentCount = 0;
-      int absentCount = 0;
-      int lateCount = 0;
-      int excusedCount = 0;
-
-      for (final record in records) {
-        switch (record.status) {
-          case AttendanceStatus.present:
-            presentCount++;
-            break;
-          case AttendanceStatus.absent:
-            absentCount++;
-            break;
-          case AttendanceStatus.late:
-            lateCount++;
-            break;
-          case AttendanceStatus.excused:
-            excusedCount++;
-            break;
-        }
-      }
-
-      await firestore.collection('attendance_sessions').doc(sessionId).update({
-        'totalStudents': totalStudents,
-        'presentCount': presentCount,
-        'absentCount': absentCount,
-        'lateCount': lateCount,
-        'excusedCount': excusedCount,
-        'updatedAt': FieldValue.serverTimestamp(),
-      });
+      // العدّاد بيتحسب من السجلات الحقيقية ويكتب على مستند الحصة في
+      // transaction واحدة — بيغطي الإضافة والتعديل والحذف.
+      await AttendanceCountService().repairSession(sessionId: sessionId);
     } catch (e) {
       // Silently fail - counts will be updated on next sync
     }
