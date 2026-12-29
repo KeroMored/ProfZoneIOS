@@ -248,10 +248,10 @@ class TeacherStudentCard extends StatelessWidget {
 
     final content = Padding(
       padding: EdgeInsets.fromLTRB(
-        context.w(3.8),
-        dense ? context.h(1.15) : context.h(1.4),
+        context.w(3.6),
+        dense ? context.h(0.95) : context.h(1.15),
         context.w(3),
-        dense ? context.h(1.15) : context.h(1.3),
+        dense ? context.h(0.95) : context.h(1.05),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -265,7 +265,7 @@ class TeacherStudentCard extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: dense ? 15.5 : 17,
+                    fontSize: dense ? 14.5 : 15.5,
                     fontWeight: FontWeight.w700,
                     color: AppColors.textPrimary,
                     height: 1.2,
@@ -288,7 +288,7 @@ class TeacherStudentCard extends StatelessWidget {
             ],
           ),
           if (hasMeta || trailing == null) ...[
-            SizedBox(height: dense ? 6 : 9),
+            SizedBox(height: dense ? 5 : 7),
             Row(
               children: [
                 if (group != null && group!.trim().isNotEmpty)
