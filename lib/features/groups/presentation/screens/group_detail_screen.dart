@@ -556,14 +556,12 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   Widget _buildStudentCard(Map<String, dynamic> data) {
     final name = data['studentName'] as String? ?? 'غير معروف';
     final phone = data['studentPhone'] as String? ?? '';
-    final photoUrl = data['studentPhotoUrl'] as String?;
     final studentId = data['studentId'] as String? ?? '';
     final linkId = data['id'] as String? ?? ''; // Document ID
 
     return TeacherStudentCard(
       name: name,
       phone: phone,
-      photoUrl: photoUrl,
       dense: true,
       onTap: () => _openStudentDetails(studentId),
       onLongPress: () => _showStudentOptionsMenu(context, data, linkId),

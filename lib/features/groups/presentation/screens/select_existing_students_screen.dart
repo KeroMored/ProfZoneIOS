@@ -552,7 +552,7 @@ class _SelectExistingStudentsScreenState
       child: TeacherStudentCard(
         name: student.name,
         phone: student.phone,
-        meta: student.grade,
+        grade: student.grade,
         onTap: () => _toggleStudent(student.id),
         trailing: AnimatedContainer(
           duration: const Duration(milliseconds: 150),

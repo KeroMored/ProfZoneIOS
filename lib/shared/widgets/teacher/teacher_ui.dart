@@ -204,39 +204,36 @@ class TeacherAvatar extends StatelessWidget {
   }
 }
 
-/// The one student card used by the students page and by the group detail
-/// screen, so a student looks the same everywhere.
+/// The one student card used everywhere in the students area: a thin brand
+/// rail on the leading edge, the name as the primary line, the phone on the far
+/// side of the name line, the group as an outlined pill with the grade beside
+/// it, a centred chevron and a hairline border. No drop shadow.
 class TeacherStudentCard extends StatelessWidget {
   final String name;
   final String? phone;
-  final String? photoUrl;
 
-  /// Optional small pill shown before the arrow, e.g. a count or a status.
-  final String? badge;
-  final IconData? badgeIcon;
-  final TeacherTone badgeTone;
+  /// Group name shown as an outlined pill. Leave empty when the row is already
+  /// inside that group.
+  final String? group;
 
-  /// Optional second line under the phone.
-  final String? meta;
+  /// Grade / class shown as quiet text next to the group pill.
+  final String? grade;
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
-  /// Replaces the arrow, e.g. a selection checkbox.
+  /// Replaces the chevron, e.g. a selection checkbox or a menu button.
   final Widget? trailing;
 
-  /// Dense variant used inside a group (a bit shorter).
+  /// Tighter row used inside a group.
   final bool dense;
 
   const TeacherStudentCard({
     super.key,
     required this.name,
     this.phone,
-    this.photoUrl,
-    this.badge,
-    this.badgeIcon,
-    this.badgeTone = TeacherTone.accent,
-    this.meta,
+    this.group,
+    this.grade,
     this.onTap,
     this.onLongPress,
     this.trailing,
@@ -245,103 +242,132 @@ class TeacherStudentCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final avatarSize = dense ? context.w(11.5) : context.w(12.5);
+    final hasMeta = (group != null && group!.trim().isNotEmpty) ||
+        (grade != null && grade!.trim().isNotEmpty);
+    final radius = BorderRadius.circular(14);
+
+    final content = Padding(
+      padding: EdgeInsets.fromLTRB(
+        context.w(3.8),
+        dense ? context.h(1.15) : context.h(1.4),
+        context.w(3),
+        dense ? context.h(1.15) : context.h(1.3),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: dense ? 15.5 : 17,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
+                    height: 1.2,
+                  ),
+                ),
+              ),
+              if (phone != null && phone!.isNotEmpty) ...[
+                const SizedBox(width: 8),
+                Text(
+                  phone!,
+                  maxLines: 1,
+                  style: TextStyle(
+                    fontSize: dense ? 11.5 : 12,
+                    color: AppColors.textSecondary,
+                    letterSpacing: 0.3,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ],
+          ),
+          if (hasMeta || trailing == null) ...[
+            SizedBox(height: dense ? 6 : 9),
+            Row(
+              children: [
+                if (group != null && group!.trim().isNotEmpty)
+                  _GroupPill(text: group!.trim(), dense: dense),
+                if (group != null &&
+                    group!.trim().isNotEmpty &&
+                    grade != null &&
+                    grade!.trim().isNotEmpty)
+                  const SizedBox(width: 8),
+                if (grade != null && grade!.trim().isNotEmpty)
+                  Flexible(
+                    child: Text(
+                      grade!.trim(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: dense ? 10.5 : 11,
+                        color: AppColors.textDisabled,
+                        height: 1.2,
+                      ),
+                    ),
+                  ),
+                const Spacer(),
+                trailing ??
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: AppColors.textDisabled,
+                    ),
+              ],
+            ),
+          ] else ...[
+            Align(
+              alignment: AlignmentDirectional.centerEnd,
+              child: Padding(
+                padding: const EdgeInsets.only(top: 2),
+                child: trailing!,
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
     return Material(
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
         onLongPress: onLongPress,
-        borderRadius: BorderRadius.circular(TeacherUi.radiusCard),
-        child: Ink(
-          decoration: TeacherUi.card(),
-          child: Padding(
-            padding: EdgeInsets.symmetric(
-              horizontal: context.w(3.6),
-              vertical: dense ? context.h(1.3) : context.h(1.6),
+        borderRadius: radius,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: radius,
+              border: Border.all(color: AppColors.border),
             ),
-            child: Row(
+            child: Stack(
               children: [
-                TeacherAvatar(
-                  name: name,
-                  photoUrl: photoUrl,
-                  size: avatarSize,
-                ),
-                SizedBox(width: context.w(3)),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        name,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TeacherUi.name.copyWith(
-                          fontSize: dense ? 14.5 : 15.5,
-                        ),
-                      ),
-                      if (phone != null && phone!.isNotEmpty) ...[
-                        SizedBox(height: context.h(0.45)),
-                        Row(
-                          children: [
-                            Icon(
-                              Icons.phone_rounded,
-                              size: 13,
-                              color: AppColors.textDisabled,
-                            ),
-                            const SizedBox(width: 5),
-                            Flexible(
-                              child: Text(
-                                phone!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TeacherUi.meta.copyWith(
-                                  fontSize: dense ? 12.5 : 13,
-                                  letterSpacing: 0.2,
-                                ),
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                      if (meta != null && meta!.isNotEmpty) ...[
-                        SizedBox(height: context.h(0.35)),
-                        Text(
-                          meta!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TeacherUi.meta.copyWith(
-                            fontSize: 12,
-                            color: AppColors.textDisabled,
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-                if (badge != null) ...[
-                  SizedBox(width: context.w(2)),
-                  _Badge(
-                    text: badge!,
-                    icon: badgeIcon,
-                    tone: badgeTone,
-                  ),
-                ],
-                SizedBox(width: context.w(2)),
-                trailing ??
-                    Container(
-                      width: 28,
-                      height: 28,
-                      decoration: BoxDecoration(
-                        color: AppColors.primary.withValues(alpha: 0.06),
-                        shape: BoxShape.circle,
-                      ),
-                      child: Icon(
-                        Icons.arrow_forward_ios_rounded,
-                        size: 12,
-                        color: AppColors.primary.withValues(alpha: 0.55),
+                content,
+                PositionedDirectional(
+                  top: 0,
+                  bottom: 0,
+                  start: 0,
+                  width: 3,
+                  child: DecoratedBox(
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.55),
+                          AppColors.primary.withValues(alpha: 0.12),
+                        ],
                       ),
                     ),
+                  ),
+                ),
               ],
             ),
           ),
@@ -351,39 +377,35 @@ class TeacherStudentCard extends StatelessWidget {
   }
 }
 
-class _Badge extends StatelessWidget {
+class _GroupPill extends StatelessWidget {
   final String text;
-  final IconData? icon;
-  final TeacherTone tone;
+  final bool dense;
 
-  const _Badge({required this.text, this.icon, required this.tone});
+  const _GroupPill({required this.text, required this.dense});
 
   @override
   Widget build(BuildContext context) {
-    final color = tone.color;
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+      padding: EdgeInsets.symmetric(
+        horizontal: dense ? 8 : 9,
+        vertical: dense ? 2 : 3,
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (icon != null) ...[
-            Icon(icon, size: 12, color: color),
-            const SizedBox(width: 4),
-          ],
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w700,
-              color: color,
-              height: 1.2,
-            ),
-          ),
-        ],
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+        border: Border.all(
+          color: AppColors.primary.withValues(alpha: 0.25),
+        ),
+      ),
+      child: Text(
+        text,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: TextStyle(
+          fontSize: dense ? 10 : 10.5,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary.withValues(alpha: 0.8),
+          height: 1.2,
+        ),
       ),
     );
   }

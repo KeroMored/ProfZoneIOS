@@ -403,21 +403,24 @@ class TeacherEmptyState extends StatelessWidget {
   }
 }
 
-/// Search field used on the teacher lists: one rounded surface with the field
-/// and a filled search button.
+/// Search control for the teacher lists: one rounded field with a single
+/// magnifier and a separate filter button that runs the search. No nested
+/// container and no second magnifier.
 class TeacherSearchBar extends StatelessWidget {
   final TextEditingController controller;
   final String hint;
   final VoidCallback onSearch;
   final VoidCallback? onClear;
   final bool showClear;
+
+  /// Optional extra square action after the filter button (e.g. QR scan).
   final Widget? extraAction;
 
   const TeacherSearchBar({
     super.key,
     required this.controller,
     required this.onSearch,
-    this.hint = 'ابحث عن طالب...',
+    this.hint = 'ابحث باسم الطالب أو رقم التليفون',
     this.onClear,
     this.showClear = false,
     this.extraAction,
@@ -426,99 +429,134 @@ class TeacherSearchBar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final height = context.h(6).clamp(46.0, 54.0);
-    return Container(
-      padding: EdgeInsets.all(context.w(2.2)),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
-        boxShadow: TeacherUi.cardShadow,
-      ),
-      child: Row(
-        children: [
-          Expanded(
-            child: Container(
-              height: height,
-              padding: EdgeInsets.symmetric(horizontal: context.w(3)),
-              decoration: BoxDecoration(
-                color: AppColors.surfaceVariant.withValues(alpha: 0.6),
-                borderRadius: BorderRadius.circular(14),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.search_rounded,
-                    size: 20,
-                    color: AppColors.textSecondary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: TextField(
-                      controller: controller,
-                      textInputAction: TextInputAction.search,
-                      onSubmitted: (_) => onSearch(),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w500,
-                        color: AppColors.textPrimary,
-                      ),
-                      decoration: InputDecoration(
-                        hintText: hint,
-                        hintStyle: const TextStyle(
-                          fontSize: 14,
-                          color: AppColors.hint,
-                          fontWeight: FontWeight.w500,
-                        ),
-                        border: InputBorder.none,
-                        enabledBorder: InputBorder.none,
-                        focusedBorder: InputBorder.none,
-                        isDense: true,
-                        filled: false,
-                        contentPadding: EdgeInsets.zero,
-                      ),
-                    ),
-                  ),
-                  if (showClear)
-                    InkWell(
-                      onTap: onClear,
-                      borderRadius: BorderRadius.circular(20),
-                      child: const Padding(
-                        padding: EdgeInsets.all(4),
-                        child: Icon(
-                          Icons.close_rounded,
-                          size: 17,
-                          color: AppColors.textSecondary,
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-          ),
-          SizedBox(width: context.w(2)),
-          SizedBox(
-            width: height,
+
+    return Row(
+      children: [
+        Expanded(
+          child: Container(
             height: height,
-            child: Material(
-              color: AppColors.primary,
-              borderRadius: BorderRadius.circular(14),
-              child: InkWell(
-                onTap: onSearch,
-                borderRadius: BorderRadius.circular(14),
-                child: const Icon(
-                  Icons.tune_rounded,
+            padding: EdgeInsets.symmetric(horizontal: context.w(3.4)),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Row(
+              children: [
+                const Icon(
+                  Icons.search_rounded,
                   size: 20,
-                  color: Colors.white,
+                  color: AppColors.textSecondary,
                 ),
-              ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: TextField(
+                    controller: controller,
+                    textInputAction: TextInputAction.search,
+                    onSubmitted: (_) => onSearch(),
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textPrimary,
+                    ),
+                    decoration: InputDecoration(
+                      hintText: hint,
+                      hintStyle: const TextStyle(
+                        fontSize: 13.5,
+                        color: AppColors.hint,
+                        fontWeight: FontWeight.w500,
+                      ),
+                      border: InputBorder.none,
+                      enabledBorder: InputBorder.none,
+                      focusedBorder: InputBorder.none,
+                      isDense: true,
+                      filled: false,
+                      contentPadding: EdgeInsets.zero,
+                    ),
+                  ),
+                ),
+                if (showClear)
+                  InkWell(
+                    onTap: onClear,
+                    borderRadius: BorderRadius.circular(20),
+                    child: const Padding(
+                      padding: EdgeInsets.all(4),
+                      child: Icon(
+                        Icons.close_rounded,
+                        size: 17,
+                        color: AppColors.textSecondary,
+                      ),
+                    ),
+                  ),
+              ],
             ),
           ),
-          if (extraAction != null) ...[
-            SizedBox(width: context.w(2)),
-            extraAction!,
-          ],
+        ),
+        SizedBox(width: context.w(2)),
+        _SquareAction(
+          size: height,
+          icon: Icons.tune_rounded,
+          tooltip: 'بحث',
+          onTap: onSearch,
+        ),
+        if (extraAction != null) ...[
+          SizedBox(width: context.w(2)),
+          extraAction!,
         ],
+      ],
+    );
+  }
+}
+
+/// Square, tinted action used next to the search field.
+class TeacherSquareAction extends StatelessWidget {
+  final double size;
+  final IconData icon;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  const TeacherSquareAction({
+    super.key,
+    required this.size,
+    required this.icon,
+    this.tooltip,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) =>
+      _SquareAction(size: size, icon: icon, tooltip: tooltip, onTap: onTap);
+}
+
+class _SquareAction extends StatelessWidget {
+  final double size;
+  final IconData icon;
+  final String? tooltip;
+  final VoidCallback? onTap;
+
+  const _SquareAction({
+    required this.size,
+    required this.icon,
+    this.tooltip,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final button = SizedBox(
+      width: size,
+      height: size,
+      child: Material(
+        color: AppColors.primary.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(16),
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(16),
+          child: Icon(icon, size: 20, color: AppColors.primary),
+        ),
       ),
     );
+    if (tooltip == null) return button;
+    return Tooltip(message: tooltip!, child: button);
   }
 }

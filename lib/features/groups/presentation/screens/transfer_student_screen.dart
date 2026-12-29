@@ -110,74 +110,25 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       body: Column(
         children: [
           // Search Bar with QR Button
-          Container(
-            padding: const EdgeInsets.all(16),
-            color: Colors.grey[50],
-            child: Row(
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: _searchController,
-                    decoration: InputDecoration(
-                      hintText: 'ابحث عن طالب بالاسم...',
-                      prefixIcon: const Icon(Icons.search),
-                      suffixIcon: _searchQuery.isNotEmpty
-                          ? IconButton(
-                              icon: const Icon(Icons.clear),
-                              onPressed: _clearSearch,
-                            )
-                          : null,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      filled: true,
-                      fillColor: Colors.white,
-                      contentPadding: const EdgeInsets.symmetric(
-                        horizontal: 16,
-                        vertical: 12,
-                      ),
-                    ),
-                    textInputAction: TextInputAction.search,
-                    onSubmitted: (_) => _performSearch(),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // Search Button
-                ElevatedButton.icon(
-                  onPressed: _performSearch,
-                  icon: const Icon(Icons.search, size: 20),
-                  label: const Text('بحث'),
-                  style: ElevatedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 12,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    minimumSize: const Size(0, 48),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                // QR Scanner Button
-                Container(
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: IconButton(
-                    onPressed: _toggleQRScanner,
-                    icon: Icon(
-                      _isScanning ? Icons.close : Icons.qr_code_scanner,
-                      color: Colors.white,
-                    ),
-                    tooltip: 'مسح QR',
-                  ),
-                ),
-              ],
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 12, 16, 8),
+            child: TeacherSearchBar(
+              controller: _searchController,
+              onSearch: _performSearch,
+              onClear: _clearSearch,
+              showClear: _searchQuery.isNotEmpty,
+              hint: 'ابحث عن طالب بالاسم...',
+              extraAction: TeacherSquareAction(
+                size: context.h(6).clamp(46.0, 54.0),
+                icon: _isScanning
+                    ? Icons.close_rounded
+                    : Icons.qr_code_scanner_rounded,
+                tooltip: 'مسح QR',
+                onTap: _toggleQRScanner,
+              ),
             ),
           ),
-          
+
           // Content
           Expanded(
             child: _isScanning
@@ -653,11 +604,8 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       child: TeacherStudentCard(
         name: link.studentName,
         phone: link.studentPhone,
-        photoUrl: link.studentPhotoUrl,
-        meta: [
-          if (link.groupName.trim().isNotEmpty) link.groupName.trim(),
-          if (link.studentGrade.trim().isNotEmpty) link.studentGrade.trim(),
-        ].join(' • '),
+        group: link.groupName,
+        grade: link.studentGrade,
         onTap: () => _selectStudent(link),
       ),
     );

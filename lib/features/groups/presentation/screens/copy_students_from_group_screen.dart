@@ -556,14 +556,12 @@ class _CopyStudentsFromGroupScreenState
     final isSelected = _selectedStudents.contains(studentId);
     final name = (student['studentName'] ?? student['name'] ?? 'غير معروف') as String;
     final phone = (student['studentPhone'] ?? student['phone'] ?? '') as String;
-    final photo = (student['studentPhotoUrl'] ?? student['profilePhotoUrl']) as String?;
-
     return Padding(
       padding: const EdgeInsets.only(bottom: 10),
       child: TeacherStudentCard(
         name: name,
         phone: phone,
-        photoUrl: photo,
+        grade: student['grade'] as String?,
         onTap: () {
           setState(() {
             if (isSelected) {

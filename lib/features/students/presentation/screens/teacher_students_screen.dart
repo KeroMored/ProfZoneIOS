@@ -271,18 +271,13 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
     );
   }
   Widget _buildStudentCard(TeacherStudentLink link) {
-    final meta = [
-      if (link.groupName.trim().isNotEmpty) link.groupName.trim(),
-      if (link.studentGrade.trim().isNotEmpty) link.studentGrade.trim(),
-    ].join(' • ');
-
     return Padding(
-      padding: EdgeInsets.only(bottom: context.h(1.3)),
+      padding: EdgeInsets.only(bottom: context.h(1.1)),
       child: TeacherStudentCard(
         name: link.studentName,
         phone: link.studentPhone,
-        photoUrl: link.studentPhotoUrl,
-        meta: meta,
+        group: link.groupName,
+        grade: link.studentGrade,
         onTap: () => _viewStudentDetails(link),
       ),
     );
