@@ -44,7 +44,7 @@ abstract class GroupsRepository {
   Future<Either<Failure, Map<String, dynamic>>> getGroupStatistics(
     String groupId,
   );
-  
+
   // Offline-First Methods
   Future<Either<Failure, List<GroupModel>>> getTodayGroups({
     required String teacherId,
@@ -74,6 +74,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
   }) async {
     try {
       // Try network first if connected
+      var remoteSucceeded = false;
       if (await networkInfo.isConnected) {
         try {
           final (groups, lastDoc) = await remoteDataSource.getGroups(
@@ -83,22 +84,32 @@ class GroupsRepositoryImpl implements GroupsRepository {
             limit: limit,
             lastDocument: lastDocument,
           );
-          
+
           // Cache groups for offline use
           await localDataSource.cacheGroups(groups);
           print('✅ Loaded ${groups.length} groups from network and cached');
-          
+          remoteSucceeded = true;
+
           return Right((groups, lastDoc));
         } catch (e) {
           print('! Network fetch failed, falling back to cache: $e');
           // Fall through to cache
         }
       }
-      
+
       // Load from cache (offline or network failed)
       final cachedGroups = await localDataSource.getCachedGroups(teacherId);
+
+      // كاش فاضي + إحنا معرفناش نجيب من السيرفر = مش معنى إن مفيش مجموعات.
+      // بنرجّع خطأ عشان الصفحة تعرض "تعذر التحميل" بدل شاشة "إنشاء مجموعة"
+      // اللي بتخلي المدرس يفتكر إن مجموعاته اتمسحت.
+      if (cachedGroups.isEmpty && !remoteSucceeded) {
+        return const Left(
+          ServerFailure('تعذر تحميل المجموعات — جرّب تحديث الصفحة'),
+        );
+      }
       print('💾 Loaded ${cachedGroups.length} groups from cache');
-      
+
       // Filter by status if needed
       List<GroupModel> filteredGroups = cachedGroups;
       if (status != null) {
@@ -108,22 +119,21 @@ class GroupsRepositoryImpl implements GroupsRepository {
           filteredGroups = cachedGroups.where((g) => !g.isArchived).toList();
         }
       }
-      
+
       // Filter by grade if needed
       if (grade != null && grade.isNotEmpty) {
         filteredGroups = filteredGroups.where((g) => g.grade == grade).toList();
       }
-      
+
       // Sort by createdAt descending
       filteredGroups.sort((a, b) => b.createdAt.compareTo(a.createdAt));
-      
+
       // Apply limit
       if (filteredGroups.length > limit) {
         filteredGroups = filteredGroups.take(limit).toList();
       }
-      
+
       return Right((filteredGroups, null)); // No lastDoc for cache
-      
     } on FirebaseException catch (e) {
       print('❌ Firebase error in getGroups: ${e.message}');
       return Left(ServerFailure(e.message ?? 'فشل في تحميل المجموعات'));
@@ -198,7 +208,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
         time: time,
         description: description,
       );
-      
+
       // 2. Cache the new group immediately for offline access
       try {
         await localDataSource.cacheGroup(group);
@@ -207,7 +217,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
         print('⚠️ Failed to cache new group: $cacheError');
         // Don't fail the whole operation if caching fails
       }
-      
+
       return Right(group);
     } on FirebaseException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to create group'));
@@ -228,7 +238,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
     try {
       // 1. Update in Firebase
       await remoteDataSource.updateGroup(groupId, updates);
-      
+
       // 2. Update in cache
       try {
         final cachedGroup = await localDataSource.getCachedGroup(groupId);
@@ -249,7 +259,8 @@ class GroupsRepositoryImpl implements GroupsRepository {
             createdAt: cachedGroup.createdAt,
             updatedAt: DateTime.now(),
             studentCount: cachedGroup.studentCount,
-            pricePerMonth: updates['pricePerMonth'] ?? cachedGroup.pricePerMonth,
+            pricePerMonth:
+                updates['pricePerMonth'] ?? cachedGroup.pricePerMonth,
           );
           await localDataSource.updateCache(updatedGroup);
           print('✅ Group cache updated: $groupId');
@@ -257,7 +268,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
       } catch (cacheError) {
         print('⚠️ Failed to update cache: $cacheError');
       }
-      
+
       return const Right(null);
     } on FirebaseException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to update group'));
@@ -275,7 +286,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
     try {
       // 1. Delete from Firebase
       await remoteDataSource.deleteGroup(groupId);
-      
+
       // 2. Delete from cache
       try {
         await localDataSource.deleteCachedGroup(groupId);
@@ -283,7 +294,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
       } catch (cacheError) {
         print('⚠️ Failed to delete from cache: $cacheError');
       }
-      
+
       return const Right(null);
     } on FirebaseException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to delete group'));
@@ -301,7 +312,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
     try {
       // 1. Archive in Firebase
       await remoteDataSource.archiveGroup(groupId);
-      
+
       // 2. Update cache to mark as archived
       try {
         final cachedGroup = await localDataSource.getCachedGroup(groupId);
@@ -329,7 +340,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
       } catch (cacheError) {
         print('⚠️ Failed to archive in cache: $cacheError');
       }
-      
+
       return const Right(null);
     } on FirebaseException catch (e) {
       return Left(ServerFailure(e.message ?? 'Failed to archive group'));
@@ -395,7 +406,7 @@ class GroupsRepositoryImpl implements GroupsRepository {
   }) async {
     try {
       print('📅 Loading today groups: $dayOfWeek');
-      
+
       // 1. Try network first if connected
       if (await networkInfo.isConnected) {
         try {
@@ -404,16 +415,17 @@ class GroupsRepositoryImpl implements GroupsRepository {
             teacherId: teacherId,
             dayOfWeek: dayOfWeek,
           );
-          
+
           // Cache all groups for offline use
           final allGroupsResult = await remoteDataSource.getGroups(
             teacherId: teacherId,
             status: GroupStatus.active,
           );
           await localDataSource.cacheGroups(allGroupsResult.$1);
-          
-          print('✅ Loaded ${todayGroups.length} groups for $dayOfWeek from network');
-          
+
+          print(
+              '✅ Loaded ${todayGroups.length} groups for $dayOfWeek from network');
+
           // Return today's groups
           return Right(todayGroups);
         } catch (e) {
@@ -421,18 +433,17 @@ class GroupsRepositoryImpl implements GroupsRepository {
           // Fall through to cache
         }
       }
-      
+
       // 2. Load from cache (offline or network failed)
       final cachedGroups = await localDataSource.getTodayGroups(
         teacherId,
         dayOfWeek,
       );
-      
+
       print('💾 Loaded ${cachedGroups.length} groups from cache');
-      
+
       // Return cached data (empty list if none)
       return Right(cachedGroups);
-      
     } on FirebaseException catch (e) {
       print('❌ Firebase error: ${e.message}');
       return Left(ServerFailure(e.message ?? 'فشل في تحميل الحصص'));

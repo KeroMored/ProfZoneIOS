@@ -17,12 +17,36 @@ class GroupsCubit extends Cubit<GroupsState> {
   DocumentSnapshot? _lastDocument;
   static const int _pageSize = 10; // عدد المجموعات في كل صفحة
 
+  /// المجموعات اللي معروضة دلوقتي على الشاشة (لو فيه).
+  ({List<GroupModel> groups, bool hasMore, DocumentSnapshot? lastDocument})
+      _currentGroups() {
+    final current = state;
+    if (current is GroupsLoaded) {
+      return (
+        groups: current.groups,
+        hasMore: current.hasMore,
+        lastDocument: current.lastDocument,
+      );
+    }
+    if (current is GroupsLoadingMore) {
+      return (
+        groups: current.currentGroups,
+        hasMore: true,
+        lastDocument: null,
+      );
+    }
+    return (groups: const <GroupModel>[], hasMore: false, lastDocument: null);
+  }
+
   Future<void> loadGroups({
     required String teacherId,
     String? grade,
     GroupStatus? status,
   }) async {
-    emit(GroupsLoading());
+    // بنفضل عرض المجموعات القديمة لحد ما النتيجة الجديدة توصل، بدل ما
+    // الصفحة تروح لشاشة "إنشاء مجموعة" كأن مفيش مجموعات.
+    final previous = _currentGroups();
+    emit(GroupsLoading(previousGroups: previous.groups));
 
     _currentTeacherId = teacherId;
     _currentGrade = grade;
@@ -38,11 +62,22 @@ class GroupsCubit extends Cubit<GroupsState> {
     );
 
     result.fold(
-      (failure) => emit(GroupsError(failure.message)),
+      (failure) {
+        // لو فيه مجموعات معروضة، منحولهاش لشاشة خطأ ولا لشاشة فاضية.
+        if (previous.groups.isNotEmpty) {
+          emit(GroupsLoaded(
+            groups: previous.groups,
+            hasMore: previous.hasMore,
+            lastDocument: previous.lastDocument,
+          ));
+        } else {
+          emit(GroupsError(failure.message));
+        }
+      },
       (data) {
         final (groups, lastDoc) = data;
         _lastDocument = lastDoc;
-        
+
         emit(GroupsLoaded(
           groups: groups,
           hasMore: groups.length >= _pageSize,
@@ -54,17 +89,17 @@ class GroupsCubit extends Cubit<GroupsState> {
 
   Future<void> loadMoreGroups() async {
     final currentState = state;
-    
+
     // لو مش GroupsLoaded أو مفيش مجموعات أكتر، متعملش حاجة
     if (currentState is! GroupsLoaded || !currentState.hasMore) {
       return;
     }
-    
+
     // لو بنحمل دلوقتي، متعملش duplicate request
     if (state is GroupsLoadingMore) {
       return;
     }
-    
+
     // لو مفيش lastDocument، متقدرش تحمل أكتر
     if (_lastDocument == null) {
       return;
@@ -93,7 +128,7 @@ class GroupsCubit extends Cubit<GroupsState> {
         final (newGroups, lastDoc) = data;
         _lastDocument = lastDoc;
         final allGroups = [...currentState.groups, ...newGroups];
-        
+
         emit(GroupsLoaded(
           groups: allGroups,
           hasMore: newGroups.length >= _pageSize,
@@ -242,12 +277,12 @@ class GroupsCubit extends Cubit<GroupsState> {
     emit(GroupDetailLoading());
 
     final groupResult = await repository.getGroupById(groupId);
-    
+
     await groupResult.fold(
       (failure) async => emit(GroupsError(failure.message)),
       (group) async {
         final statsResult = await repository.getGroupStatistics(groupId);
-        
+
         statsResult.fold(
           (failure) => emit(GroupsError(failure.message)),
           (statistics) => emit(GroupDetailLoaded(
@@ -305,7 +340,7 @@ class GroupsCubit extends Cubit<GroupsState> {
   Future<void> loadTodayGroups({
     required String teacherId,
   }) async {
-    emit(GroupsLoading());
+    emit(GroupsLoading(previousGroups: _currentGroups().groups));
 
     _currentTeacherId = teacherId;
 
@@ -331,12 +366,13 @@ class GroupsCubit extends Cubit<GroupsState> {
 
   Future<void> checkCachedData(String teacherId) async {
     final result = await repository.hasCachedData(teacherId);
-    
+
     result.fold(
       (failure) => null,
       (hasCache) {
         if (!hasCache) {
-          emit(const GroupsError('لا توجد بيانات محلية. يرجى الاتصال بالإنترنت لتحميل البيانات'));
+          emit(const GroupsError(
+              'لا توجد بيانات محلية. يرجى الاتصال بالإنترنت لتحميل البيانات'));
         }
       },
     );

@@ -12,7 +12,16 @@ abstract class GroupsState extends Equatable {
 
 class GroupsInitial extends GroupsState {}
 
-class GroupsLoading extends GroupsState {}
+class GroupsLoading extends GroupsState {
+  /// المجموعات اللي كانت معروضة قبل التحديث — بتفضل على الشاشة لحد ما
+  /// النتيجة الجديدة توصل، عشان الصفحة ماتفضلش فاضية في النص.
+  final List<GroupModel> previousGroups;
+
+  const GroupsLoading({this.previousGroups = const []});
+
+  @override
+  List<Object?> get props => [previousGroups];
+}
 
 class GroupsLoaded extends GroupsState {
   final List<GroupModel> groups;

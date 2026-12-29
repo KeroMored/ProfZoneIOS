@@ -31,7 +31,8 @@ import '../../../playlists/presentation/screens/teacher_subscriptions_screen.dar
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../settings/presentation/cubit/settings_state.dart';
 import '../../../notifications/presentation/screens/teacher_notifications_screen.dart';
-import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerGroupCard;
+import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
+    show ShimmerGroupCard;
 import '../../../../shared/widgets/states/premium_empty_state.dart';
 import '../widgets/teacher/teacher_bottom_nav.dart';
 import '../../../groups/presentation/screens/archived_groups_screen.dart';
@@ -47,8 +48,7 @@ class TeacherDashboardScreen extends StatefulWidget {
   });
 
   @override
-  State<TeacherDashboardScreen> createState() =>
-      _TeacherDashboardScreenState();
+  State<TeacherDashboardScreen> createState() => _TeacherDashboardScreenState();
 }
 
 class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
@@ -136,7 +136,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       canPop: false,
       onPopInvokedWithResult: (didPop, result) async {
         if (didPop) return;
-        
+
         final shouldPop = await _showExitConfirmationDialog(context);
         if (shouldPop == true) {
           // ✅ Exit the app properly
@@ -155,7 +155,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             BlocListener<AuthCubit, AuthState>(
               bloc: _authCubit,
               listener: (context, state) {
-                print('🔐 Teacher Dashboard - Auth State: ${state.runtimeType}');
+                print(
+                    '🔐 Teacher Dashboard - Auth State: ${state.runtimeType}');
                 if (state is AuthAuthenticated) {
                   setState(() {
                     _currentUser = state.user;
@@ -165,159 +166,174 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             ),
             // Listen to AttendanceCubit for sync status
             BlocListener<AttendanceCubit, AttendanceState>(
-          listener: (context, state) {
-            print('📡 Dashboard State: ${state.runtimeType}');
-            
-            if (state is SyncInProgress) {
-              // Show progress dialog when sync starts
-              if (!_isSyncDialogShowing) {
-                _isSyncDialogShowing = true;
-                print('📊 Showing progress dialog: ${state.progress}% | Total: $_syncTotalSessions');
-                
-                showDialog(
-                  context: context,
-                  barrierDismissible: false,
-                  builder: (dialogContext) => BlocBuilder<AttendanceCubit, AttendanceState>(
-                    bloc: _attendanceCubit,
-                    builder: (context, state) {
-                      int current = 0;
-                      int total = _syncTotalSessions;
-                      
-                      if (state is SyncInProgress) {
-                        if (total > 0) {
-                          current = ((state.progress / 100) * total).round();
-                        }
-                      }
-                      
-                      return SyncProgressDialog(
-                        currentSession: current,
-                        totalSessions: total,
-                      );
-                    },
-                  ),
-                );
-              }
-            } else if (state is BulkSyncCompleted) {
-              print('✅ Sync completed: ${state.result.successCount}/${state.result.totalSessions}');
-              
-              // Close progress dialog if shown
-              if (_isSyncDialogShowing) {
-                _isSyncDialogShowing = false;
-                // ✅ Check if widget is still mounted before popping
-                if (mounted && Navigator.canPop(context)) {
-                  Navigator.of(context).pop();
-                }
-              }
-              
-              // ✅ Show result dialog only if mounted
-              if (mounted) {
-                SyncProgressDialog.showResult(context, state.result);
-              }
-              
-              // Reload unsynced count
-              _attendanceCubit.loadUnsyncedCount();
-            } else if (state is SyncFailed) {
-              print('❌ Sync failed: ${state.message}');
-              
-              // Close progress dialog if shown
-              if (_isSyncDialogShowing) {
-                _isSyncDialogShowing = false;
-                // ✅ Check if widget is still mounted before popping
-                if (mounted && Navigator.canPop(context)) {
-                  Navigator.of(context).pop();
-                }
-              }
-              
-              // ✅ Show error message only if mounted
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: Colors.red,
-                    duration: const Duration(seconds: 3),
-                  ),
-                );
-              }
-            } else if (state is AttendanceError) {
-              print('⚠️ Attendance error: ${state.message}');
-              
-              // Close progress dialog if shown (in case error happens during sync)
-              if (_isSyncDialogShowing) {
-                _isSyncDialogShowing = false;
-                // ✅ Safe navigation pop with mounted check
-                if (mounted && Navigator.canPop(context)) {
-                  try {
-                    Navigator.of(context).pop();
-                  } catch (e) {
-                    print('⚠️ Error popping navigator: $e');
+              listener: (context, state) {
+                print('📡 Dashboard State: ${state.runtimeType}');
+
+                if (state is SyncInProgress) {
+                  // Show progress dialog when sync starts
+                  if (!_isSyncDialogShowing) {
+                    _isSyncDialogShowing = true;
+                    print(
+                        '📊 Showing progress dialog: ${state.progress}% | Total: $_syncTotalSessions');
+
+                    showDialog(
+                      context: context,
+                      barrierDismissible: false,
+                      builder: (dialogContext) =>
+                          BlocBuilder<AttendanceCubit, AttendanceState>(
+                        bloc: _attendanceCubit,
+                        builder: (context, state) {
+                          int current = 0;
+                          int total = _syncTotalSessions;
+
+                          if (state is SyncInProgress) {
+                            if (total > 0) {
+                              current =
+                                  ((state.progress / 100) * total).round();
+                            }
+                          }
+
+                          return SyncProgressDialog(
+                            currentSession: current,
+                            totalSessions: total,
+                          );
+                        },
+                      ),
+                    );
                   }
+                } else if (state is BulkSyncCompleted) {
+                  print(
+                      '✅ Sync completed: ${state.result.successCount}/${state.result.totalSessions}');
+
+                  // Close progress dialog if shown
+                  if (_isSyncDialogShowing) {
+                    _isSyncDialogShowing = false;
+                    // ✅ Check if widget is still mounted before popping
+                    if (mounted && Navigator.canPop(context)) {
+                      Navigator.of(context).pop();
+                    }
+                  }
+
+                  // ✅ Show result dialog only if mounted
+                  if (mounted) {
+                    SyncProgressDialog.showResult(context, state.result);
+                  }
+
+                  // Reload unsynced count
+                  _attendanceCubit.loadUnsyncedCount();
+                } else if (state is SyncFailed) {
+                  print('❌ Sync failed: ${state.message}');
+
+                  // Close progress dialog if shown
+                  if (_isSyncDialogShowing) {
+                    _isSyncDialogShowing = false;
+                    // ✅ Check if widget is still mounted before popping
+                    if (mounted && Navigator.canPop(context)) {
+                      Navigator.of(context).pop();
+                    }
+                  }
+
+                  // ✅ Show error message only if mounted
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(state.message),
+                        backgroundColor: Colors.red,
+                        duration: const Duration(seconds: 3),
+                      ),
+                    );
+                  }
+                } else if (state is AttendanceError) {
+                  print('⚠️ Attendance error: ${state.message}');
+
+                  // Close progress dialog if shown (in case error happens during sync)
+                  if (_isSyncDialogShowing) {
+                    _isSyncDialogShowing = false;
+                    // ✅ Safe navigation pop with mounted check
+                    if (mounted && Navigator.canPop(context)) {
+                      try {
+                        Navigator.of(context).pop();
+                      } catch (e) {
+                        print('⚠️ Error popping navigator: $e');
+                      }
+                    }
+                  }
+
+                  // ✅ Handle error messages only if mounted
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(state.message),
+                        backgroundColor: state.message.contains('لا توجد حصص')
+                            ? Colors.blue
+                            : Colors.red,
+                        duration: const Duration(seconds: 2),
+                      ),
+                    );
+                  }
+                } else if (state is OfflineMode) {
+                  // Store the total sessions count for progress dialog
+                  _syncTotalSessions = state.unsyncedCount;
+                  print('💾 Unsynced sessions count: $_syncTotalSessions');
+                } else if (state is SessionActive) {
+                  _syncTotalSessions = state.unsyncedCount;
+                } else if (state is SessionsLoaded) {
+                  _syncTotalSessions = state.unsyncedCount;
                 }
-              }
-              
-              // ✅ Handle error messages only if mounted
-              if (mounted) {
-                ScaffoldMessenger.of(context).showSnackBar(
-                  SnackBar(
-                    content: Text(state.message),
-                    backgroundColor: state.message.contains('لا توجد حصص')
-                        ? Colors.blue
-                        : Colors.red,
-                    duration: const Duration(seconds: 2),
-                  ),
-                );
-              }
-            } else if (state is OfflineMode) {
-              // Store the total sessions count for progress dialog
-              _syncTotalSessions = state.unsyncedCount;
-              print('💾 Unsynced sessions count: $_syncTotalSessions');
-            } else if (state is SessionActive) {
-              _syncTotalSessions = state.unsyncedCount;
-            } else if (state is SessionsLoaded) {
-              _syncTotalSessions = state.unsyncedCount;
-            }
-          },
-        ),
-      ],
-      child: Scaffold(
-        backgroundColor: Colors.white,
-        appBar: AppBar(
+              },
+            ),
+          ],
+          child: Scaffold(
+            backgroundColor: Colors.white,
+            appBar: AppBar(
               title: Text(
                 _getAppBarTitle(),
-                style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
+                style: TextStyle(
+                    fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
               ),
               toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
               elevation: 0,
               actions: [
-                if (_currentIndex == 0) // Today's sessions tab - show sync badge
+                if (_currentIndex ==
+                    0) // Today's sessions tab - show sync badge
                   SyncBadgeWidget(
                     onPressed: () => _attendanceCubit.bulkSyncSessions(),
                   ),
                 if (_currentIndex == 1) ...[
                   // Groups tab - show archive button
                   IconButton(
-                    icon: Icon(Icons.archive, size: context.isMobile ? context.icon(6) : context.icon(5)),
+                    icon: Icon(Icons.archive,
+                        size: context.isMobile
+                            ? context.icon(6)
+                            : context.icon(5)),
                     tooltip: 'المجموعات المؤرشفة',
                     onPressed: _navigateToArchivedGroups,
                   ),
                   IconButton(
-                    icon: Icon(Icons.add, size: context.isMobile ? context.icon(6) : context.icon(5)),
+                    icon: Icon(Icons.add,
+                        size: context.isMobile
+                            ? context.icon(6)
+                            : context.icon(5)),
                     onPressed: () => _showCreateGroupDialog(context),
                   ),
                 ],
                 if (_currentIndex == 2) // Students tab - show archived students
                   IconButton(
-                    icon: Icon(Icons.archive, size: context.isMobile ? context.icon(6) : context.icon(5)),
+                    icon: Icon(Icons.archive,
+                        size: context.isMobile
+                            ? context.icon(6)
+                            : context.icon(5)),
                     tooltip: 'الطلاب المؤرشفون',
                     onPressed: _navigateToArchivedStudents,
                   ),
               ],
             ),
             body: _buildBody(),
-      floatingActionButton: _buildFAB(),
-      bottomNavigationBar: TeacherBottomNav(
-        currentIndex: _currentIndex,
-        onTap: _onNavTap,
-      ),
+            floatingActionButton: _buildFAB(),
+            bottomNavigationBar: TeacherBottomNav(
+              currentIndex: _currentIndex,
+              onTap: _onNavTap,
+            ),
           ),
         ),
       ),
@@ -329,7 +345,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       // Students tab - show add student FAB
       return FloatingActionButton.extended(
         onPressed: _showAddStudentMethodDialog,
-        icon: Icon(Icons.add, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+        icon: Icon(Icons.add,
+            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
         label: Text(
           'إضافة طالب',
           style: TextStyle(
@@ -381,7 +398,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       builder: (context, state) {
         if (state is GroupsLoading) {
           return ListView.builder(
-            padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+            padding:
+                EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
             itemCount: 3,
             itemBuilder: (_, __) => ShimmerGroupCard(),
           );
@@ -413,7 +431,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           return RefreshIndicator(
             onRefresh: () async => _loadTodayGroups(),
             child: ListView.builder(
-              padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+              padding: EdgeInsets.all(
+                  context.isMobile ? context.w(4) : context.w(3)),
               itemCount: todayGroups.length,
               itemBuilder: (context, index) {
                 // Alternate animation direction: even from right, odd from left
@@ -439,16 +458,27 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget _buildAllGroupsTab() {
     return BlocBuilder<GroupsCubit, GroupsState>(
       builder: (context, state) {
-        if (state is GroupsLoading) {
-          return ListView.builder(
-            padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-            itemCount: 6,
-            itemBuilder: (_, __) => ShimmerGroupCard(),
-          );
+        // المجموعات اللي على الشاشة دلوقتي: المعروضة، أو اللي كانت معروضة
+        // قبل تحديث جاري. مش بنمسحها عشان الصفحة ماتبانش فاضية في النص.
+        final groups = state is GroupsLoaded
+            ? state.groups
+            : state is GroupsLoadingMore
+                ? state.currentGroups
+                : state is GroupsLoading
+                    ? state.previousGroups
+                    : const <GroupModel>[];
+
+        final isLoadingMore = state is GroupsLoadingMore;
+        final isRefreshing = state is GroupsLoading;
+
+        // لسه مفيش أي نتيجة وصلت (أول تحميل): skeleton، ومش شاشة
+        // "إنشاء مجموعة" اللي بتخلي المدرس يفتكر إن مجموعاته اتمسحت.
+        if (groups.isEmpty &&
+            (state is GroupsInitial || state is GroupsLoading)) {
+          return _buildGroupsSkeleton(context);
         }
 
-        if (state is GroupsError) {
-          // Show retry option with actual error message
+        if (groups.isEmpty && state is GroupsError) {
           return PremiumEmptyState(
             icon: Icons.refresh,
             title: 'تعذر تحميل المجموعات',
@@ -463,67 +493,82 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           );
         }
 
-        if (state is GroupsLoaded || state is GroupsLoadingMore) {
-          final groups = state is GroupsLoaded
-              ? state.groups
-              : (state as GroupsLoadingMore).currentGroups;
-
-          if (groups.isEmpty) {
-            return PremiumEmptyState(
-              icon: Icons.group_add,
-              title: 'لا توجد مجموعات',
-              subtitle: 'ابدأ بإنشاء مجموعة جديدة',
-              actionLabel: 'إنشاء مجموعة',
-              onAction: () => _showCreateGroupDialog(context),
-            );
-          }
-
-          return RefreshIndicator(
-            onRefresh: () async {
-              _groupsCubit.loadGroups(
-                teacherId: widget.teacherId,
-                status: GroupStatus.active,
-              );
-            },
-            child: ListView.builder(
-              controller: _scrollController,
-              padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-              itemCount: groups.length + (state is GroupsLoadingMore ? 1 : 0),
-              itemBuilder: (context, index) {
-                if (index == groups.length) {
-                  return Center(
-                    child: Padding(
-                      padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-                      child: Column(
-                        children: [
-                          ShimmerGroupCard(),
-                          SizedBox(height: context.h(2)),
-                          ShimmerGroupCard(),
-                          SizedBox(height: context.h(2)),
-                          ShimmerGroupCard(),
-                        ],
-                      ),
-                    ),
-                  );
-                }
-
-                return Padding(
-                  padding: EdgeInsets.only(bottom: context.h(1.5)),
-                  child: GroupCard(
-                    group: groups[index],
-                    onTap: () => _openGroupDetail(groups[index]),
-                    onEdit: () => _showEditGroupDialog(context, groups[index]),
-                    onDelete: () => _showDeleteConfirmation(context, groups[index]),
-                    onArchive: () => _handleArchiveToggle(context, groups[index]),
-                  ),
-                );
-              },
-            ),
+        // فاضي فعلاً: النتيجة وصلت من السيرفر وطلعت صفر.
+        if (groups.isEmpty) {
+          return PremiumEmptyState(
+            icon: Icons.group_add,
+            title: 'لا توجد مجموعات',
+            subtitle: 'ابدأ بإنشاء مجموعة جديدة',
+            actionLabel: 'إنشاء مجموعة',
+            onAction: () => _showCreateGroupDialog(context),
           );
         }
 
-        return const SizedBox();
+        return Column(
+          children: [
+            // شريط رفيع لما بنحدّث والقايمة القديمة لسه معروضة
+            if (isRefreshing) const LinearProgressIndicator(minHeight: 2),
+            Expanded(
+              child: RefreshIndicator(
+                onRefresh: () async {
+                  await _groupsCubit.loadGroups(
+                    teacherId: widget.teacherId,
+                    status: GroupStatus.active,
+                  );
+                },
+                child: ListView.builder(
+                  controller: _scrollController,
+                  padding: EdgeInsets.all(
+                      context.isMobile ? context.w(4) : context.w(3)),
+                  itemCount: groups.length + (isLoadingMore ? 1 : 0),
+                  itemBuilder: (context, index) {
+                    if (index == groups.length) {
+                      return Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(
+                              context.isMobile ? context.w(4) : context.w(3)),
+                          child: Column(
+                            children: [
+                              ShimmerGroupCard(),
+                              SizedBox(height: context.h(2)),
+                              ShimmerGroupCard(),
+                              SizedBox(height: context.h(2)),
+                              ShimmerGroupCard(),
+                            ],
+                          ),
+                        ),
+                      );
+                    }
+
+                    return Padding(
+                      padding: EdgeInsets.only(bottom: context.h(1.5)),
+                      child: GroupCard(
+                        group: groups[index],
+                        onTap: () => _openGroupDetail(groups[index]),
+                        onEdit: () =>
+                            _showEditGroupDialog(context, groups[index]),
+                        onDelete: () =>
+                            _showDeleteConfirmation(context, groups[index]),
+                        onArchive: () =>
+                            _handleArchiveToggle(context, groups[index]),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ],
+        );
       },
+    );
+  }
+
+  /// skeleton لحد ما أول نتيجة توصل.
+  Widget _buildGroupsSkeleton(BuildContext context) {
+    return ListView.builder(
+      padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+      itemCount: 6,
+      itemBuilder: (_, __) => ShimmerGroupCard(),
     );
   }
 
@@ -594,21 +639,22 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget _buildSettingsTab() {
     // Use the user data that was passed when navigating to dashboard
     // Or get it directly from route
-    final user = _currentUser ?? UserModel(
-      id: widget.teacherId,
-      email: 'teacher@example.com', // Will be updated from AuthCubit
-      name: widget.teacherName,
-      role: UserRole.teacher,
-      createdAt: DateTime.now(),
-      updatedAt: DateTime.now(),
-    );
-    
+    final user = _currentUser ??
+        UserModel(
+          id: widget.teacherId,
+          email: 'teacher@example.com', // Will be updated from AuthCubit
+          name: widget.teacherName,
+          role: UserRole.teacher,
+          createdAt: DateTime.now(),
+          updatedAt: DateTime.now(),
+        );
+
     return _buildSettingsContent(user);
   }
 
   Widget _buildSettingsContent(UserModel user) {
     final cubit = getIt<SettingsCubit>();
-    
+
     return BlocProvider.value(
       value: cubit,
       child: BlocConsumer<SettingsCubit, SettingsState>(
@@ -634,11 +680,13 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         },
         builder: (context, state) {
           if (state is SettingsLoading) {
-            return Center(child: CircularProgressIndicator(color: AppColors.primary));
+            return Center(
+                child: CircularProgressIndicator(color: AppColors.primary));
           }
 
           return SingleChildScrollView(
-            padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+            padding:
+                EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
             child: _buildSettingsBody(user, cubit),
           );
         },
@@ -667,7 +715,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
 
   Widget _buildWelcomeCard(UserModel user) {
     final avatarSize = context.isMobile ? context.w(15) : context.w(12);
-    
+
     return Container(
       padding: EdgeInsets.all(context.isMobile ? context.w(5) : context.w(4)),
       decoration: BoxDecoration(
@@ -679,7 +727,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
+        borderRadius: BorderRadius.circular(
+            context.isMobile ? context.w(4) : context.w(3)),
         boxShadow: [
           BoxShadow(
             color: Colors.blue.withValues(alpha: 0.3),
@@ -734,17 +783,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                 SizedBox(height: context.h(0.5)),
                 Container(
                   padding: EdgeInsets.symmetric(
-                    horizontal: context.isMobile ? context.w(2.5) : context.w(2),
+                    horizontal:
+                        context.isMobile ? context.w(2.5) : context.w(2),
                     vertical: context.h(0.5),
                   ),
                   decoration: BoxDecoration(
                     color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(context.isMobile ? context.w(2) : context.w(1.5)),
+                    borderRadius: BorderRadius.circular(
+                        context.isMobile ? context.w(2) : context.w(1.5)),
                   ),
                   child: Text(
                     'مدرس',
                     style: TextStyle(
-                      fontSize: context.isMobile ? context.f(3) : context.f(2.5),
+                      fontSize:
+                          context.isMobile ? context.f(3) : context.f(2.5),
                       fontWeight: FontWeight.bold,
                       color: Colors.white,
                     ),
@@ -822,7 +874,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   Navigator.push(
                     context,
                     MaterialPageRoute(
-                      builder: (context) => TeacherPlaylistsScreen(teacherId: widget.teacherId),
+                      builder: (context) =>
+                          TeacherPlaylistsScreen(teacherId: widget.teacherId),
                     ),
                   );
                 },
@@ -876,15 +929,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     required VoidCallback onTap,
   }) {
     final iconSize = context.isMobile ? context.icon(8) : context.icon(6.5);
-    
+
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
+      borderRadius:
+          BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
       child: Container(
         padding: EdgeInsets.all(context.isMobile ? context.w(5) : context.w(4)),
         decoration: BoxDecoration(
           color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
+          borderRadius: BorderRadius.circular(
+              context.isMobile ? context.w(4) : context.w(3)),
           border: Border.all(
             color: color.withValues(alpha: 0.3),
             width: 1.5,
@@ -893,7 +948,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         child: Column(
           children: [
             Container(
-              padding: EdgeInsets.all(context.isMobile ? context.w(3) : context.w(2.5)),
+              padding: EdgeInsets.all(
+                  context.isMobile ? context.w(3) : context.w(2.5)),
               decoration: BoxDecoration(
                 color: color.withValues(alpha: 0.2),
                 shape: BoxShape.circle,
@@ -926,14 +982,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       style: ElevatedButton.styleFrom(
         backgroundColor: Colors.red[50],
         foregroundColor: Colors.red[700],
-        minimumSize: Size(double.infinity, context.isMobile ? context.h(7) : context.h(6)),
+        minimumSize: Size(
+            double.infinity, context.isMobile ? context.h(7) : context.h(6)),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(context.isMobile ? context.w(3) : context.w(2.5)),
+          borderRadius: BorderRadius.circular(
+              context.isMobile ? context.w(3) : context.w(2.5)),
           side: BorderSide(color: Colors.red[300]!),
         ),
       ),
-      icon: Icon(Icons.logout, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+      icon: Icon(Icons.logout,
+          size: context.isMobile ? context.icon(5) : context.icon(4.5)),
       label: Text(
         'تسجيل الخروج',
         style: TextStyle(
@@ -967,14 +1026,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return Card(
       margin: EdgeInsets.only(bottom: context.h(1)),
       elevation: 1,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(context.isMobile ? context.w(3) : context.w(2.5))),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(
+              context.isMobile ? context.w(3) : context.w(2.5))),
       child: ListTile(
         onTap: onTap,
         leading: Container(
-          padding: EdgeInsets.all(context.isMobile ? context.w(2) : context.w(1.5)),
+          padding:
+              EdgeInsets.all(context.isMobile ? context.w(2) : context.w(1.5)),
           decoration: BoxDecoration(
             color: Colors.blue.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(context.isMobile ? context.w(2) : context.w(1.5)),
+            borderRadius: BorderRadius.circular(
+                context.isMobile ? context.w(2) : context.w(1.5)),
           ),
           child: Icon(
             icon,
@@ -1021,7 +1084,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           TextButton(
             onPressed: () async {
               Navigator.pop(dialogContext);
-              
+
               // Show loading
               showDialog(
                 context: context,
@@ -1032,10 +1095,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                   ),
                 ),
               );
-              
+
               // Perform actual logout using AuthCubit
               await _authCubit.signOut();
-              
+
               // Close loading
               if (mounted) {
                 Navigator.pop(context);
@@ -1061,7 +1124,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         ),
       ),
     );
-    
+
     // Refresh if group was created
     if (result == true) {
       _groupsCubit.refresh();
@@ -1081,7 +1144,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         ),
       ),
     );
-    
+
     // Refresh if group was updated
     if (result == true) {
       _groupsCubit.refresh();
@@ -1312,4 +1375,3 @@ class _AnimatedSlideCardState extends State<_AnimatedSlideCard>
     );
   }
 }
-
