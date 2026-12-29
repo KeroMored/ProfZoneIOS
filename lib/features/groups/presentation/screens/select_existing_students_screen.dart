@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 /// طالب متاح للإضافة للمجموعة.
 ///
@@ -358,38 +360,11 @@ class _SelectExistingStudentsScreenState
                     ),
                   ],
                 ),
-                child: ElevatedButton(
+                child: TeacherButton(
+                  label: 'إضافة ${_selectedStudentIds.length} طالب',
+                  icon: Icons.person_add_alt_1_rounded,
+                  loading: _isAddingStudents,
                   onPressed: _isAddingStudents ? null : _addStudentsToGroup,
-                  style: ElevatedButton.styleFrom(
-                    backgroundColor: AppColors.primary,
-                    padding: EdgeInsets.symmetric(
-                      vertical:
-                          context.isMobile ? context.h(2) : context.h(1.5),
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(
-                        context.isMobile ? context.w(3) : context.w(2.5),
-                      ),
-                    ),
-                  ),
-                  child: _isAddingStudents
-                      ? SizedBox(
-                          height: context.h(3),
-                          width: context.h(3),
-                          child: const CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        )
-                      : Text(
-                          'إضافة ${_selectedStudentIds.length} طالب',
-                          style: TextStyle(
-                            fontSize: context.isMobile
-                                ? context.f(4)
-                                : context.f(3.5),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
                 ),
               ),
             )
@@ -572,159 +547,28 @@ class _SelectExistingStudentsScreenState
   }
 
   Widget _buildStudentCard(_AvailableStudent student, bool isSelected) {
-    return Container(
-      margin: EdgeInsets.only(bottom: context.h(1.5)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(
-          context.isMobile ? context.w(4) : context.w(3),
-        ),
-        border: Border.all(
-          color: isSelected ? AppColors.primary : Colors.grey.shade200,
-          width: isSelected ? 2 : 1,
-        ),
-        boxShadow: [
-          if (isSelected)
-            BoxShadow(
-              color: AppColors.primary.withValues(alpha: 0.2),
-              blurRadius: 8,
-              offset: const Offset(0, 2),
-            ),
-        ],
-      ),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () => _toggleStudent(student.id),
-          borderRadius: BorderRadius.circular(
-            context.isMobile ? context.w(4) : context.w(3),
-          ),
-          child: Padding(
-            padding:
-                EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-            child: Row(
-              children: [
-                // Checkbox
-                Container(
-                  width: context.isMobile ? context.w(6) : context.w(5),
-                  height: context.isMobile ? context.w(6) : context.w(5),
-                  decoration: BoxDecoration(
-                    color: isSelected ? AppColors.primary : Colors.transparent,
-                    border: Border.all(
-                      color: isSelected ? AppColors.primary : Colors.grey[400]!,
-                      width: 2,
-                    ),
-                    borderRadius: BorderRadius.circular(context.w(1.5)),
-                  ),
-                  child: isSelected
-                      ? Icon(
-                          Icons.check,
-                          size: context.isMobile
-                              ? context.icon(4)
-                              : context.icon(3.5),
-                          color: Colors.white,
-                        )
-                      : null,
-                ),
-                SizedBox(width: context.w(3)),
-
-                // Avatar
-                Container(
-                  width: context.isMobile ? context.w(12) : context.w(10),
-                  height: context.isMobile ? context.w(12) : context.w(10),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        AppColors.primary,
-                        AppColors.primary.withValues(alpha: 0.7),
-                      ],
-                    ),
-                    shape: BoxShape.circle,
-                  ),
-                  child: Center(
-                    child: Text(
-                      student.name.isNotEmpty
-                          ? student.name[0].toUpperCase()
-                          : '؟',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize:
-                            context.isMobile ? context.f(5) : context.f(4.5),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                ),
-                SizedBox(width: context.w(3)),
-
-                // Student info
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        student.name,
-                        style: TextStyle(
-                          fontSize:
-                              context.isMobile ? context.f(4) : context.f(3.5),
-                          fontWeight: FontWeight.bold,
-                        ),
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                      SizedBox(height: context.h(0.5)),
-                      Row(
-                        children: [
-                          Icon(
-                            Icons.phone,
-                            size: context.isMobile
-                                ? context.icon(3.5)
-                                : context.icon(3),
-                            color: Colors.grey[600],
-                          ),
-                          SizedBox(width: context.w(1)),
-                          Text(
-                            student.parentPhone.isNotEmpty
-                                ? student.parentPhone
-                                : student.phone,
-                            style: TextStyle(
-                              fontSize: context.isMobile
-                                  ? context.f(3)
-                                  : context.f(2.5),
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                      if (student.grade.isNotEmpty) ...[
-                        SizedBox(height: context.h(0.5)),
-                        Container(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.w(2),
-                            vertical: context.h(0.3),
-                          ),
-                          decoration: BoxDecoration(
-                            color: Colors.blue.withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(context.w(1)),
-                          ),
-                          child: Text(
-                            student.grade,
-                            style: TextStyle(
-                              fontSize: context.isMobile
-                                  ? context.f(2.5)
-                                  : context.f(2),
-                              color: Colors.blue[700],
-                              fontWeight: FontWeight.w600,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ],
-                  ),
-                ),
-              ],
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(1.2)),
+      child: TeacherStudentCard(
+        name: student.name,
+        phone: student.phone,
+        meta: student.grade,
+        onTap: () => _toggleStudent(student.id),
+        trailing: AnimatedContainer(
+          duration: const Duration(milliseconds: 150),
+          width: 26,
+          height: 26,
+          decoration: BoxDecoration(
+            color: isSelected ? AppColors.primary : Colors.transparent,
+            borderRadius: BorderRadius.circular(9),
+            border: Border.all(
+              color: isSelected ? AppColors.primary : AppColors.border,
+              width: 1.6,
             ),
           ),
+          child: isSelected
+              ? const Icon(Icons.check_rounded, size: 17, color: Colors.white)
+              : null,
         ),
       ),
     );
