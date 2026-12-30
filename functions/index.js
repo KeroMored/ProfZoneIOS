@@ -10,6 +10,16 @@
 const functions = require('firebase-functions');
 const admin = require('firebase-admin');
 const { defineString } = require('firebase-functions/params');
+const {
+  ALL_USERS_ID,
+  teacherAudienceId,
+  readAudience,
+} = require('./audiences');
+
+// صيانة الجماهير + البناء الأول (functions/audiences.js)
+exports.audienceOnLinkWrite = require('./audiences').onLinkWrite;
+exports.audienceOnTokenWrite = require('./audiences').onTokenWrite;
+exports.audienceRebuildJob = require('./audiences').rebuildJob;
 
 admin.initializeApp();
 
@@ -67,12 +77,39 @@ exports.sendNotificationToRecipients = functions.firestore
       // ---------- 1) مين المستلمين ----------
       // tokenEntries: { docId, token, studentKey } — studentKey للطلبة بس
       let tokenEntries = [];
+      let audienceChunks = null; // مستندات الجمهور اللي قريناها (لو الإرسال مبني عليها)
       let audience = '';
       let recipientCount = 0;
       let studentCount = null;
       const studentKeys = new Set();
 
+      // لو فيه جمهور مجهّز للمدرس، الإرسال بيقرا منه بس (مستند واحد عادةً)
+      // ومش بيمس أي teacher_student_links ولا users ولا fcm_tokens.
+      let preparedAudience = null;
       if (targetType === 'my_students') {
+        preparedAudience = await readAudience(
+          teacherAudienceId(notification.senderId)
+        );
+        if (preparedAudience.found) {
+          tokenEntries = preparedAudience.tokens.map((token) => ({
+            token,
+            docId: null,
+            studentKey: null,
+          }));
+          recipientCount =
+            preparedAudience.studentCount || preparedAudience.tokens.length;
+          studentCount = recipientCount;
+          audienceChunks = preparedAudience.chunks;
+          audience = `students of teacher ${notification.senderId}`;
+          console.log(
+            `👥 [NOTIFY] prepared audience teacher_${notification.senderId}: ` +
+              `tokens=${preparedAudience.tokens.length} students=${recipientCount}`
+          );
+        }
+      }
+
+      // مفيش جمهور مجهّز (مدرس جديد أو قبل البناء الأول) → الحساب القديم زي ما هو
+      if (targetType === 'my_students' && !(preparedAudience && preparedAudience.found)) {
         const links = await db
           .collection('teacher_student_links')
           .where('teacherId', '==', notification.senderId)
@@ -142,12 +179,25 @@ exports.sendNotificationToRecipients = functions.firestore
         studentCount = studentKeys.size;
         audience = `students of teacher ${notification.senderId}`;
       } else if (targetType === 'all_users') {
-        const tokensSnap = await db.collection('fcm_tokens').get();
-        tokensSnap.docs.forEach((doc) => {
-          const token = (doc.data().token || '').trim();
-          if (!token) return;
-          tokenEntries.push({ docId: doc.id, token, studentKey: null });
-        });
+        const preparedAll = await readAudience(ALL_USERS_ID);
+        if (preparedAll.found) {
+          tokenEntries = preparedAll.tokens.map((token) => ({
+            token,
+            docId: null,
+            studentKey: null,
+          }));
+          audienceChunks = preparedAll.chunks;
+          console.log(
+            `👥 [NOTIFY] prepared audience all_users: tokens=${tokenEntries.length}`
+          );
+        } else {
+          const tokensSnap = await db.collection('fcm_tokens').get();
+          tokensSnap.docs.forEach((doc) => {
+            const token = (doc.data().token || '').trim();
+            if (!token) return;
+            tokenEntries.push({ docId: doc.id, token, studentKey: null });
+          });
+        }
         recipientCount = tokenEntries.length;
         audience = 'all users with a registered device';
       } else if (targetType === 'all_students' || targetType === 'all_teachers') {
@@ -274,19 +324,53 @@ exports.sendNotificationToRecipients = functions.firestore
       let failureCount = 0;
       let tokensRemoved = 0;
 
+      // توكنز ميتة لازم تتشال من مستندات الجمهور كمان (بدون أي قراءة زيادة:
+      // إحنا شايلين محتوى الأجزاء من وقت القراءة).
+      const deadTokensByChunk = new Map();
+      let audienceTokensRemoved = 0;
+
+      const markDeadInAudience = (entry) => {
+        if (!audienceChunks) return;
+        audienceChunks.forEach((chunk) => {
+          if (!chunk.tokens.includes(entry.token)) return;
+          const set = deadTokensByChunk.get(chunk.ref) || new Set();
+          set.add(entry.token);
+          deadTokensByChunk.set(chunk.ref, set);
+        });
+      };
+
+      const flushDeadFromAudience = async () => {
+        if (deadTokensByChunk.size === 0) return;
+        for (const [ref, set] of deadTokensByChunk.entries()) {
+          const list = [...set];
+          if (list.length === 0) continue;
+          await ref.update({
+            tokens: admin.firestore.FieldValue.arrayRemove(...list),
+            tokenCount: admin.firestore.FieldValue.increment(-list.length),
+            updatedAt: admin.firestore.FieldValue.serverTimestamp(),
+          });
+          audienceTokensRemoved += list.length;
+        }
+        deadTokensByChunk.clear();
+      };
+
       const deleteDeadTokens = async (deadEntries) => {
         if (deadEntries.length === 0) return;
         const batch = db.batch();
         let deleted = 0;
         deadEntries.forEach((entry) => {
-          const ids = docIdsByToken.get(entry.token) || [entry.docId];
+          markDeadInAudience(entry);
+          const ids = (docIdsByToken.get(entry.token) || [entry.docId]).filter(
+            (id) => typeof id === 'string' && id.length > 0
+          );
           ids.forEach((docId) => {
             batch.delete(db.collection('fcm_tokens').doc(docId));
             deleted += 1;
           });
         });
-        await batch.commit();
+        if (deleted > 0) await batch.commit();
         tokensRemoved += deleted;
+        await flushDeadFromAudience();
       };
 
       // محاولة أولى: دفعات 500
@@ -354,18 +438,22 @@ exports.sendNotificationToRecipients = functions.firestore
       // ---------- 5) تغطية الطلبة ----------
       let reachedStudentCount = null;
       let unreachedCount = null;
+      const successCount = succeededTokens.size;
       if (studentCount !== null) {
-        const reached = new Set();
-        tokenEntries.forEach((entry) => {
-          if (entry.studentKey && succeededTokens.has(entry.token)) {
-            reached.add(entry.studentKey);
-          }
-        });
-        reachedStudentCount = reached.size;
+        if (preparedAudience && preparedAudience.found) {
+          // جمهور مجهّز: كل طالب له توكن واحد، فالمستلم = التوكن اللي نجح
+          reachedStudentCount = Math.min(studentCount, successCount);
+        } else {
+          const reached = new Set();
+          tokenEntries.forEach((entry) => {
+            if (entry.studentKey && succeededTokens.has(entry.token)) {
+              reached.add(entry.studentKey);
+            }
+          });
+          reachedStudentCount = reached.size;
+        }
         unreachedCount = Math.max(0, studentCount - reachedStudentCount);
       }
-
-      const successCount = succeededTokens.size;
 
       await snap.ref.update({
         sent: successCount > 0,
@@ -377,6 +465,7 @@ exports.sendNotificationToRecipients = functions.firestore
         successCount,
         failureCount,
         tokensRemoved,
+        audienceTokensRemoved,
         ...(reachedStudentCount !== null
           ? { reachedStudentCount, unreachedCount }
           : {}),
