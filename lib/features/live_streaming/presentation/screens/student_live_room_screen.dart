@@ -185,7 +185,12 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       _roomListener = _room!.createListener()
         ..on<RoomDisconnectedEvent>(_onRoomDisconnected)
         ..on<ParticipantConnectedEvent>(_onParticipantConnected)
-        ..on<ParticipantDisconnectedEvent>(_onParticipantDisconnected);
+        ..on<ParticipantDisconnectedEvent>(_onParticipantDisconnected)
+        // الصلاحية الحقيقية للمايك بتيجي من LiveKit (المدرس بيسحبها/يديها
+        // على المشارك نفسه)، فلازم نسمعها عشان الزرار يتبع السيرفر.
+        ..on<ParticipantPermissionsUpdatedEvent>(_onPermissionsUpdated)
+        // الـ reconnect بيجيب صلاحيات جديدة من السيرفر، فبنقراها تاني.
+        ..on<RoomReconnectedEvent>(_onRoomReconnected);
 
       await _room!.connect(url, token);
 
@@ -209,6 +214,9 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       // بنمسك المدرس (اللي بينشر فيديو) — مش أي مشارك، عشان طالب فاتح المايك
       // مايتاخدش مكانه.
       _onRoomUpdate();
+
+      // بعد الاتصال: الزرار يتبع الصلاحية اللي جت في التوكن، مش أي حالة قديمة.
+      _syncMicWithPermission();
 
       setState(() {
         _isConnecting = false;
@@ -531,17 +539,65 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       setState(() => _isHandRaised = raised);
     }
 
+    // الفايرستور بيقول إن المدرس سحب المايك — بنقفل على طول،
+    // والحقيقة النهائية من صلاحية LiveKit نفسها في _syncMicWithPermission.
     final hasMic = live.micPermissions[uid] ?? false;
-    if (!hasMic && _isMicEnabled) {
-      _isMicEnabled = false;
-      _room?.localParticipant?.setMicrophoneEnabled(false);
+    if (!hasMic) {
+      _micGrantNotified = false;
+      if (_isMicEnabled) {
+        _isMicEnabled = false;
+        _room?.localParticipant?.setMicrophoneEnabled(false).ignore();
+      }
       setState(() {});
     }
-    if (hasMic && !_micGrantNotified) {
+    _syncMicWithPermission();
+  }
+
+  /// الصلاحية الحقيقية من LiveKit — دي المصدر، مش زرار التطبيق.
+  ///
+  /// الطالب بياخد canPublish: true من السيرفر في حالة واحدة بس: لما المدرس
+  /// يفتحله المايك، والمصدر المسموح ليه هو المايك فقط. فالحقل ده هو الحقيقة
+  /// اللي بنبني عليها الزرار، مش خريطة الفايرستور.
+  bool _micPermissionHeld() {
+    final permissions = _room?.localParticipant?.permissions;
+    if (permissions == null) return false;
+    return permissions.canPublish;
+  }
+
+  /// بيوحّد زرار المايك مع الصلاحية اللي السيرفر مديها فعليًا.
+  /// بيتنادى بعد الاتصال، بعد أي تغيير في الصلاحيات، وبعد الـ reconnect.
+  void _syncMicWithPermission() {
+    if (!mounted) return;
+    final allowed = _micPermissionHeld();
+
+    if (!allowed) {
+      final wasOn = _isMicEnabled;
+      _isMicEnabled = false;
+      _micGrantNotified = false;
+      if (wasOn) {
+        _room?.localParticipant?.setMicrophoneEnabled(false).ignore();
+      }
+      setState(() {});
+      return;
+    }
+
+    // الصلاحية موجودة والمايك مقفول: المدرس فتحه، بنفتحه للطالب على طول.
+    if (!_isMicEnabled && !_micGrantNotified && _hasMicPermission()) {
       _micGrantNotified = true;
       _enableMicAfterGrant();
+      return;
     }
-    if (!hasMic) _micGrantNotified = false;
+
+    setState(() {});
+  }
+
+  void _onPermissionsUpdated(ParticipantPermissionsUpdatedEvent event) {
+    if (event.participant is! LocalParticipant) return;
+    _syncMicWithPermission();
+  }
+
+  void _onRoomReconnected(RoomReconnectedEvent event) {
+    _syncMicWithPermission();
   }
 
   /// المدرس منح المايك — بنفتحه فورًا عشان الطالب يتكلم من غير خطوة زيادة.
@@ -572,31 +628,48 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   }
 
   Future<void> _toggleMic() async {
-    if (_room?.localParticipant == null) return;
+    final localParticipant = _room?.localParticipant;
+    if (localParticipant == null) return;
 
-    if (!_isMicEnabled && !_hasMicPermission()) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('ارفع إيدك واستنى المدرس يفتحلك المايك'),
-          backgroundColor: Colors.orange,
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
+    // المايك مقفول من السيرفر: مش بنفتح أي حاجة، بنقوله يرفع إيده.
+    if (!_micPermissionHeld()) {
+      if (_isMicEnabled) {
+        _isMicEnabled = false;
+        setState(() {});
+      }
+      _showMicLockedMessage();
       return;
     }
 
     try {
-      await _room!.localParticipant!.setMicrophoneEnabled(!_isMicEnabled);
+      final enabled = !_isMicEnabled;
+      await localParticipant.setMicrophoneEnabled(enabled);
+      if (!mounted) return;
       setState(() {
-        _isMicEnabled = !_isMicEnabled;
+        _isMicEnabled = enabled;
       });
     } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(content: Text('خطأ في الميكروفون: ${e.toString()}')),
-        );
-      }
+      if (!mounted) return;
+      // ممكن السيرفر يرفض لو الصلاحية اتسحبت في نفس اللحظة.
+      _syncMicWithPermission();
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('المايك مش متاح دلوقتي — ارفع إيدك واستنى المدرس'),
+          backgroundColor: Colors.orange,
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
+  }
+
+  void _showMicLockedMessage() {
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('المايك مقفول — ارفع إيدك واستنى المدرس يفتحهولك'),
+        backgroundColor: Colors.orange,
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   @override
@@ -841,10 +914,13 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
           mainAxisAlignment: MainAxisAlignment.spaceEvenly,
           children: [
             // Microphone Toggle
+            // الزرار بيبان مقفول طول ما السيرفر مش مدّي صلاحية الصوت،
+            // ودوسه بيقول للطالب يرفع إيده — مش بيفتح المايك.
             _ControlButton(
               icon: _isMicEnabled ? Icons.mic : Icons.mic_off,
-              label: 'الميكروفون',
+              label: _micPermissionHeld() ? 'الميكروفون' : 'المايك مقفول',
               isActive: _isMicEnabled,
+              isLocked: !_micPermissionHeld(),
               onPressed: _toggleMic,
             ),
 
@@ -1377,6 +1453,7 @@ class _ControlButton extends StatelessWidget {
   final bool isActive;
   final Color? activeColor;
   final Color? backgroundColor;
+  final bool isLocked;
   final VoidCallback onPressed;
 
   const _ControlButton({
@@ -1385,6 +1462,7 @@ class _ControlButton extends StatelessWidget {
     required this.isActive,
     this.activeColor,
     this.backgroundColor,
+    this.isLocked = false,
     required this.onPressed,
   });
 
@@ -1393,7 +1471,7 @@ class _ControlButton extends StatelessWidget {
     final effectiveBackgroundColor = backgroundColor ??
         (isActive
             ? (activeColor ?? Colors.blue)
-            : Colors.white.withValues(alpha: 0.3));
+            : Colors.white.withValues(alpha: isLocked ? 0.12 : 0.3));
 
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -1406,10 +1484,25 @@ class _ControlButton extends StatelessWidget {
             customBorder: const CircleBorder(),
             child: Padding(
               padding: const EdgeInsets.all(16),
-              child: Icon(
-                icon,
-                color: Colors.white,
-                size: 28,
+              child: Stack(
+                clipBehavior: Clip.none,
+                children: [
+                  Icon(
+                    icon,
+                    color: Colors.white.withValues(alpha: isLocked ? 0.45 : 1),
+                    size: 28,
+                  ),
+                  if (isLocked)
+                    Positioned(
+                      right: -6,
+                      bottom: -4,
+                      child: Icon(
+                        Icons.lock,
+                        size: 14,
+                        color: Colors.white.withValues(alpha: 0.75),
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

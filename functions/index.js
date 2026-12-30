@@ -934,7 +934,12 @@ exports.subscribeStudentToTeacherTopic = functions.firestore
 // 🎥 LIVEKIT LIVE STREAMING FUNCTIONS
 // ============================================
 
-const { AccessToken, TrackSource, WebhookReceiver } = require('livekit-server-sdk');
+const {
+  AccessToken,
+  TrackSource,
+  WebhookReceiver,
+  RoomServiceClient,
+} = require('livekit-server-sdk');
 const crypto = require('crypto');
 
 /**
@@ -1121,22 +1126,31 @@ exports.createLiveToken = functions.https.onCall(async (data, context) => {
         roomAdmin: true,
       });
     } else {
-      // Student: بيتفرج بس. مسموح له ينشر المايك فقط (مش الكاميرا)،
-      // والتطبيق بيخلي المايك مقفول لحد ما المدرس يفتحه من شاشة الأيدي.
-      // من غير canPublish: true الطالب مش هيعرف يتكلم خالص حتى بعد إذن المدرس.
+      // الطالب: بيتفرج بس، والمايك صلاحية من المدرس مش حق مكتسب.
+      // التوكن بيطلع canPublish: false افتراضيًا، والسماح بيحصل بعد كده
+      // على المشارك نفسه (updateParticipant) لما المدرس يدوس «فتح المايك»،
+      // والسحب بيرجّع canPublish: false. كده السيرفر نفسه بيرفض أي محاولة
+      // من الطالب إنه ينشر صوت من نفسه، حتى لو الزرار في التطبيق اتفتح.
       //
-      // مهم: canPublishSources لازم تكون قيم TrackSource (أرقام) من الـ SDK،
-      // مش نص. تمرير النص 'microphone' بيرمي TypeError وقت toJwt.
-      // ولو النسخة المتركّبة مفيهاش TrackSource، بنسيب الحقل خالص عشان
-      // التوكن مايفشلش أبدًا.
+      // الاستثناء الوحيد: لو المدرس كان فاتحله المايك قبل ما يتصل أو قبل
+      // ما يعمل reconnect، بنطلّع التوكن بالصلاحية عشان الاتصال الجديد
+      // مايضيّعش الإذن اللي المدرس لسه مديهوله.
+      const micGrantedNow =
+        !!(liveData.micPermissions && liveData.micPermissions[uid] === true);
       const studentGrant = {
         roomJoin: true,
         room: roomName,
-        canPublish: true,
+        canPublish: micGrantedNow,
         canPublishData: true, // For chat/hand raise
         canSubscribe: true,
       };
-      if (TrackSource && typeof TrackSource.MICROPHONE === 'number') {
+      if (
+        micGrantedNow &&
+        TrackSource &&
+        typeof TrackSource.MICROPHONE === 'number'
+      ) {
+        // canPublishSources لازم تكون قيم TrackSource (أرقام) من الـ SDK،
+        // مش نص. تمرير النص 'microphone' بيرمي TypeError وقت toJwt.
         studentGrant.canPublishSources = [TrackSource.MICROPHONE];
       }
       at.addGrant(studentGrant);
@@ -1157,6 +1171,35 @@ exports.createLiveToken = functions.https.onCall(async (data, context) => {
     throw error;
   }
 });
+
+/**
+ * بيطبّق صلاحية المايك على المشارك نفسه جوه LiveKit.
+ *
+ * ده الجزء اللي بيمنع الطالب من إنه يفتح المايك بنفسه بعد السحب:
+ * canPublish: false على المشارك معناها السيرفر بيرفض أي محاولة نشر صوت،
+ * ومش مجرد زرار مقفول في التطبيق.
+ */
+async function applyMicPermissionToParticipant(roomName, identity, allowed) {
+  const url = LIVEKIT_URL.value();
+  const key = LIVEKIT_API_KEY.value();
+  const secret = LIVEKIT_API_SECRET.value();
+
+  if (!url || !key || !secret) {
+    throw new Error('LiveKit configuration missing');
+  }
+
+  const svc = new RoomServiceClient(url.replace(/^ws/, 'http'), key, secret);
+  const permission = {
+    canPublish: allowed,
+    canPublishData: true,
+    canSubscribe: true,
+  };
+  if (allowed && TrackSource && typeof TrackSource.MICROPHONE === 'number') {
+    permission.canPublishSources = [TrackSource.MICROPHONE];
+  }
+
+  await svc.updateParticipant(roomName, identity, undefined, permission);
+}
 
 /**
  * Grant mic permission to a student
@@ -1205,21 +1248,35 @@ exports.grantMic = functions.https.onCall(async (data, context) => {
       );
     }
 
-    // Update participant permissions in LiveKit
-    // Note: This requires LiveKit Admin API - will be handled in Flutter app
-    // Here we just update Firestore to track who has mic permission
-
+    // 1) Firestore: الحالة اللي الواجهة بتقرأها (الأيدي وزرار المايك)
     await liveDoc.ref.update({
       [`micPermissions.${studentUid}`]: true,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    console.log(`✅ [LIVEKIT] Mic granted to ${studentUid}`);
+    // 2) LiveKit: الصلاحية الحقيقية على المشارك نفسه.
+    // لو الطالب لسه مش متصل بالغرفة، مفيش مشارك نعدّله — التوكن بتاعه
+    // هيطلع بالصلاحية من micPermissions وقت ما يدخل.
+    let livekitUpdated = false;
+    try {
+      await applyMicPermissionToParticipant(roomName, studentUid, true);
+      livekitUpdated = true;
+    } catch (e) {
+      console.warn(
+        `⚠️ [LIVEKIT] grantMic: تعذّر تعديل المشارك ${studentUid}:`,
+        e.message
+      );
+    }
+
+    console.log(
+      `✅ [LIVEKIT] Mic granted to ${studentUid} (livekit=${livekitUpdated})`
+    );
 
     return {
       success: true,
       studentUid,
       hasMicPermission: true,
+      livekitUpdated,
     };
 
   } catch (error) {
@@ -1275,18 +1332,34 @@ exports.revokeMic = functions.https.onCall(async (data, context) => {
       );
     }
 
-    // Update participant permissions
+    // 1) Firestore: الواجهة تقفل الزرار
     await liveDoc.ref.update({
       [`micPermissions.${studentUid}`]: false,
       updatedAt: admin.firestore.FieldValue.serverTimestamp(),
     });
 
-    console.log(`✅ [LIVEKIT] Mic revoked from ${studentUid}`);
+    // 2) LiveKit: سحب الصلاحية من المشارك. ده اللي بيوقّف الصوت فعليًا
+    // وبيمنع الطالب من إنه يفتح المايك تاني من نفسه.
+    let livekitUpdated = false;
+    try {
+      await applyMicPermissionToParticipant(roomName, studentUid, false);
+      livekitUpdated = true;
+    } catch (e) {
+      console.warn(
+        `⚠️ [LIVEKIT] revokeMic: تعذّر تعديل المشارك ${studentUid}:`,
+        e.message
+      );
+    }
+
+    console.log(
+      `✅ [LIVEKIT] Mic revoked from ${studentUid} (livekit=${livekitUpdated})`
+    );
 
     return {
       success: true,
       studentUid,
       hasMicPermission: false,
+      livekitUpdated,
     };
 
   } catch (error) {
