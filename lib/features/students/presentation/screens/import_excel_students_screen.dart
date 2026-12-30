@@ -7,6 +7,8 @@ import '../../../../config/theme/app_colors.dart';
 
 import '../../utils/excel_template_generator.dart';
 import '../../utils/excel_parser.dart';
+import '../../../groups/data/models/group_model.dart';
+import '../../../groups/presentation/widgets/group_multi_select.dart';
 
 class ImportExcelStudentsScreen extends StatefulWidget {
   final String teacherId;
@@ -34,6 +36,9 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
   int? _failedCount;
   List<String>? _errors;
 
+  /// مجموعة (أو أكتر) بتتطبق على كل طلاب الشيت.
+  List<GroupModel> _selectedGroups = const [];
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -49,22 +54,34 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
           children: [
             // Instructions Card
             _buildInstructionsCard(),
-            
+
             const SizedBox(height: 24),
-            
+
             // File Picker
             if (_selectedFile == null)
               _buildFilePicker()
             else
               _buildSelectedFile(),
-            
+
             const SizedBox(height: 24),
-            
+
             // Import Results
             if (_totalStudents != null) _buildImportResults(),
-            
+
             const SizedBox(height: 24),
-            
+
+            // مجموعات الشيت كله — اختيار واحد بيتطبق على كل الطلاب
+            if (_selectedFile != null && _totalStudents == null)
+              GroupMultiSelect(
+                teacherId: widget.teacherId,
+                selected: _selectedGroups,
+                onChanged: (groups) => setState(() => _selectedGroups = groups),
+                title: 'مجموعات الشيت',
+                subtitle: 'الاختيار هنا بيتطبق على كل طالب في الملف',
+              ),
+
+            const SizedBox(height: 24),
+
             // Import Button
             if (_selectedFile != null && _totalStudents == null)
               ElevatedButton(
@@ -79,7 +96,8 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                            color: AppColors.primary, strokeWidth: 2),
                       )
                     : const Text(
                         'بدء الاستيراد',
@@ -132,9 +150,9 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
             _buildInstructionItem('2', 'املأ بيانات الطلاب في النموذج'),
             _buildInstructionItem('3', 'تأكد من صحة البيانات قبل الرفع'),
             _buildInstructionItem('4', 'اختر الملف من جهازك'),
-            
+
             const SizedBox(height: 16),
-            
+
             // Download Template Button
             OutlinedButton.icon(
               onPressed: _downloadTemplate,
@@ -306,7 +324,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
 
   Widget _buildImportResults() {
     final hasErrors = _failedCount != null && _failedCount! > 0;
-    
+
     return Card(
       elevation: 2,
       color: hasErrors ? Colors.orange[50] : Colors.green[50],
@@ -337,11 +355,11 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
             ),
             const SizedBox(height: 16),
             _buildResultItem('إجمالي الطلاب', '$_totalStudents', Colors.blue),
-            _buildResultItem('طلاب جدد (تم إنشاؤهم)', '$_createdCount', Colors.green),
-            _buildResultItem('طلاب تم ربطهم (موجودين)', '$_linkedCount', Colors.teal),
-            if (hasErrors)
-              _buildResultItem('فشل', '$_failedCount', Colors.red),
-            
+            _buildResultItem(
+                'طلاب جدد (تم إنشاؤهم)', '$_createdCount', Colors.green),
+            _buildResultItem(
+                'طلاب تم ربطهم (موجودين)', '$_linkedCount', Colors.teal),
+            if (hasErrors) _buildResultItem('فشل', '$_failedCount', Colors.red),
             if (_errors != null && _errors!.isNotEmpty) ...[
               const SizedBox(height: 16),
               const Divider(),
@@ -379,9 +397,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
                     ),
                   )),
             ],
-            
             const SizedBox(height: 16),
-            
             ElevatedButton(
               onPressed: () {
                 final successCount = (_createdCount ?? 0) + (_linkedCount ?? 0);
@@ -448,7 +464,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ خطأ في اختيار الملف: $e'),
@@ -531,6 +547,7 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
         teacherId: widget.teacherId,
         groupId: widget.groupId,
         groupName: widget.groupName,
+        groups: _selectedGroups,
       );
 
       if (!mounted) return;
@@ -584,4 +601,3 @@ class _ImportExcelStudentsScreenState extends State<ImportExcelStudentsScreen> {
     }
   }
 }
-

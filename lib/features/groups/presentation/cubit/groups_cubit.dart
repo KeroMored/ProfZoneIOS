@@ -2,6 +2,8 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../data/models/group_model.dart';
+import '../../data/teacher_groups_cache.dart';
+
 import '../../data/repositories/groups_repository_impl.dart';
 import '../../../../core/utils/date_utils_arabic.dart';
 import 'groups_state.dart';
@@ -157,6 +159,8 @@ class GroupsCubit extends Cubit<GroupsState> {
       (failure) => emit(GroupsError(failure.message)),
       (group) {
         emit(GroupCreated(group));
+        // تحديث كاش شاشات الإضافة فورًا عشان المجموعة الجديدة تظهر فيها
+        TeacherGroupsCache.instance.upsert(group);
         loadGroups(teacherId: teacherId);
       },
     );
@@ -185,9 +189,20 @@ class GroupsCubit extends Cubit<GroupsState> {
       (failure) => emit(GroupsError(failure.message)),
       (group) {
         emit(GroupCreated(group));
+        // تحديث كاش شاشات الإضافة فورًا عشان المجموعة الجديدة تظهر فيها
+        TeacherGroupsCache.instance.upsert(group);
         loadGroups(teacherId: teacherId);
       },
     );
+  }
+
+  /// بعد تعديل مجموعة: بنقراها ونحدّث الكاش عشان الاسم الجديد يظهر في
+  /// شاشات الإضافة على طول.
+  Future<void> _refreshCachedGroup(String groupId) async {
+    try {
+      final result = await repository.getGroupById(groupId);
+      result.fold((_) {}, (group) => TeacherGroupsCache.instance.upsert(group));
+    } catch (_) {}
   }
 
   Future<void> updateGroup(
@@ -202,6 +217,7 @@ class GroupsCubit extends Cubit<GroupsState> {
       (failure) => emit(GroupsError(failure.message)),
       (_) {
         emit(GroupUpdated());
+        _refreshCachedGroup(groupId);
         if (_currentTeacherId != null) {
           loadGroups(
             teacherId: _currentTeacherId!,
@@ -223,6 +239,7 @@ class GroupsCubit extends Cubit<GroupsState> {
       (_) {
         emit(GroupDeleted());
         if (_currentTeacherId != null) {
+          TeacherGroupsCache.instance.remove(_currentTeacherId!, groupId);
           loadGroups(
             teacherId: _currentTeacherId!,
             grade: _currentGrade,

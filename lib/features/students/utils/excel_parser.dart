@@ -1,9 +1,10 @@
 import 'dart:io';
 import 'package:excel/excel.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
 
 import '../data/models/student_model.dart';
+import '../data/student_group_links.dart';
+import '../../groups/data/models/group_model.dart';
 
 /// نتيجة قراءة وتحليل Excel
 class ExcelParseResult {
@@ -85,7 +86,8 @@ class ExcelParser {
 
         // Parse row
         try {
-          final studentData = _parseRow(row, i + 1); // i+1 for display (1-indexed)
+          final studentData =
+              _parseRow(row, i + 1); // i+1 for display (1-indexed)
 
           if (studentData != null) {
             students.add(studentData);
@@ -143,7 +145,8 @@ class ExcelParser {
 
     // التحقق من صحة الكود إذا كان موجود
     if (studentCode != null && studentCode.isNotEmpty) {
-      if (studentCode.length != 6 || !RegExp(r'^\d{6}$').hasMatch(studentCode)) {
+      if (studentCode.length != 6 ||
+          !RegExp(r'^\d{6}$').hasMatch(studentCode)) {
         throw Exception('كود الطالب يجب أن يكون 6 أرقام');
       }
     }
@@ -189,7 +192,8 @@ class ExcelParser {
     for (final cell in row) {
       final value = cell?.value;
       if (value != null) {
-        if (value is TextCellValue && value.value.toString().trim().isNotEmpty) {
+        if (value is TextCellValue &&
+            value.value.toString().trim().isNotEmpty) {
           return false;
         } else if (value is IntCellValue || value is DoubleCellValue) {
           return false;
@@ -206,6 +210,7 @@ class ExcelParser {
     required String teacherId,
     String? groupId,
     String? groupName,
+    List<GroupModel> groups = const [],
   }) async {
     int successCount = 0;
     int linkedCount = 0; // طلاب تم ربطهم (كانوا موجودين)
@@ -233,26 +238,20 @@ class ExcelParser {
           createdCount++;
         }
 
-        // 4. ربط الطالب بالمدرس والمجموعة
-        await _linkStudentToTeacher(
-          studentId: studentId,
+        // 4. ربط الطالب بالمدرس والمجموعات المختارة للشيت كله
+        await saveStudentGroups(
           teacherId: teacherId,
-          groupId: groupId,
-          groupName: groupName,
-          studentData: studentData,
+          studentId: studentId,
+          studentName: studentData.name,
+          studentPhone: studentData.phone,
+          studentGrade: studentData.grade,
+          groups: groups,
         );
 
         successCount++;
       } catch (e) {
         errors.add('السطر ${studentData.rowNumber}: $e');
       }
-    }
-
-    // 5. تحديث عدد الطلاب في المجموعة
-    if (groupId != null && groupId.isNotEmpty && successCount > 0) {
-      await FirebaseFirestore.instance.collection('groups').doc(groupId).update({
-        'studentCount': FieldValue.increment(successCount),
-      });
     }
 
     return ImportResult(
@@ -268,10 +267,8 @@ class ExcelParser {
   /// البحث عن طالب بالكود
   static Future<StudentModel?> _findStudentByCode(String code) async {
     // Since document ID is now the studentCode, directly get it
-    final doc = await FirebaseFirestore.instance
-        .collection('students')
-        .doc(code)
-        .get();
+    final doc =
+        await FirebaseFirestore.instance.collection('students').doc(code).get();
 
     if (!doc.exists) return null;
 
@@ -339,63 +336,6 @@ class ExcelParser {
     );
 
     return newCode;
-  }
-
-  /// ربط طالب بمدرس ومجموعة
-  static Future<void> _linkStudentToTeacher({
-    required String studentId,
-    required String teacherId,
-    String? groupId,
-    String? groupName,
-    required StudentImportData studentData,
-  }) async {
-    // Check if already linked to THIS SPECIFIC GROUP
-    // A student can be in multiple groups with the same teacher
-    final existingLinkQuery = FirebaseFirestore.instance
-        .collection('teacher_student_links')
-        .where('teacherId', isEqualTo: teacherId)
-        .where('studentId', isEqualTo: studentId);
-    
-    // If groupId is provided, check for that specific group
-    final existingLink = await (groupId != null && groupId.isNotEmpty
-        ? existingLinkQuery.where('groupId', isEqualTo: groupId).limit(1).get()
-        : existingLinkQuery.limit(1).get());
-
-    if (existingLink.docs.isNotEmpty) {
-      // Already linked to this group - skip
-      return;
-    }
-
-    // Get teacher info for denormalization
-    final teacherDoc = await FirebaseFirestore.instance
-        .collection('teachers')
-        .doc(teacherId)
-        .get();
-    
-    final teacherData = teacherDoc.data();
-    final teacherName = teacherData?['name'] as String? ?? '';
-    final subject = teacherData?['subject'] as String? ?? '';
-
-    final linkId = const Uuid().v4();
-    final link = TeacherStudentLink(
-      id: linkId,
-      teacherId: teacherId,
-      studentId: studentId,
-      groupId: groupId ?? '',
-      linkedAt: DateTime.now(),
-      isActive: true,
-      studentName: studentData.name,
-      studentPhone: studentData.phone,
-      studentGrade: studentData.grade,
-      teacherName: teacherName,
-      subject: subject,
-      groupName: groupName ?? '',
-    );
-
-    await FirebaseFirestore.instance
-        .collection('teacher_student_links')
-        .doc(linkId)
-        .set(link.toFirestore());
   }
 }
 

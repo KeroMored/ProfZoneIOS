@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
-import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 import '../../data/models/student_model.dart';
+import '../../data/student_group_links.dart';
+import '../../../groups/data/models/group_model.dart';
+import '../../../groups/presentation/widgets/group_multi_select.dart';
 
 class AddSingleStudentScreen extends StatefulWidget {
   final String teacherId;
@@ -36,6 +38,9 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
   bool _isLoading = false;
   bool get _isEditMode => widget.existingStudent != null;
 
+  /// المجموعات المختارة للطالب (واحدة أو أكتر، أو ولا واحدة).
+  List<GroupModel> _selectedGroups = const [];
+
   @override
   void initState() {
     super.initState();
@@ -43,7 +48,33 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
       _nameController.text = widget.existingStudent!.name;
       _phoneController.text = widget.existingStudent!.phone;
       _parentPhoneController.text = widget.existingStudent!.parentPhone;
+      _loadExistingGroups(widget.existingStudent!.id);
+    } else if (widget.groupId != null && widget.groupId!.isNotEmpty) {
+      _loadInitialGroup(widget.groupId!);
     }
+  }
+
+  Future<void> _loadExistingGroups(String studentId) async {
+    try {
+      final groups = await loadStudentGroups(
+        teacherId: widget.teacherId,
+        studentId: studentId,
+      );
+      if (!mounted) return;
+      setState(() => _selectedGroups = groups);
+    } catch (_) {}
+  }
+
+  /// لو الشاشة اتفتحت من جوه مجموعة، بنبدأ بمجموعة واحدة محددة.
+  Future<void> _loadInitialGroup(String groupId) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('groups')
+          .doc(groupId)
+          .get();
+      if (!doc.exists || !mounted) return;
+      setState(() => _selectedGroups = [GroupModel.fromFirestore(doc)]);
+    } catch (_) {}
   }
 
   @override
@@ -105,7 +136,7 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
                 },
               ),
               const SizedBox(height: 16),
-              
+
               // Student Phone Field
               _buildTextField(
                 controller: _phoneController,
@@ -114,14 +145,16 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
                 keyboardType: TextInputType.phone,
                 validator: (value) {
                   // Optional field - no validation
-                  if (value != null && value.trim().isNotEmpty && value.trim().length < 11) {
+                  if (value != null &&
+                      value.trim().isNotEmpty &&
+                      value.trim().length < 11) {
                     return 'رقم الهاتف غير صحيح';
                   }
                   return null;
                 },
               ),
               const SizedBox(height: 16),
-              
+
               // Parent Phone Field
               _buildTextField(
                 controller: _parentPhoneController,
@@ -130,15 +163,26 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
                 keyboardType: TextInputType.phone,
                 validator: (value) {
                   // Optional field - no validation
-                  if (value != null && value.trim().isNotEmpty && value.trim().length < 11) {
+                  if (value != null &&
+                      value.trim().isNotEmpty &&
+                      value.trim().length < 11) {
                     return 'رقم الهاتف غير صحيح';
                   }
                   return null;
                 },
               ),
-              
+
+              const SizedBox(height: 20),
+
+              // المجموعات — اختيار متعدد، واختياري
+              GroupMultiSelect(
+                teacherId: widget.teacherId,
+                selected: _selectedGroups,
+                onChanged: (groups) => setState(() => _selectedGroups = groups),
+              ),
+
               const SizedBox(height: 32),
-              
+
               // Submit Button
               TeacherButton(
                 label: _isEditMode ? 'حفظ التعديلات' : 'إضافة الطالب',
@@ -202,14 +246,14 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
 
   /// Generate unique 6-digit student code using Firestore counter
   Future<String> _generateStudentCode() async {
-    final counterRef = FirebaseFirestore.instance
-        .collection('counters')
-        .doc('studentCode');
-    
+    final counterRef =
+        FirebaseFirestore.instance.collection('counters').doc('studentCode');
+
     // Atomic increment using transaction
-    final newCode = await FirebaseFirestore.instance.runTransaction<String>((transaction) async {
+    final newCode = await FirebaseFirestore.instance
+        .runTransaction<String>((transaction) async {
       final counterDoc = await transaction.get(counterRef);
-      
+
       int currentValue;
       if (!counterDoc.exists) {
         // Initialize counter starting from 100000 (6 digits)
@@ -221,22 +265,22 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
       } else {
         // Increment existing counter
         currentValue = (counterDoc.data()?['value'] as int? ?? 100000);
-        
+
         // Safety check: ensure we don't exceed 999999
         if (currentValue >= 999999) {
           throw Exception('تم استنفاد جميع أكواد الطلاب المتاحة');
         }
-        
+
         currentValue++;
         transaction.update(counterRef, {
           'value': currentValue,
           'lastUpdated': FieldValue.serverTimestamp(),
         });
       }
-      
+
       return currentValue.toString();
     });
-    
+
     return newCode;
   }
 
@@ -263,7 +307,7 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
             .collection('teacher_student_links')
             .where('studentId', isEqualTo: widget.existingStudent!.id)
             .get();
-        
+
         // Batch update all links
         final batch = FirebaseFirestore.instance.batch();
         for (var doc in linksSnapshot.docs) {
@@ -274,10 +318,21 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
         }
         await batch.commit();
 
+        // مجموعات الطالب من نفس الشاشة
+        await saveStudentGroups(
+          teacherId: widget.teacherId,
+          studentId: widget.existingStudent!.id,
+          studentName: _nameController.text.trim(),
+          studentPhone: _phoneController.text.trim(),
+          studentGrade: widget.existingStudent!.grade,
+          studentCode: widget.existingStudent!.studentCode,
+          groups: _selectedGroups,
+        );
+
         if (!mounted) return;
-        
+
         Navigator.pop(context, true); // Return true to indicate success
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✓ تم تحديث بيانات الطالب بنجاح'),
@@ -288,12 +343,16 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
         // Add mode - create new student
         // Generate unique 6-digit student code
         final studentCode = await _generateStudentCode();
-        
+
         final student = StudentModel(
           id: studentCode, // Use studentCode as document ID
           name: _nameController.text.trim(),
-          phone: _phoneController.text.trim().isEmpty ? '' : _phoneController.text.trim(),
-          parentPhone: _parentPhoneController.text.trim().isEmpty ? '' : _parentPhoneController.text.trim(),
+          phone: _phoneController.text.trim().isEmpty
+              ? ''
+              : _phoneController.text.trim(),
+          parentPhone: _parentPhoneController.text.trim().isEmpty
+              ? ''
+              : _parentPhoneController.text.trim(),
           grade: widget.groupName ?? '', // Use group name if provided
           gender: StudentGender.male,
           studentCode: studentCode,
@@ -307,56 +366,30 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
             .doc(studentCode) // Use studentCode as document ID
             .set(student.toFirestore());
 
-        // Create teacher-student link
-        final linkId = const Uuid().v4();
-        final link = TeacherStudentLink(
-          id: linkId,
+        // روابط المدرس-الطالب: واحد لكل مجموعة مختارة، أو رابط واحد من غير
+        // مجموعة لو مفيش اختيار. الدالة دي بتشيل أي رابط قديم مش مطلوب
+        // وبترجّع عدّادات المجموعات زي ما هي.
+        await saveStudentGroups(
           teacherId: widget.teacherId,
-          studentId: studentCode, // Use studentCode
-          groupId: widget.groupId ?? '', // Use groupId if provided
-          linkedAt: DateTime.now(),
-          isActive: true,
+          studentId: studentCode,
           studentName: student.name,
           studentPhone: student.phone,
           studentGrade: student.grade,
-          teacherName: '',
-          subject: '',
-          groupName: widget.groupName ?? '', // Use groupName if provided
+          studentCode: studentCode,
+          groups: _selectedGroups,
         );
 
-        // الإضافة من صفحة الطلاب مش من جوه مجموعة: مانكتبش groupId/groupName
-        // فاضيين، عشان مايبقاش للطالب رابط «مجموعة من غير اسم».
-        final linkData = link.toFirestore();
-        if (widget.groupId == null || widget.groupId!.isEmpty) {
-          linkData.remove('groupId');
-          linkData.remove('groupName');
-        }
-
-        await FirebaseFirestore.instance
-            .collection('teacher_student_links')
-            .doc(linkId)
-            .set(linkData);
-
         // ✅ تحديث الكاش فورًا - الطالب الجديد هيظهر في البحث
-        print('✅ New student added to Firestore - will be automatically cached');
-
-        // If adding to a group, increment studentCount
-        if (widget.groupId != null && widget.groupId!.isNotEmpty) {
-          await FirebaseFirestore.instance
-              .collection('groups')
-              .doc(widget.groupId)
-              .update({
-            'studentCount': FieldValue.increment(1),
-          });
-        }
+        print(
+            '✅ New student added to Firestore - will be automatically cached');
 
         // NOTE: We do NOT create a user document in 'users' collection here
         // The user document will be created ONLY when the student first logs in
 
         if (!mounted) return;
-        
+
         Navigator.pop(context, student);
-        
+
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
             content: Text('✓ تم إضافة الطالب بنجاح'),
@@ -366,7 +399,7 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
       }
     } catch (e) {
       if (!mounted) return;
-      
+
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
           content: Text('❌ حدث خطأ: $e'),
@@ -380,4 +413,3 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
     }
   }
 }
-

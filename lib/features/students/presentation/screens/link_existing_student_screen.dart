@@ -2,10 +2,12 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
-import 'package:uuid/uuid.dart';
 import '../../../../config/theme/app_colors.dart';
 
 import '../../data/models/student_model.dart';
+import '../../data/student_group_links.dart';
+import '../../../groups/data/models/group_model.dart';
+import '../../../groups/presentation/widgets/group_multi_select.dart';
 
 /// صفحة ربط طالب موجود بالكود
 /// المدرس يدخل كود الطالب (6 أرقام) فقط
@@ -32,8 +34,30 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
   final _codeController = TextEditingController();
 
   bool _isLoading = false;
+  List<GroupModel> _selectedGroups = const [];
   bool _isSearching = false;
   StudentModel? _foundStudent;
+
+  @override
+  void initState() {
+    super.initState();
+    final groupId = widget.groupId;
+    if (groupId != null && groupId.isNotEmpty) {
+      _loadInitialGroup(groupId);
+    }
+  }
+
+  /// لو الشاشة اتفتحت من جوه مجموعة، بنبدأ بمجموعة واحدة محددة.
+  Future<void> _loadInitialGroup(String groupId) async {
+    try {
+      final doc = await FirebaseFirestore.instance
+          .collection('groups')
+          .doc(groupId)
+          .get();
+      if (!doc.exists || !mounted) return;
+      setState(() => _selectedGroups = [GroupModel.fromFirestore(doc)]);
+    } catch (_) {}
+  }
 
   @override
   void dispose() {
@@ -102,7 +126,8 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
                           child: SizedBox(
                             width: 20,
                             height: 20,
-                            child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2),
+                            child: CircularProgressIndicator(
+                                color: AppColors.primary, strokeWidth: 2),
                           ),
                         )
                       : null,
@@ -136,13 +161,21 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
               // Found Student Card
               if (_foundStudent != null) _buildFoundStudentCard(),
 
+              const SizedBox(height: 20),
+
+              // المجموعات — اختيار متعدد واختياري
+              GroupMultiSelect(
+                teacherId: widget.teacherId,
+                selected: _selectedGroups,
+                onChanged: (groups) => setState(() => _selectedGroups = groups),
+              ),
+
               const SizedBox(height: 32),
 
               // Link Button
               ElevatedButton(
-                onPressed: (_isLoading || _foundStudent == null)
-                    ? null
-                    : _handleLink,
+                onPressed:
+                    (_isLoading || _foundStudent == null) ? null : _handleLink,
                 style: ElevatedButton.styleFrom(
                   padding: const EdgeInsets.symmetric(vertical: 16),
                   shape: RoundedRectangleBorder(
@@ -154,7 +187,8 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
                     ? const SizedBox(
                         height: 20,
                         width: 20,
-                        child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2),
+                        child: CircularProgressIndicator(
+                            color: AppColors.primary, strokeWidth: 2),
                       )
                     : const Text(
                         'ربط الطالب',
@@ -335,59 +369,18 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // Check if already linked
-      final existingLink = await FirebaseFirestore.instance
-          .collection('teacher_student_links')
-          .where('teacherId', isEqualTo: widget.teacherId)
-          .where('studentId', isEqualTo: _foundStudent!.id)
-          .limit(1)
-          .get();
-
-      if (existingLink.docs.isNotEmpty) {
-        if (!mounted) return;
-
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('⚠️ هذا الطالب مربوط بالفعل بحسابك'),
-            backgroundColor: Colors.orange,
-          ),
-        );
-
-        setState(() => _isLoading = false);
-        return;
-      }
-
-      // Create teacher_student_link
-      final linkId = const Uuid().v4();
-      final link = TeacherStudentLink(
-        id: linkId,
+      // بنحفظ مجموعات الطالب للمدرس ده: رابط لكل مجموعة مختارة، أو رابط
+      // واحد من غير مجموعة. لو كان مربوط قبل كده بمجموعة تانية، المجموعات
+      // القديمة اللي مش مختارة بتتشال بدل ما تفضل مكررة.
+      await saveStudentGroups(
         teacherId: widget.teacherId,
         studentId: _foundStudent!.id,
-        groupId: widget.groupId ?? '',
-        linkedAt: DateTime.now(),
-        isActive: true,
         studentName: _foundStudent!.name,
         studentPhone: _foundStudent!.phone,
         studentGrade: _foundStudent!.grade,
-        teacherName: '',
-        subject: '',
-        groupName: widget.groupName ?? '',
+        studentCode: _foundStudent!.studentCode,
+        groups: _selectedGroups,
       );
-
-      await FirebaseFirestore.instance
-          .collection('teacher_student_links')
-          .doc(linkId)
-          .set(link.toFirestore());
-
-      // If linking to a group, increment studentCount
-      if (widget.groupId != null && widget.groupId!.isNotEmpty) {
-        await FirebaseFirestore.instance
-            .collection('groups')
-            .doc(widget.groupId)
-            .update({
-          'studentCount': FieldValue.increment(1),
-        });
-      }
 
       if (!mounted) return;
 
@@ -415,4 +408,3 @@ class _LinkExistingStudentScreenState extends State<LinkExistingStudentScreen> {
     }
   }
 }
-
