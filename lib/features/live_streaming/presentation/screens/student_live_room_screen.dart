@@ -388,23 +388,33 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     final nowTs = Timestamp.now();
 
     try {
-      final snapshot = await doc.get();
-      if (!snapshot.exists) {
-        await doc.set({
-          'joinedAt': FieldValue.serverTimestamp(),
-          'joins': [nowTs],
-          'totalMinutes': 0,
-          if (name != null && name.isNotEmpty) 'name': name,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      } else {
-        await doc.update({
-          'joins': FieldValue.arrayUnion([nowTs]),
-          'leftAt': FieldValue.delete(),
-          if (name != null && name.isNotEmpty) 'name': name,
-          'updatedAt': FieldValue.serverTimestamp(),
-        });
-      }
+      // المعاملة دي مهمة: لو التطبيق اتقفل والطالب رجع، ممنوع نكتب
+      // totalMinutes = 0 ونمسح اللي اتجمع قبل كده. بنقرا ونكتب في نفس
+      // اللحظة، والدخول الجديد بيفتح جلسة جديدة (lastJoinedAt) من غير ما
+      // يلمس الدقايق القديمة.
+      await FirebaseFirestore.instance.runTransaction((transaction) async {
+        final snapshot = await transaction.get(doc);
+        if (!snapshot.exists) {
+          transaction.set(doc, {
+            'joinedAt': FieldValue.serverTimestamp(),
+            'lastJoinedAt': nowTs,
+            'joins': [nowTs],
+            'totalMinutes': 0,
+            'sessionMinutes': 0,
+            if (name != null && name.isNotEmpty) 'name': name,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        } else {
+          transaction.update(doc, {
+            'lastJoinedAt': nowTs,
+            'sessionMinutes': 0,
+            'joins': FieldValue.arrayUnion([nowTs]),
+            'leftAt': FieldValue.delete(),
+            if (name != null && name.isNotEmpty) 'name': name,
+            'updatedAt': FieldValue.serverTimestamp(),
+          });
+        }
+      });
       _attendanceRecorded = true;
       _startAttendanceHeartbeat();
     } catch (e) {
@@ -433,7 +443,11 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     _creditedMinutes = elapsed;
     try {
       await doc.update({
+        // totalMinutes = مجموع الجلسات المقفولة + الجلسة المفتوحة الحالية.
+        // sessionMinutes = اللي اتسجل في الجلسة المفتوحة بس، عشان لو
+        // السيرفر هو اللي قفل الجلسة (الطالب قطع فجأة) مايحسبش نفس الدقايق مرتين.
         'totalMinutes': FieldValue.increment(due),
+        'sessionMinutes': FieldValue.increment(due),
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {
@@ -457,6 +471,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
     try {
       await doc.update({
         'leftAt': FieldValue.serverTimestamp(),
+        'sessionMinutes': 0,
         'updatedAt': FieldValue.serverTimestamp(),
       });
     } catch (e) {

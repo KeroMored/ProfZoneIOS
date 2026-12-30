@@ -1577,6 +1577,7 @@ async function handleParticipantJoined(event) {
           joins: [now],
           lastJoinedAt: now,
           totalMinutes: 0,
+          sessionMinutes: 0,
         });
         console.log(`📝 [JOIN] Attendance doc created for ${participantId}`);
       }
@@ -1626,22 +1627,32 @@ async function handleParticipantLeft(event) {
 
     if (attendanceDoc.exists) {
       const data = attendanceDoc.data();
-      const joinedAt = data.joinedAt?.toDate();
-      const alreadyClosed = data.leftAt != null || (data.totalMinutes || 0) > 0;
+      // بداية الجلسة الحالية، مش أول دخول للطالب في اللايف ده.
+      // (joinedAt هو أول دخول على الإطلاق، فمينفعش نحسب منه.)
+      const sessionStart = (data.lastJoinedAt || data.joinedAt)?.toDate();
+      const alreadyClosed = data.leftAt != null;
 
-      // لو التطبيق سجّل الجلسة بالفعل (leftAt أو دقايق متجمّعة) مش بنلمسها.
-      if (joinedAt && !alreadyClosed) {
-        const durationMinutes = Math.max(
+      // لو التطبيق قفل الجلسة بنفسه مش بنلمسها. لو لأ (الطالب قطع فجأة)
+      // بنقفل الجلسة المفتوحة بس: بنضيف الفرق بين الجلسة الحالية واللي
+      // اتسجل منها، بـ increment مش بـ set، عشان مايمسحش دقايق الجلسات
+      // اللي فاتت.
+      if (sessionStart && !alreadyClosed) {
+        const elapsed = Math.max(
           0,
-          Math.floor((Date.now() - joinedAt.getTime()) / 60000)
+          Math.floor((Date.now() - sessionStart.getTime()) / 60000)
         );
+        const alreadyCredited = Number(data.sessionMinutes || 0);
+        const due = Math.max(0, elapsed - alreadyCredited);
 
         await attendanceRef.update({
           leftAt: admin.firestore.FieldValue.serverTimestamp(),
-          totalMinutes: durationMinutes,
+          totalMinutes: admin.firestore.FieldValue.increment(due),
+          sessionMinutes: 0,
         });
 
-        console.log(`✅ [LEAVE] Duration (fallback): ${durationMinutes} minutes`);
+        console.log(
+          `✅ [LEAVE] Closed session: +${due} min (elapsed=${elapsed}, credited=${alreadyCredited})`
+        );
       }
     }
 

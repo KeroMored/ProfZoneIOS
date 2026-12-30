@@ -203,12 +203,14 @@ class _LiveAttendanceScreenState extends State<LiveAttendanceScreen> {
     return diff.isNegative ? Duration.zero : diff;
   }
 
-  /// مدة حضور الطالب: totalMinutes من الدالة، وإلا نحسبها من joinedAt.
+  /// مدة حضور الطالب: totalMinutes من الدالة (مجموع الجلسات)، وإلا بنحسب
+  /// آخر جلسة بس — من آخر دخول لوقت الخروج. مانحسبش من أول دخول عشان
+  /// الفترة اللي الطالب كان بره اللايف فيها ما تتعدّش.
   Duration _attendanceDuration(LiveAttendanceModel item) {
     if (item.totalMinutes > 0) {
       return Duration(minutes: item.totalMinutes);
     }
-    final joined = item.joinedAt;
+    final joined = item.joins.isNotEmpty ? item.joins.last : item.joinedAt;
     if (joined == null) return Duration.zero;
     final end = item.leftAt ?? (_isLiveNow ? DateTime.now() : null);
     if (end == null) return Duration.zero;
