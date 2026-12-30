@@ -106,6 +106,14 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   /// ساعة بتتحرك كل ثانية — الواجهة والمنيو بيقروا منها.
   final ValueNotifier<DateTime> _clock =
       ValueNotifier<DateTime>(DateTime.now());
+
+  /// سطر بيقول المدرس بيصدر إيه فعلاً: كام طبقة بتتبعت، مقاس الطبقة العالية،
+  /// الفريمات، البيتريت، وسبب تحديد الجودة لو الإنكودر مضغوط.
+  /// ده اللي بيوضّح إن كان النت هو اللي قافل الجودة ولا حاجة في التطبيق.
+  final ValueNotifier<String> _senderStats = ValueNotifier<String>('');
+  Timer? _senderStatsTimer;
+  num? _prevBytesSent;
+  DateTime? _prevSenderStatsAt;
   Timer? _ticker;
   DateTime? _liveStartedAt;
   DateTime _openedAt = DateTime.now();
@@ -121,6 +129,11 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
     _ticker = Timer.periodic(const Duration(seconds: 1), (_) {
       _clock.value = DateTime.now();
     });
+
+    // كل 5 ثواني: بنقرا إحصائيات الإرسال الفعلية للكاميرا.
+    _senderStatsTimer =
+        Timer.periodic(const Duration(seconds: 5), (_) => _readSenderStats());
+    _readSenderStats();
     context.read<LiveStreamingCubit>().loadLiveSession(widget.liveSession.id);
     _connectToRoom();
   }
@@ -128,7 +141,9 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   @override
   void dispose() {
     _ticker?.cancel();
+    _senderStatsTimer?.cancel();
     _clock.dispose();
+    _senderStats.dispose();
     _stopCaptureService();
     _disconnectRoom();
     WakelockPlus.disable();
@@ -705,6 +720,33 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
               ),
             ),
             const Spacer(),
+            // اللي بيتبعت فعلاً من الكاميرا (طبقات/مقاس/بيتريت/سبب التحديد)
+            ValueListenableBuilder<String>(
+              valueListenable: _senderStats,
+              builder: (context, line, _) {
+                if (line.isEmpty) return const SizedBox();
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(end: 8),
+                  child: Container(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.45),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: Colors.white24),
+                    ),
+                    child: Text(
+                      line,
+                      style: TextStyle(
+                        color: Colors.white70,
+                        fontSize: context.sp(10.5),
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ),
+                );
+              },
+            ),
             // عدد المشاهدين — بالضغط بيفتح الحضور
             GestureDetector(
               onTap: _openAttendance,
@@ -745,6 +787,63 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
         ),
       ),
     );
+  }
+
+  /// بيقرا من إحصائيات الإرسال بتاعة الكاميرا: عدد الطبقات اللي فعلاً
+  /// بتتبعت (simulcast)، مقاس الطبقة العالية، الفريمات، البيتريت، وسبب
+  /// تحديد الجودة من الإنكودر (bandwidth / cpu / other / none).
+  Future<void> _readSenderStats() async {
+    final participant = _room?.localParticipant;
+    if (participant == null) return;
+
+    LocalVideoTrack? camera;
+    for (final publication in participant.videoTrackPublications) {
+      final track = publication.track;
+      if (publication.source == TrackSource.camera &&
+          track is LocalVideoTrack) {
+        camera = track;
+        break;
+      }
+    }
+    if (camera == null) {
+      if (_senderStats.value.isNotEmpty) _senderStats.value = '';
+      return;
+    }
+
+    try {
+      final stats = await camera.getSenderStats();
+      if (!mounted || stats.isEmpty) return;
+
+      final now = DateTime.now();
+      final totalBytes =
+          stats.fold<num>(0, (acc, item) => acc + (item.bytesSent ?? 0));
+      final elapsedMs = _prevSenderStatsAt == null
+          ? 0
+          : now.difference(_prevSenderStatsAt!).inMilliseconds;
+      var bitrate = 0.0;
+      if (_prevBytesSent != null && elapsedMs > 0) {
+        final delta = totalBytes - _prevBytesSent!;
+        if (delta >= 0) bitrate = (delta * 8 * 1000) / elapsedMs;
+      }
+      _prevBytesSent = totalBytes;
+      _prevSenderStatsAt = now;
+
+      // الطبقة العالية = أكبر مقاس
+      final top = stats.reduce(
+          (a, b) => (a.frameHeight ?? 0) >= (b.frameHeight ?? 0) ? a : b);
+      final reason = top.qualityLimitationReason ?? 'none';
+
+      _senderStats.value =
+          '${stats.length} طبقة · ${(top.frameHeight ?? 0).toInt()}p · '
+          '${(top.framesPerSecond ?? 0).round()} فريم · '
+          '${(bitrate / 1000000).toStringAsFixed(2)} ميجا · $reason';
+
+      debugPrint('[SENDER] layers=${stats.length} '
+          'top=${top.frameWidth}x${top.frameHeight} fps=${top.framesPerSecond} '
+          'reason=$reason bitrate=${(bitrate / 1000000).toStringAsFixed(2)}Mbps');
+    } catch (e) {
+      debugPrint('sender stats failed: $e');
+    }
   }
 
   Widget _buildSharingBanner() {
