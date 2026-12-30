@@ -281,8 +281,15 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
           return const SizedBox.shrink();
         }
 
-        final links = snapshot.data!.docs;
-        
+        // الرابط اللي من غير مجموعة مش بيتمثل كـ«مجموعة من غير اسم».
+        // بنعرض المجموعات الحقيقية بس، ولو مفيش ولا واحدة بنقول مفيش مجموعة.
+        final links = snapshot.data!.docs.where((doc) {
+          final data = doc.data() as Map<String, dynamic>?;
+          final name = (data?['groupName'] as String? ?? '').trim();
+          final id = (data?['groupId'] as String? ?? '').trim();
+          return name.isNotEmpty && id.isNotEmpty;
+        }).toList();
+
         if (links.isEmpty) {
           return Card(
             elevation: 2,

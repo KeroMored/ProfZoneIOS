@@ -324,10 +324,18 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
           groupName: widget.groupName ?? '', // Use groupName if provided
         );
 
+        // الإضافة من صفحة الطلاب مش من جوه مجموعة: مانكتبش groupId/groupName
+        // فاضيين، عشان مايبقاش للطالب رابط «مجموعة من غير اسم».
+        final linkData = link.toFirestore();
+        if (widget.groupId == null || widget.groupId!.isEmpty) {
+          linkData.remove('groupId');
+          linkData.remove('groupName');
+        }
+
         await FirebaseFirestore.instance
             .collection('teacher_student_links')
             .doc(linkId)
-            .set(link.toFirestore());
+            .set(linkData);
 
         // ✅ تحديث الكاش فورًا - الطالب الجديد هيظهر في البحث
         print('✅ New student added to Firestore - will be automatically cached');

@@ -247,7 +247,7 @@ class TeacherStudentLink extends Equatable {
       id: doc.id,
       teacherId: data['teacherId'] as String,
       studentId: data['studentId'] as String,
-      groupId: data['groupId'] as String,
+      groupId: data['groupId'] as String? ?? '',
       linkedAt: data['linkedAt'] != null
           ? (data['linkedAt'] as Timestamp).toDate()
           : DateTime.now(),
