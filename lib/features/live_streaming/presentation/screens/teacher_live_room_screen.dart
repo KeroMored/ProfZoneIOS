@@ -34,13 +34,13 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   static const MethodChannel _captureChannel =
       MethodChannel('com.mored.profzone/screen_capture');
 
-  /// الكاميرا نفسها: 1280x720 بـ20 فريم. الـ params دي هي اللي بتتبعت
+  /// الكاميرا نفسها: 1280x720 بـ15 فريم. الـ params دي هي اللي بتتبعت
   /// للكاميرا كـ constraints (width / height / frameRate) — يعني ده مقاس
-  /// التصوير الفعلي مش بس اللي بيتبعت. 720p أقل حاجة تنفع لقراية ورقة.
+  /// التصوير الفعلي مش بس اللي بيتبعت.
   ///
-  /// 12 فريم كانت قليلة: الورقة الثابتة بتبان ناعمة/مش واضحة لأن كل فريم
-  /// بياخد بيتات أكتر بس الحركة بتبان مقطّعة، والكاميرا في الإضاءة العادية
-  /// بتعمل blur مع الفريمات القليلة. 20 فريم بتدي صورة أوضح بكتير.
+  /// 15 فريم كفاية لورقة/سبورة، وبتوفر بيتات للوضوح بدل الحركة. الرفع عند
+  /// المدرس 1.5 ميجا، فأي إعداد بيعدّي الرقم ده بيطابور ويبقى لاج + صورة
+  /// وحشة، لأن الإنكودر بيقلل الجودة عشان يوصل لبيتريت مش موجود.
   ///
   /// ملاحظة عن الفوكس والإكسبوجر: الستاك اللي تحت (WebRTC Camera2Session)
   /// بيشغّل الفوكس التلقائي المستمر (CONTROL_AF_MODE_CONTINUOUS_VIDEO) و
@@ -48,44 +48,36 @@ class _TeacherLiveRoomScreenState extends State<TeacherLiveRoomScreen> {
   /// أي API للفوكس باللمس — الفوكس باللمس محتاج شغل نيتف جوه كاميرا الـ WebRTC.
   static const CameraCaptureOptions _cameraOptions = CameraCaptureOptions(
     cameraPosition: CameraPosition.back,
-    maxFrameRate: 20,
+    maxFrameRate: 15,
     params: VideoParameters(
       dimensions: VideoDimensions(1280, 720),
-      encoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
+      encoding: VideoEncoding(maxBitrate: 1000 * 1000, maxFramerate: 15),
     ),
   );
 
-  /// simulcast: 3 طبقات بمقاسات مختلفة، والطالب بيختار بينها من التطبيق
-  /// (360p / 480p / 720p).
+  /// simulcast: طبقتين بس — 720p للطالب اللي نته كويس و360p للي نته ضعيف.
   ///
-  /// الأرقام دي متظبطة على إن الفرق يبان بالعين: الطبقة العالية 720p حقيقي
-  /// بـ1.3 ميجا و20 فريم (كانت 1.05 ميجا و12 فريم — ده اللي كان بيخلي
-  /// «720» مش واضحة أصلاً)، والـ480 بـ350 كيلو، والـ360 بـ130 كيلو عشان
-  /// تبقى فعلاً أضعف. سقف الرفع ≈ 1.8 ميجا، والـdynacast بيقفل أي طبقة
-  /// محدش بيشوفها فاللي بيتدفع فعلاً هو طبقة واحدة بس.
+  /// سقف الرفع = 1.0 + 0.25 = 1.25 ميجا + الصوت ≈ 1.3 ميجا، يعني تحت
+  /// 1.5 ميجا (رفع المدرس) بهامش. الطبقة التالتة القديمة (480p) اتشالت لأن
+  /// مجموع الطبقات كان بيعدّي الرفع، وده اللي كان بيعمل طابور وتأخير 3 ثواني
+  /// وصورة مش واضحة في نفس الوقت.
   ///
-  /// 1.3 ميجا مقصودة مش 1.8: فوق ~1.5 ميجا اتصال المدرس كان بيتقطّع قبل
-  /// كده، وdegradationPreference تحت بيخسّرنا فريمات مش دقة، فالأمان هنا
-  /// أهم من زيادة البيتريت.
+  /// dynacast بيقفل أي طبقة محدش بيشوفها، فاللي بيتدفع فعلاً عادةً طبقة واحدة.
   static const VideoPublishOptions _publishOptions = VideoPublishOptions(
     simulcast: true,
-    videoEncoding: VideoEncoding(maxBitrate: 1300 * 1000, maxFramerate: 20),
+    videoEncoding: VideoEncoding(maxBitrate: 1000 * 1000, maxFramerate: 15),
     // لو النت ضعف: نخسر فريمات مش دقة. maintainFramerate كان بيحافظ على
     // الفريمات ويبوّظ الوضوح، فالكتابة على الورق تبقى مش مقروءة.
     degradationPreference: DegradationPreference.maintainResolution,
-    // مشاركة الشاشة: نص المستند محتاج بيتات، فبنرفع الطبقة العالية لـ1.5 ميجا
-    // ونسيب الطبقات التانية على الافتراضي بتاع الـSDK (720p و360p).
+    // مشاركة الشاشة: نص المستند محتاج بيتات، و1.5 ميجا كانت بتعدّي الرفع
+    // فبقت 1.0 ميجا / 10 فريم — النص الثابت مش محتاج فريمات كتير.
     screenShareEncoding:
-        VideoEncoding(maxBitrate: 1500 * 1000, maxFramerate: 12),
-    // طبقتين تحت الـ720p: 480p و 360p — دول اللي الطالب بيختار بينهم
+        VideoEncoding(maxBitrate: 1000 * 1000, maxFramerate: 10),
+    // طبقة واحدة تحت الـ720p
     videoSimulcastLayers: [
       VideoParameters(
         dimensions: VideoDimensions(640, 360),
-        encoding: VideoEncoding(maxBitrate: 130 * 1000, maxFramerate: 15),
-      ),
-      VideoParameters(
-        dimensions: VideoDimensions(854, 480),
-        encoding: VideoEncoding(maxBitrate: 350 * 1000, maxFramerate: 20),
+        encoding: VideoEncoding(maxBitrate: 250 * 1000, maxFramerate: 15),
       ),
     ],
   );

@@ -35,6 +35,7 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   LiveSessionModel? _liveSession;
   StreamSubscription<LiveStreamingState>? _stateSub;
   bool _micGrantNotified = false;
+
   /// 'high' = 720p (أعلى طبقة المدرس بينشرها) / 'medium' = 480p /
   /// 'low' = 360p / 'auto' = أعلى جودة تناسب النت.
   ///
@@ -958,9 +959,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
   /// فبنبعت قيمة تانية لحظة ونرجّع المطلوبة — كده الـSFU بيستلم طلب جديد.
   Future<void> _resendQuality(
       RemoteTrackPublication publication, VideoQuality wanted) async {
-    final other = wanted == VideoQuality.HIGH
-        ? VideoQuality.MEDIUM
-        : VideoQuality.HIGH;
+    final other =
+        wanted == VideoQuality.HIGH ? VideoQuality.MEDIUM : VideoQuality.HIGH;
     await publication.setVideoQuality(other);
     await Future.delayed(const Duration(milliseconds: 120));
     await publication.setVideoQuality(wanted);
@@ -1105,9 +1105,8 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
 
     final now = DateTime.now();
     final bytes = stats.bytesReceived ?? 0;
-    final elapsedMs = _prevStatsAt == null
-        ? 0
-        : now.difference(_prevStatsAt!).inMilliseconds;
+    final elapsedMs =
+        _prevStatsAt == null ? 0 : now.difference(_prevStatsAt!).inMilliseconds;
     if (_prevBytes != null && elapsedMs > 0) {
       final delta = bytes - _prevBytes!;
       if (delta >= 0) {
@@ -1115,21 +1114,18 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
       }
     }
 
-    final width = (stats.frameWidth ?? 0).toInt();
     final height = (stats.frameHeight ?? 0).toInt();
     final fps = (stats.framesPerSecond ?? 0).round();
     final mbps = (_lastBitrate / 1000000).toStringAsFixed(2);
-    _statsLine.value = width > 0
-        ? '$width×$height · $fps فريم · $mbps ميجا'
-        : 'بستنى الفيديو...';
+    _statsLine.value =
+        height > 0 ? '${height}p · $fps فريم · $mbps ميجا' : 'بستنى الفيديو...';
 
     // «تلقائي»: بينزل طبقة لو النت بقى بيضيّع باكتات، ويرجع يرفع لما يصفى.
     if (_qualityChoice == 'auto') {
       final lost = stats.packetsLost ?? 0;
       final received = stats.packetsReceived ?? 0;
       final lostDelta = _prevLost == null ? 0 : lost - _prevLost!;
-      final recvDelta =
-          _prevReceived == null ? 0 : received - _prevReceived!;
+      final recvDelta = _prevReceived == null ? 0 : received - _prevReceived!;
       final total = lostDelta + recvDelta;
       if (total > 20) {
         final lossRatio = lostDelta / total;
@@ -1184,91 +1180,82 @@ class _StudentLiveRoomScreenState extends State<StudentLiveRoomScreen> {
         child: SingleChildScrollView(
           child: Column(
             mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Center(
-              child: Container(
-                width: 44,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: Colors.white24,
-                  borderRadius: BorderRadius.circular(4),
-                ),
-              ),
-            ),
-            const SizedBox(height: 16),
-            const Text(
-              'جودة الفيديو',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 4),
-            const Text(
-              '720p هي أعلى جودة المدرس بيبعتها، والباقي أخف على النت',
-              style: TextStyle(color: Colors.white38, fontSize: 11.5),
-            ),
-            const SizedBox(height: 10),
-            // المقاس اللي واصل فعلاً — مش الاختيار اللي مكتوب بس.
-            Container(
-              width: double.infinity,
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: const Color(0xFF0F1620),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: ValueListenableBuilder<String>(
-                valueListenable: _statsLine,
-                builder: (_, line, __) => Text(
-                  'واصل دلوقتي: $line',
-                  style: const TextStyle(
-                    color: Color(0xFF7FD1DE),
-                    fontSize: 11.5,
-                    fontWeight: FontWeight.w600,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 44,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(4),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(height: 12),
-            _QualityTile(
-              label: 'تلقائي',
-              subtitle: 'أعلى جودة تناسب النت — بتقل لو النت ضعف',
-              selected: _qualityChoice == 'auto',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _chooseQuality('auto');
-              },
-            ),
-            _QualityTile(
-              label: '720p — أعلى جودة',
-              subtitle: 'أوضح قراية للورق والكتابة',
-              selected: _qualityChoice == 'high',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _chooseQuality('high');
-              },
-            ),
-            _QualityTile(
-              label: '480p',
-              subtitle: 'متوسطة — توازن بين الوضوح والنت',
-              selected: _qualityChoice == 'medium',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _chooseQuality('medium');
-              },
-            ),
-            _QualityTile(
-              label: '360p',
-              subtitle: 'أخف على النت — لو الصورة بتقطّع',
-              selected: _qualityChoice == 'low',
-              onTap: () {
-                Navigator.pop(sheetContext);
-                _chooseQuality('low');
-              },
-            ),
+              const SizedBox(height: 16),
+              const Text(
+                'جودة الفيديو',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                '720p هي أعلى جودة المدرس بيبعتها، و360p أخف على النت',
+                style: TextStyle(color: Colors.white38, fontSize: 11.5),
+              ),
+              const SizedBox(height: 10),
+              // المقاس اللي واصل فعلاً — مش الاختيار اللي مكتوب بس.
+              Container(
+                width: double.infinity,
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0F1620),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: ValueListenableBuilder<String>(
+                  valueListenable: _statsLine,
+                  builder: (_, line, __) => Text(
+                    'واصل دلوقتي: $line',
+                    style: const TextStyle(
+                      color: Color(0xFF7FD1DE),
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              _QualityTile(
+                label: 'تلقائي',
+                subtitle: 'أعلى جودة تناسب النت — بتقل لو النت ضعف',
+                selected: _qualityChoice == 'auto',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _chooseQuality('auto');
+                },
+              ),
+              _QualityTile(
+                label: '720p — أعلى جودة',
+                subtitle: 'أوضح قراية للورق والكتابة',
+                selected: _qualityChoice == 'high',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _chooseQuality('high');
+                },
+              ),
+              _QualityTile(
+                label: '360p',
+                subtitle: 'أخف على النت — لو الصورة بتقطّع',
+                selected: _qualityChoice == 'low',
+                onTap: () {
+                  Navigator.pop(sheetContext);
+                  _chooseQuality('low');
+                },
+              ),
             ],
           ),
         ),
