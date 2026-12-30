@@ -3,9 +3,11 @@ import 'dart:io';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../../core/di/injection.dart';
 import '../../../../core/services/fcm_service.dart';
 import '../../data/datasources/auth_local_datasource.dart';
 import '../../data/repositories/qr_auth_repository_impl.dart';
+import 'auth_cubit.dart';
 import 'qr_login_state.dart';
 
 class QRLoginCubit extends Cubit<QRLoginState> {
@@ -90,7 +92,11 @@ class QRLoginCubit extends Cubit<QRLoginState> {
       (user) async {
         // Cache user data locally for session persistence
         await localDataSource.cacheUser(user);
-        
+
+        // الحالة المركزية: الشريط العلوي والسفلي بيقروا من نفس الـ cubit،
+        // فلازم تتحدّث هنا فورًا مش بعد إعادة تشغيل التطبيق.
+        getIt<AuthCubit>().setAuthenticated(user);
+
         // 🔔 Subscribe to FCM topics after successful QR login
         try {
           print('[QR_LOGIN] 🔔 Starting FCM subscription for user: ${user.id}');
@@ -103,7 +109,7 @@ class QRLoginCubit extends Cubit<QRLoginState> {
           print('[QR_LOGIN] ❌ Failed to subscribe to FCM topics: $e');
           // Don't throw - FCM is not critical for auth
         }
-        
+
         if (!isClosed) {
           emit(QRLoginSuccess(user));
         }
@@ -148,10 +154,15 @@ class QRLoginCubit extends Cubit<QRLoginState> {
       (user) async {
         // Cache user data locally for session persistence
         await localDataSource.cacheUser(user);
-        
+
+        // الحالة المركزية: الشريط العلوي والسفلي بيقروا من نفس الـ cubit،
+        // فلازم تتحدّث هنا فورًا مش بعد إعادة تشغيل التطبيق.
+        getIt<AuthCubit>().setAuthenticated(user);
+
         // 🔔 Subscribe to FCM topics after successful student code login
         try {
-          print('[STUDENT_CODE_LOGIN] 🔔 Starting FCM subscription for user: ${user.id}');
+          print(
+              '[STUDENT_CODE_LOGIN] 🔔 Starting FCM subscription for user: ${user.id}');
           await FCMService().autoSubscribeToTopics(
             userId: user.id,
             role: user.role.name,
@@ -161,7 +172,7 @@ class QRLoginCubit extends Cubit<QRLoginState> {
           print('[STUDENT_CODE_LOGIN] ❌ Failed to subscribe to FCM topics: $e');
           // Don't throw - FCM is not critical for auth
         }
-        
+
         if (!isClosed) {
           emit(QRLoginSuccess(user));
         }

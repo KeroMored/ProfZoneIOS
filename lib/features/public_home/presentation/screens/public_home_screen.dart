@@ -11,7 +11,8 @@ import '../../../../core/utils/responsive_helper.dart';
 import '../../../auth/data/models/user_model.dart'; // ✅ Import UserRole enum
 import '../../../notifications/presentation/screens/student_notifications_screen.dart';
 import '../../../notifications/presentation/screens/teacher_notifications_screen.dart';
-import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerTeacherCard, ProfessionalShimmer;
+import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
+    show ShimmerTeacherCard, ProfessionalShimmer;
 import '../../../../shared/widgets/states/premium_error_state.dart';
 import '../../../../shared/widgets/notifications/optimized_notification_bell.dart'; // ✅ Optimized notification bell
 import '../../../auth/presentation/cubit/auth_cubit.dart';
@@ -107,7 +108,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                                 height: context.w(12),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(context.w(2)),
+                                  borderRadius:
+                                      BorderRadius.circular(context.w(2)),
                                 ),
                               ),
                               SizedBox(width: context.w(3)),
@@ -116,7 +118,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                                   height: context.h(3.5),
                                   decoration: BoxDecoration(
                                     color: Colors.white,
-                                    borderRadius: BorderRadius.circular(context.w(1)),
+                                    borderRadius:
+                                        BorderRadius.circular(context.w(1)),
                                   ),
                                 ),
                               ),
@@ -126,7 +129,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                                 height: context.w(10),
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius: BorderRadius.circular(context.w(5)),
+                                  borderRadius:
+                                      BorderRadius.circular(context.w(5)),
                                 ),
                               ),
                             ],
@@ -178,8 +182,11 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         GridView.builder(
                           shrinkWrap: true,
                           physics: const NeverScrollableScrollPhysics(),
-                          gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                            crossAxisCount: context.isMobile ? 3 : (context.isTablet ? 4 : 6),
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                            crossAxisCount: context.isMobile
+                                ? 3
+                                : (context.isTablet ? 4 : 6),
                             crossAxisSpacing: context.w(3),
                             mainAxisSpacing: context.w(3),
                             childAspectRatio: 0.75,
@@ -189,7 +196,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                             child: Container(
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(context.w(4)),
+                                borderRadius:
+                                    BorderRadius.circular(context.w(4)),
                               ),
                             ),
                           ),
@@ -222,7 +230,9 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                 retryLabel: 'إعادة المحاولة',
                 onRetry: () {
                   // Pass isManualRetry flag to reset retry counter
-                  context.read<PublicHomeCubit>().loadHomeData(isManualRetry: true);
+                  context
+                      .read<PublicHomeCubit>()
+                      .loadHomeData(isManualRetry: true);
                 },
               );
             }
@@ -327,32 +337,38 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                             print('👤 User ID: ${user.id}');
                             print('👤 User Role: ${user.role}');
                             print('👤 User Name: ${user.name}');
-                            
+
                             // Navigate to notifications screen based on user role
                             if (user.role == UserRole.student) {
-                              print('✅ Navigating to StudentNotificationsScreen...');
+                              print(
+                                  '✅ Navigating to StudentNotificationsScreen...');
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => StudentNotificationsScreen(
+                                  builder: (context) =>
+                                      StudentNotificationsScreen(
                                     studentId: user.id,
                                   ),
                                 ),
                               ).then((_) {
-                                print('✅ Returned from StudentNotificationsScreen');
+                                print(
+                                    '✅ Returned from StudentNotificationsScreen');
                               });
                             } else if (user.role == UserRole.teacher) {
-                              print('✅ Navigating to TeacherNotificationsScreen...');
+                              print(
+                                  '✅ Navigating to TeacherNotificationsScreen...');
                               Navigator.push(
                                 context,
                                 MaterialPageRoute(
-                                  builder: (context) => TeacherNotificationsScreen(
+                                  builder: (context) =>
+                                      TeacherNotificationsScreen(
                                     teacherId: user.id,
                                     teacherName: user.name,
                                   ),
                                 ),
                               ).then((_) {
-                                print('✅ Returned from TeacherNotificationsScreen');
+                                print(
+                                    '✅ Returned from TeacherNotificationsScreen');
                               });
                             } else {
                               print('⚠️ Unknown user role: ${user.role}');
@@ -360,8 +376,11 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           },
                         );
                       }
-                      // Show login button for unauthenticated users
-                      if (authState is AuthUnauthenticated || authState is AuthInitial) {
+                      // زرار الدخول بيظهر بس لما نتأكد إن مفيش جلسة.
+                      // AuthInitial/AuthLoading معناها لسه بنحدد، ووقتها
+                      // بنعرض مكان فاضي محايد بدل ما نقول «تسجيل الدخول»
+                      // والطالب داخل بالفعل.
+                      if (authState is AuthUnauthenticated) {
                         return TextButton(
                           onPressed: () {
                             context.push('/login');
@@ -375,19 +394,29 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           ),
                           child: Text(
                             'تسجيل الدخول',
-                            
                             style: TextStyle(
-                  decoration: TextDecoration.underline,
-                                   letterSpacing: 0,
-
+                              decoration: TextDecoration.underline,
+                              letterSpacing: 0,
                               fontSize: context.f(3.5),
                               fontWeight: FontWeight.bold,
                             ),
                           ),
                         );
                       }
-                      // For loading state, show nothing
-                      return const SizedBox.shrink();
+                      // لسه بنحدد الحالة — مكان محايد بعرض الأيقونة
+                      return SizedBox(
+                        width: context.icon(8) + context.w(6),
+                        child: Center(
+                          child: SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 2,
+                              color: AppColors.primary.withValues(alpha: 0.5),
+                            ),
+                          ),
+                        ),
+                      );
                     },
                   ),
                 ],
@@ -406,19 +435,22 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                   controller: _searchController,
                   textInputAction: TextInputAction.search,
                   style: TextStyle(
-                    fontSize: context.isMobile ? context.f(3.75) : context.f(3.2),
+                    fontSize:
+                        context.isMobile ? context.f(3.75) : context.f(3.2),
                     color: Colors.black87,
                   ),
                   decoration: InputDecoration(
                     hintText: 'Search for subjects or teachers...',
                     hintStyle: TextStyle(
                       color: Colors.grey[500],
-                      fontSize: context.isMobile ? context.f(3.75) : context.f(3.2),
+                      fontSize:
+                          context.isMobile ? context.f(3.75) : context.f(3.2),
                     ),
                     prefixIcon: Icon(
                       Icons.search,
                       color: Colors.grey[500],
-                      size: context.isMobile ? context.icon(6) : context.icon(5),
+                      size:
+                          context.isMobile ? context.icon(6) : context.icon(5),
                     ),
                     suffixIcon: Padding(
                       padding: EdgeInsets.all(context.w(2)),
@@ -426,7 +458,9 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         onTap: () {
                           final query = _searchController.text.trim();
                           if (query.isNotEmpty) {
-                            context.read<PublicHomeCubit>().searchTeachers(query);
+                            context
+                                .read<PublicHomeCubit>()
+                                .searchTeachers(query);
                           }
                         },
                         child: Container(
@@ -439,7 +473,9 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           child: Icon(
                             Icons.search,
                             color: Colors.white,
-                            size: context.isMobile ? context.icon(4) : context.icon(3.5),
+                            size: context.isMobile
+                                ? context.icon(4)
+                                : context.icon(3.5),
                           ),
                         ),
                       ),
@@ -504,7 +540,6 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         'Explore Subjects',
                         style: context.textStyles.h4,
                       ),
-                 
                     ],
                   ),
                 ),
@@ -554,7 +589,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                 padding: EdgeInsets.symmetric(horizontal: context.w(4)),
                 sliver: SliverGrid(
                   gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: context.isMobile ? 3 : (context.isTablet ? 4 : 6),
+                    crossAxisCount:
+                        context.isMobile ? 3 : (context.isTablet ? 4 : 6),
                     crossAxisSpacing: context.w(3),
                     mainAxisSpacing: context.w(3),
                     childAspectRatio: 0.75,
@@ -570,18 +606,20 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         return AnimationConfiguration.staggeredGrid(
                           position: index,
                           duration: const Duration(milliseconds: 375),
-                          columnCount: context.isMobile ? 3 : (context.isTablet ? 4 : 6),
+                          columnCount:
+                              context.isMobile ? 3 : (context.isTablet ? 4 : 6),
                           child: ScaleAnimation(
                             child: FadeInAnimation(
-                              child: _buildModernSubjectCard(subject, teacherCount),
+                              child: _buildModernSubjectCard(
+                                  subject, teacherCount),
                             ),
                           ),
                         );
                       }
                       return const SizedBox.shrink();
                     },
-                    childCount: SubjectModel.predefinedSubjects.length > 9 
-                        ? 9 
+                    childCount: SubjectModel.predefinedSubjects.length > 9
+                        ? 9
                         : SubjectModel.predefinedSubjects.length,
                   ),
                 ),
@@ -603,11 +641,12 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
         // أحجام مختلفة حسب الجهاز
         final iconSize = context.isMobile ? context.w(15) : context.w(12);
         final iconHeight = context.isMobile ? context.h(7.5) : context.h(5.5);
-        final iconInnerSize = context.isMobile ? context.icon(7) : context.icon(5.5);
+        final iconInnerSize =
+            context.isMobile ? context.icon(7) : context.icon(5.5);
         final spacing = context.isMobile ? context.h(1) : context.h(0.6);
         final fontSize = context.isMobile ? context.f(3.2) : context.f(2.8);
         final padding = context.isMobile ? context.w(2) : context.w(1.5);
-        
+
         return GestureDetector(
           onTap: () {
             context.push('/subject/${subject.id}');
@@ -679,8 +718,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
     );
   }
 
-  
-  Widget _buildSearchResults(BuildContext context, PublicHomeSearchResults state) {
+  Widget _buildSearchResults(
+      BuildContext context, PublicHomeSearchResults state) {
     return SingleChildScrollView(
       child: Column(
         children: [
@@ -704,7 +743,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                   child: Text(
                     'نتائج البحث (${state.results.length})',
                     style: TextStyle(
-                      fontSize: context.isMobile ? context.f(4.5) : context.f(4),
+                      fontSize:
+                          context.isMobile ? context.f(4.5) : context.f(4),
                       fontWeight: FontWeight.bold,
                     ),
                   ),
@@ -723,14 +763,17 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                   children: [
                     Icon(
                       Icons.search_off,
-                      size: context.isMobile ? context.icon(25) : context.icon(20),
+                      size: context.isMobile
+                          ? context.icon(25)
+                          : context.icon(20),
                       color: Colors.grey,
                     ),
                     SizedBox(height: context.h(2)),
                     Text(
                       'لا توجد نتائج',
                       style: TextStyle(
-                        fontSize: context.isMobile ? context.f(4.5) : context.f(4),
+                        fontSize:
+                            context.isMobile ? context.f(4.5) : context.f(4),
                         fontWeight: FontWeight.w600,
                         color: Colors.grey,
                       ),
@@ -745,7 +788,8 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
               gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount: context.isMobile ? 2 : (context.isTablet ? 3 : 4),
+                crossAxisCount:
+                    context.isMobile ? 2 : (context.isTablet ? 3 : 4),
                 crossAxisSpacing: context.w(3),
                 mainAxisSpacing: context.w(3),
                 childAspectRatio: 0.75,

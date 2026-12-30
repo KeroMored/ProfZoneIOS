@@ -4,6 +4,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/services/fcm_service.dart';
 import '../../../../core/utils/logger.dart';
+import '../../data/models/user_model.dart';
 import '../../data/repositories/auth_repository_impl.dart';
 import 'auth_state.dart';
 
@@ -166,6 +167,21 @@ class AuthCubit extends Cubit<AuthState> {
     return await authRepository.isAdmin(email);
   }
 
+  /// بعد ما الطالب يدخل بكود الطالب أو QR: بنحدّث الحالة المركزية على طول
+  /// عشان كل الواجهات (الشريط العلوي والسفلي) تتغير مع بعض في نفس اللحظة
+  /// من غير ما التطبيق يتقفل ويتفتح.
+  void setAuthenticated(UserModel user) {
+    if (isClosed) return;
+    emit(AuthAuthenticated(user));
+  }
+
+  /// تسجيل الخروج من أي مسار (طالب/مدرس) — الشريط العلوي والسفلي بيسمعوا
+  /// لنفس الحالة فبيتغيروا مع بعض.
+  void setUnauthenticated() {
+    if (isClosed) return;
+    emit(AuthUnauthenticated());
+  }
+
   Future<void> signOut() async {
     // ✅ Check if already closed
     if (isClosed) return;
@@ -244,6 +260,12 @@ class AuthCubit extends Cubit<AuthState> {
   }
 
   Future<void> checkAuthStatus() async {
+    // لو الجلسة معروفة بالفعل (دخل للتو) مانرجعش نعمل Loading، عشان
+    // الشريط العلوي مايقفزش لحالة «مش مسجل» للحظة.
+    if (state is AuthAuthenticated) {
+      await _loadCurrentUser();
+      return;
+    }
     emit(AuthLoading());
     await _loadCurrentUser();
   }
