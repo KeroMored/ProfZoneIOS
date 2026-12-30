@@ -507,6 +507,7 @@ class TeacherStatusPill extends StatelessWidget {
 class TeacherSurfaceCard extends StatelessWidget {
   final Widget child;
   final VoidCallback? onTap;
+  final VoidCallback? onLongPress;
   final bool rail;
   final EdgeInsetsGeometry padding;
 
@@ -514,6 +515,7 @@ class TeacherSurfaceCard extends StatelessWidget {
     super.key,
     required this.child,
     this.onTap,
+    this.onLongPress,
     this.rail = true,
     this.padding = const EdgeInsets.fromLTRB(16, 14, 14, 12),
   });
@@ -525,6 +527,7 @@ class TeacherSurfaceCard extends StatelessWidget {
       color: Colors.transparent,
       child: InkWell(
         onTap: onTap,
+        onLongPress: onLongPress,
         borderRadius: radius,
         child: ClipRRect(
           borderRadius: radius,

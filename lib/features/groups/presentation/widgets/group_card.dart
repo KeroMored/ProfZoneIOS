@@ -32,18 +32,10 @@ class GroupCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final name = group.name.trim();
 
-    final metaParts = <String>[];
-    for (final value in [group.grade.trim(), group.subject.trim()]) {
-      if (value.isEmpty) continue;
-      if (name.contains(value)) continue;
-      if (metaParts.contains(value)) continue;
-      metaParts.add(value);
-    }
-
+    // The group name is exactly what the teacher typed when creating the group
+    // (grade + day + time), so the card shows it once and nothing repeats it.
     final description = group.description?.trim() ?? '';
-    final showDescription = description.isNotEmpty &&
-        !name.contains(description) &&
-        !metaParts.any((part) => part.contains(description));
+    final showDescription = description.isNotEmpty && !name.contains(description);
 
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(1.1)),
@@ -74,20 +66,6 @@ class GroupCard extends StatelessWidget {
                 _buildPopupMenu(context),
               ],
             ),
-            if (metaParts.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                metaParts.join(' • '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                  height: 1.3,
-                ),
-              ),
-            ],
             if (showDescription) ...[
               const SizedBox(height: 3),
               Text(

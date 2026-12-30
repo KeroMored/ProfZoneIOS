@@ -17,6 +17,7 @@ import 'add_students_to_group_screen.dart';
 import '../../../../core/services/student_export_service.dart';
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../widgets/group_session_card.dart';
 import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart';
 
@@ -1129,98 +1130,13 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         (data['sessionDate'] as Timestamp?)?.toDate() ?? DateTime.now();
     final attendanceCount = data['attendanceCount'] as int? ?? 0;
     final totalStudents = data['totalStudents'] as int? ?? 0;
-    final attendanceRate =
-        totalStudents > 0 ? (attendanceCount / totalStudents * 100) : 0.0;
 
-    final rateColor = attendanceRate >= 80
-        ? Colors.green
-        : attendanceRate >= 60
-            ? Colors.orange
-            : Colors.red;
-
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        onTap: () => _openSessionDetails(sessionId),
-        onLongPress: () => _showSessionOptions(context, sessionId, sessionDate),
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: rateColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                child: Icon(
-                  Icons.event_available,
-                  color: rateColor,
-                  size: 28,
-                ),
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '${sessionDate.day}/${sessionDate.month}/${sessionDate.year}',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      '${sessionDate.hour}:${sessionDate.minute.toString().padLeft(2, '0')}',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                    const SizedBox(height: 8),
-                    Row(
-                      children: [
-                        Icon(Icons.people, size: 16, color: Colors.grey[600]),
-                        const SizedBox(width: 4),
-                        Text(
-                          'حضر $attendanceCount طالب',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[700],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-                decoration: BoxDecoration(
-                  color: rateColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: Text(
-                  '${attendanceRate.toStringAsFixed(0)}%',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                    color: rateColor,
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+    return GroupSessionCard(
+      sessionDate: sessionDate,
+      attendanceCount: attendanceCount,
+      totalStudents: totalStudents,
+      onTap: () => _openSessionDetails(sessionId),
+      onLongPress: () => _showSessionOptions(context, sessionId, sessionDate),
     );
   }
 

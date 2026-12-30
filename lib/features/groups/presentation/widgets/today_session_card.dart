@@ -27,16 +27,6 @@ class TodaySessionCard extends StatelessWidget {
     final name = group.name.trim();
     final cancelled = !group.isActive;
 
-    // Only show grade / subject when they add something the name does not
-    // already say, so the same text never appears twice.
-    final metaParts = <String>[];
-    for (final value in [group.grade.trim(), group.subject.trim()]) {
-      if (value.isEmpty) continue;
-      if (name.contains(value)) continue;
-      if (metaParts.contains(value)) continue;
-      metaParts.add(value);
-    }
-
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(1.1)),
       child: TeacherSurfaceCard(
@@ -72,20 +62,6 @@ class TodaySessionCard extends StatelessWidget {
                 ],
               ],
             ),
-            if (metaParts.isNotEmpty) ...[
-              const SizedBox(height: 4),
-              Text(
-                metaParts.join(' • '),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 12.5,
-                  fontWeight: FontWeight.w500,
-                  color: AppColors.textSecondary,
-                  height: 1.3,
-                ),
-              ),
-            ],
             const SizedBox(height: 10),
             Row(
               children: [
