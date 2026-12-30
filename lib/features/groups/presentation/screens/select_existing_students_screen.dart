@@ -296,9 +296,20 @@ class _SelectExistingStudentsScreenState
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        toolbarHeight: context.isMobile ? context.h(7) : context.h(6),
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        toolbarHeight: context.h(7),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -380,60 +391,27 @@ class _SelectExistingStudentsScreenState
     }
 
     if (_error != null) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.error_outline,
-              size: context.isMobile ? context.icon(16) : context.icon(14),
-              color: Colors.red[300],
-            ),
-            SizedBox(height: context.h(2)),
-            Text(
-              _error!,
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-              ),
-            ),
-            SizedBox(height: context.h(2)),
-            ElevatedButton(
-              onPressed: _loadAvailableStudents,
-              child: const Text('إعادة المحاولة'),
-            ),
-          ],
+      return TeacherEmptyState(
+        icon: Icons.wifi_off_rounded,
+        title: 'تعذر تحميل طلابك',
+        subtitle: _error,
+        tone: TeacherTone.danger,
+        action: TeacherButton(
+          label: 'إعادة المحاولة',
+          icon: Icons.refresh_rounded,
+          style: TeacherButtonStyle.tonal,
+          expanded: false,
+          onPressed: _loadAvailableStudents,
         ),
       );
     }
 
     if (_allStudents.isEmpty) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.people_outline,
-              size: context.isMobile ? context.icon(20) : context.icon(16),
-              color: Colors.grey[400],
-            ),
-            SizedBox(height: context.h(2)),
-            Text(
-              'جميع طلابك موجودون في المجموعة',
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-                color: Colors.grey[600],
-              ),
-            ),
-            SizedBox(height: context.h(1)),
-            Text(
-              'أو ليس لديك طلاب بعد',
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                color: Colors.grey[500],
-              ),
-            ),
-          ],
-        ),
+      return const TeacherEmptyState(
+        icon: Icons.people_outline_rounded,
+        title: 'كل طلابك موجودين في المجموعة',
+        subtitle: 'أو لسه مضفتش طلاب من الأساس',
+        tone: TeacherTone.neutral,
       );
     }
 

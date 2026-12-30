@@ -9,9 +9,8 @@ import '../../data/models/group_model.dart';
 
 /// The card for one of today's sessions on the teacher home.
 ///
-/// Hierarchy: group name first, then grade / subject, then the day and the
-/// time. A session whose group is not active is shown muted with a status pill
-/// instead of being hidden.
+/// Hierarchy: group name first, then the day and the time. There is no
+/// cancelled state: a session is shown with its own data and nothing else.
 class TodaySessionCard extends StatelessWidget {
   final GroupModel group;
   final VoidCallback onTap;
@@ -25,7 +24,6 @@ class TodaySessionCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final name = group.name.trim();
-    final cancelled = !group.isActive;
 
     return Padding(
       padding: EdgeInsets.only(bottom: context.h(1.1)),
@@ -35,32 +33,16 @@ class TodaySessionCard extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.start,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
-                    name,
-                    maxLines: 2,
-                    overflow: TextOverflow.ellipsis,
-                    style: TextStyle(
-                      fontSize: 16.5,
-                      fontWeight: FontWeight.w700,
-                      height: 1.3,
-                      color: cancelled
-                          ? AppColors.textSecondary
-                          : AppColors.textPrimary,
-                    ),
-                  ),
-                ),
-                if (cancelled) ...[
-                  const SizedBox(width: 8),
-                  const TeacherStatusPill(
-                    label: 'ملغية',
-                    icon: Icons.event_busy_rounded,
-                  ),
-                ],
-              ],
+            Text(
+              name,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 16.5,
+                fontWeight: FontWeight.w700,
+                height: 1.3,
+                color: AppColors.textPrimary,
+              ),
             ),
             const SizedBox(height: 10),
             Row(

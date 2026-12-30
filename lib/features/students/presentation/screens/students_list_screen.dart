@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 
@@ -16,6 +15,7 @@ import '../cubit/students_state.dart';
 import '../widgets/student_list_item.dart';
 import '../widgets/students_filter_bar.dart';
 import '../widgets/students_search_bar.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 class StudentsListScreen extends StatefulWidget {
   final String teacherId;
@@ -230,35 +230,21 @@ class _StudentsListScreenState extends State<StudentsListScreen> {
     );
   }
 
-  void _showDeleteDialog(BuildContext context, StudentModel student) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Remove Student'),
-        content: Text(
-          'Are you sure you want to remove ${student.name} from your list?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              context.read<StudentsCubit>().unlinkStudent(
-                    teacherId: widget.teacherId,
-                    studentId: student.id,
-                  );
-            },
-            child: const Text(
-              'Remove',
-              style: TextStyle(color: AppColors.error),
-            ),
-          ),
-        ],
-      ),
+  void _showDeleteDialog(BuildContext context, StudentModel student) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف الطالب',
+      message:
+          'متأكد إنك عايز تحذف "${student.name}" من قائمة طلابك؟',
+      confirmLabel: 'حذف',
+      icon: Icons.person_remove_rounded,
     );
+    if (confirmed) {
+      context.read<StudentsCubit>().unlinkStudent(
+            teacherId: widget.teacherId,
+            studentId: student.id,
+          );
+    }
   }
 }
 

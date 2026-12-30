@@ -6,7 +6,8 @@ import '../../../../config/theme/app_colors.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../shared/widgets/feedback/success_animation.dart';
-import '../../../../shared/widgets/states/premium_error_state.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../../shared/widgets/animations/staggered_animations.dart';
 import '../../data/models/group_model.dart';
 import '../cubit/groups_cubit.dart';
@@ -147,15 +148,24 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
                   }
 
                   if (state is GroupsError) {
-                    return PremiumErrorState(
-                      message: state.message,
-                      onRetry: () {
-                        _groupsCubit.loadGroups(
-                          teacherId: widget.teacherId,
-                          grade: _selectedGrade,
-                          status: _selectedStatus,
-                        );
-                      },
+                    return TeacherEmptyState(
+                      icon: Icons.wifi_off_rounded,
+                      title: 'تعذر تحميل المجموعات',
+                      subtitle: state.message,
+                      tone: TeacherTone.danger,
+                      action: TeacherButton(
+                        label: 'إعادة المحاولة',
+                        icon: Icons.refresh_rounded,
+                        style: TeacherButtonStyle.tonal,
+                        expanded: false,
+                        onPressed: () {
+                          _groupsCubit.loadGroups(
+                            teacherId: widget.teacherId,
+                            grade: _selectedGrade,
+                            status: _selectedStatus,
+                          );
+                        },
+                      ),
                     );
                   }
 
@@ -271,34 +281,17 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
     }
   }
 
-  void _showDeleteConfirmation(BuildContext context, GroupModel group) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف المجموعة'),
-        content: Text(
-          'متأكد إنك عايز تحذف "${group.name}"؟\n\n'
-          'الخطوة دي ملهاش رجوع.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _groupsCubit.deleteGroup(group.id);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+  void _showDeleteConfirmation(BuildContext context, GroupModel group) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف المجموعة',
+      message: 'متأكد إنك عايز تحذف "${group.name}"؟\n\nالخطوة دي ملهاش رجوع.',
+      confirmLabel: 'حذف',
+      icon: Icons.delete_outline_rounded,
     );
+    if (confirmed) {
+      _groupsCubit.deleteGroup(group.id);
+    }
   }
 
   void _handleArchiveToggle(BuildContext context, GroupModel group) {

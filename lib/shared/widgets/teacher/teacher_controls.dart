@@ -275,32 +275,25 @@ class TeacherOptionTile extends StatelessWidget {
         borderRadius: BorderRadius.circular(18),
         child: Ink(
           decoration: BoxDecoration(
-            gradient: TeacherUi.tint(color),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: color.withValues(alpha: 0.16)),
+            color: AppColors.surface,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(color: AppColors.border),
           ),
           child: Padding(
             padding: EdgeInsets.symmetric(
-              horizontal: context.w(3.4),
-              vertical: context.h(1.5),
+              horizontal: context.w(3.2),
+              vertical: context.h(1.3),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 44,
-                  height: 44,
+                  width: 38,
+                  height: 38,
                   decoration: BoxDecoration(
-                    color: Colors.white,
-                    borderRadius: BorderRadius.circular(14),
-                    boxShadow: [
-                      BoxShadow(
-                        color: color.withValues(alpha: 0.16),
-                        blurRadius: 10,
-                        offset: const Offset(0, 4),
-                      ),
-                    ],
+                    gradient: TeacherUi.tint(color),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  child: Icon(icon, color: color, size: 22),
+                  child: Icon(icon, color: color, size: 19),
                 ),
                 SizedBox(width: context.w(3)),
                 Expanded(
@@ -320,10 +313,10 @@ class TeacherOptionTile extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(width: 6),
-                Icon(
+                const Icon(
                   Icons.arrow_forward_ios_rounded,
-                  size: 13,
-                  color: color.withValues(alpha: 0.55),
+                  size: 12,
+                  color: AppColors.textDisabled,
                 ),
               ],
             ),
@@ -558,5 +551,228 @@ class _SquareAction extends StatelessWidget {
     );
     if (tooltip == null) return button;
     return Tooltip(message: tooltip!, child: button);
+  }
+}
+
+/// Confirmation dialog in the teacher style. Returns true only when the
+/// confirm button is pressed; dismissing the dialog returns false.
+Future<bool> showTeacherConfirmDialog(
+  BuildContext context, {
+  required String title,
+  required String message,
+  required String confirmLabel,
+  String cancelLabel = 'إلغاء',
+  IconData icon = Icons.help_outline_rounded,
+  TeacherTone tone = TeacherTone.danger,
+}) async {
+  final result = await showDialog<bool>(
+    context: context,
+    builder: (dialogContext) => TeacherDialogShell(
+      title: title,
+      icon: icon,
+      tone: tone,
+      maxWidth: 400,
+      actions: [
+        Expanded(
+          child: TeacherButton(
+            label: cancelLabel,
+            style: TeacherButtonStyle.ghost,
+            onPressed: () => Navigator.of(dialogContext).pop(false),
+          ),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: TeacherButton(
+            label: confirmLabel,
+            style: tone == TeacherTone.danger
+                ? TeacherButtonStyle.danger
+                : TeacherButtonStyle.primary,
+            onPressed: () => Navigator.of(dialogContext).pop(true),
+          ),
+        ),
+      ],
+      child: Padding(
+        padding: const EdgeInsets.only(bottom: 4),
+        child: Text(message, style: TeacherUi.dialogSubtitle),
+      ),
+    ),
+  );
+  return result ?? false;
+}
+
+/// Bottom sheet frame in the teacher style: white, rounded top, a small drag
+/// handle and a title, then the rows.
+class TeacherSheetShell extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final Widget child;
+
+  const TeacherSheetShell({
+    super.key,
+    required this.title,
+    required this.child,
+    this.subtitle,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      decoration: const BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        border: Border(top: BorderSide(color: AppColors.divider)),
+      ),
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: EdgeInsets.fromLTRB(
+            context.w(5),
+            context.h(1.2),
+            context.w(5),
+            context.h(2.2),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Center(
+                child: Container(
+                  width: 38,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: AppColors.border,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              SizedBox(height: context.h(1.8)),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 16.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.3,
+                ),
+              ),
+              if (subtitle != null && subtitle!.isNotEmpty) ...[
+                const SizedBox(height: 3),
+                Text(
+                  subtitle!,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    color: AppColors.textSecondary,
+                    height: 1.3,
+                  ),
+                ),
+              ],
+              SizedBox(height: context.h(1.6)),
+              child,
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// One row inside [TeacherSheetShell]: tinted icon badge, title, optional
+/// subtitle and a chevron.
+class TeacherSheetRow extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String? subtitle;
+  final TeacherTone tone;
+  final VoidCallback? onTap;
+
+  const TeacherSheetRow({
+    super.key,
+    required this.icon,
+    required this.title,
+    this.subtitle,
+    this.tone = TeacherTone.brand,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tone.color;
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(1)),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: BorderRadius.circular(14),
+          child: Ink(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Padding(
+              padding: EdgeInsets.symmetric(
+                horizontal: context.w(3.2),
+                vertical: context.h(1.3),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      gradient: TeacherUi.tint(color),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Icon(icon, size: 19, color: color),
+                  ),
+                  SizedBox(width: context.w(3)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          title,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            height: 1.25,
+                          ),
+                        ),
+                        if (subtitle != null && subtitle!.isNotEmpty) ...[
+                          const SizedBox(height: 2),
+                          Text(
+                            subtitle!,
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary,
+                              height: 1.3,
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 12,
+                    color: AppColors.textDisabled,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 }

@@ -3,6 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:uuid/uuid.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 import '../../data/models/student_model.dart';
 
@@ -56,10 +57,33 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(_isEditMode ? 'تعديل بيانات الطالب' : 'إضافة طالب جديد'),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          _isEditMode ? 'تعديل بيانات الطالب' : 'طالب جديد',
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
       ),
       body: Form(
         key: _formKey,
@@ -116,24 +140,11 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
               const SizedBox(height: 32),
               
               // Submit Button
-              ElevatedButton(
+              TeacherButton(
+                label: _isEditMode ? 'حفظ التعديلات' : 'إضافة الطالب',
+                icon: _isEditMode ? Icons.save_rounded : Icons.person_add_alt_1_rounded,
+                loading: _isLoading,
                 onPressed: _isLoading ? null : _handleSubmit,
-                style: ElevatedButton.styleFrom(
-                  padding: const EdgeInsets.symmetric(vertical: 16),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-                child: _isLoading
-                    ? const SizedBox(
-                        height: 20,
-                        width: 20,
-                        child: CircularProgressIndicator(color: AppColors.primary, strokeWidth: 2),
-                      )
-                    : Text(
-                        _isEditMode ? 'حفظ التعديلات' : 'إضافة الطالب',
-                        style: const TextStyle(fontSize: 16),
-                      ),
               ),
             ],
           ),
@@ -156,9 +167,33 @@ class _AddSingleStudentScreenState extends State<AddSingleStudentScreen> {
       maxLines: maxLines,
       decoration: InputDecoration(
         labelText: label,
-        prefixIcon: Icon(icon),
+        prefixIcon: Icon(icon, size: 20, color: AppColors.textSecondary),
+        filled: true,
+        fillColor: AppColors.surface,
+        contentPadding: EdgeInsets.symmetric(
+          horizontal: context.w(3.5),
+          vertical: context.h(1.8),
+        ),
         border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        enabledBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.border),
+        ),
+        focusedBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(14),
+          borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+        ),
+        labelStyle: const TextStyle(
+          fontSize: 13.5,
+          color: AppColors.textSecondary,
+        ),
+        floatingLabelStyle: const TextStyle(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: AppColors.primary,
         ),
       ),
       validator: validator,

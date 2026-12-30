@@ -1,8 +1,12 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 import '../../data/models/group_model.dart';
 import '../cubit/groups_cubit.dart';
@@ -113,41 +117,61 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        title: Text(
-          isEditing ? 'تعديل مجموعة' : 'إنشاء مجموعة جديدة',
-          style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
-        ),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: context.h(7.5),
+        centerTitle: false,
+        titleSpacing: 0,
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
           onPressed: () => Navigator.pop(context),
+        ),
+        title: Text(
+          isEditing ? 'تعديل مجموعة' : 'مجموعة جديدة',
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
         ),
       ),
       body: Form(
         key: _formKey,
         child: Column(
           children: [
-            // Content Area
             Expanded(
               child: SingleChildScrollView(
-                padding: const EdgeInsets.all(20),
+                padding: EdgeInsets.fromLTRB(
+                  context.w(4.5),
+                  context.h(2),
+                  context.w(4.5),
+                  context.h(2),
+                ),
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.stretch,
                   children: [
-                    // Grade Dropdown
+                    const TeacherSectionLabel('بيانات المجموعة'),
                     DropdownButtonFormField<String>(
                       value: _selectedGrade,
-                      decoration: InputDecoration(
-                        labelText: 'الصف *',
-                        prefixIcon: const Icon(Icons.school),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: Colors.grey[50],
+                      isExpanded: true,
+                      icon: const Icon(
+                        Icons.expand_more_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                      decoration: _fieldDecoration(
+                        label: 'الصف',
+                        icon: Icons.school_outlined,
                       ),
                       items: _grades.map((grade) {
                         return DropdownMenuItem(
@@ -167,19 +191,17 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 16),
-                    
-                    // Day Dropdown
+                    SizedBox(height: context.h(1.4)),
                     DropdownButtonFormField<String>(
                       value: _selectedDay,
-                      decoration: InputDecoration(
-                        labelText: 'اليوم *',
-                        prefixIcon: const Icon(Icons.calendar_today),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: Colors.grey[50],
+                      isExpanded: true,
+                      icon: const Icon(
+                        Icons.expand_more_rounded,
+                        color: AppColors.textSecondary,
+                      ),
+                      decoration: _fieldDecoration(
+                        label: 'اليوم',
+                        icon: Icons.calendar_today_rounded,
                       ),
                       items: _days.map((day) {
                         return DropdownMenuItem(
@@ -199,85 +221,56 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                         return null;
                       },
                     ),
-                    const SizedBox(height: 24),
-                    
-                    // Time Picker with Wheels
+                    SizedBox(height: context.h(2.2)),
+                    const TeacherSectionLabel('ميعاد الحصة'),
                     _buildTimePicker(),
-                    const SizedBox(height: 24),
-                    
-                    // Notes Field
+                    SizedBox(height: context.h(2.2)),
+                    const TeacherSectionLabel('ملاحظات'),
                     TextFormField(
                       controller: _notesController,
-                      decoration: InputDecoration(
-                        labelText: 'ملاحظات (اختياري)',
-                        hintText: 'أي ملاحظات إضافية',
-                        prefixIcon: const Icon(Icons.note),
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        filled: true,
-                        fillColor: Colors.grey[50],
+                      decoration: _fieldDecoration(
+                        label: 'ملاحظات (اختياري)',
+                        icon: Icons.notes_rounded,
+                        hint: 'أي ملاحظات إضافية',
                       ),
-                      maxLines: 4,
+                      maxLines: 3,
                     ),
-                    const SizedBox(height: 100), // مساحة للأزرار
+                    SizedBox(height: context.h(2)),
                   ],
                 ),
               ),
             ),
-            
-            // Bottom Buttons
             Container(
-              padding: const EdgeInsets.all(20),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.05),
-                    blurRadius: 10,
-                    offset: const Offset(0, -5),
-                  ),
-                ],
+              padding: EdgeInsets.fromLTRB(
+                context.w(4.5),
+                context.h(1.4),
+                context.w(4.5),
+                context.h(1.4),
+              ),
+              decoration: const BoxDecoration(
+                color: AppColors.surface,
+                border: Border(
+                  top: BorderSide(color: AppColors.divider),
+                ),
               ),
               child: SafeArea(
                 top: false,
                 child: Row(
                   children: [
                     Expanded(
-                      child: OutlinedButton(
-                        onPressed: _isLoading ? null : () => Navigator.pop(context),
-                        style: OutlinedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: const Text('إلغاء', style: TextStyle(fontSize: 16)),
+                      child: TeacherButton(
+                        label: 'إلغاء',
+                        style: TeacherButtonStyle.ghost,
+                        onPressed:
+                            _isLoading ? null : () => Navigator.pop(context),
                       ),
                     ),
-                    const SizedBox(width: 12),
+                    SizedBox(width: context.w(3)),
                     Expanded(
-                      child: ElevatedButton(
+                      child: TeacherButton(
+                        label: isEditing ? 'تحديث' : 'إنشاء',
+                        loading: _isLoading,
                         onPressed: _isLoading ? null : _handleSubmit,
-                        style: ElevatedButton.styleFrom(
-                          padding: const EdgeInsets.symmetric(vertical: 16),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                        ),
-                        child: _isLoading
-                            ? const SizedBox(
-                                height: 20,
-                                width: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : Text(
-                                isEditing ? 'تحديث' : 'إنشاء',
-                                style: const TextStyle(fontSize: 16),
-                              ),
                       ),
                     ),
                   ],
@@ -289,112 +282,130 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
       ),
     );
   }
-  
-  Widget _buildTimePicker() {
-    return Container(
-      decoration: BoxDecoration(
-        border: Border.all(color: Colors.grey.shade300, width: 1.5),
-        borderRadius: BorderRadius.circular(12),
-        color: Colors.grey[50],
+
+  InputDecoration _fieldDecoration({
+    required String label,
+    required IconData icon,
+    String? hint,
+  }) {
+    return InputDecoration(
+      labelText: label,
+      hintText: hint,
+      prefixIcon: Icon(icon, size: 20, color: AppColors.textSecondary),
+      filled: true,
+      fillColor: AppColors.surface,
+      contentPadding: EdgeInsets.symmetric(
+        horizontal: context.w(3.5),
+        vertical: context.h(1.8),
       ),
-      padding: const EdgeInsets.all(20),
+      border: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      enabledBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.border),
+      ),
+      focusedBorder: OutlineInputBorder(
+        borderRadius: BorderRadius.circular(14),
+        borderSide: const BorderSide(color: AppColors.primary, width: 1.6),
+      ),
+      labelStyle: const TextStyle(
+        fontSize: 13.5,
+        color: AppColors.textSecondary,
+      ),
+      floatingLabelStyle: const TextStyle(
+        fontSize: 13,
+        fontWeight: FontWeight.w600,
+        color: AppColors.primary,
+      ),
+    );
+  }
+
+  Widget _buildTimePicker() {
+    return TeacherSurfaceCard(
+      rail: false,
+      padding: EdgeInsets.fromLTRB(
+        context.w(4),
+        context.h(1.6),
+        context.w(4),
+        context.h(1.6),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              Icon(Icons.access_time, color: Theme.of(context).primaryColor, size: 24),
-              const SizedBox(width: 8),
-              Text(
-                'الوقت *',
+              const Icon(
+                Icons.access_time_rounded,
+                size: 18,
+                color: AppColors.primary,
+              ),
+              const SizedBox(width: 7),
+              const Text(
+                'الوقت',
                 style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey.shade800,
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
                 ),
+              ),
+              const Spacer(),
+              TeacherInfoChip(
+                icon: Icons.schedule_rounded,
+                label: _getFormattedTime(),
+                tone: TeacherTone.brand,
               ),
             ],
           ),
-          const SizedBox(height: 20),
-          SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: Row(
-              children: [
-                const SizedBox(width: 20), // مساحة من اليمين
-                // Hour Picker
-                _buildWheelPicker(
-                  value: _selectedHour,
-                  minValue: 1,
-                  maxValue: 12,
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedHour = value;
-                    });
-                  },
-                  label: 'ساعة',
-                ),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  child: Text(
-                    ':',
-                    style: TextStyle(
-                      fontSize: 32,
-                      fontWeight: FontWeight.bold,
-                      color: Theme.of(context).primaryColor,
-                    ),
+          SizedBox(height: context.h(1.6)),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              _buildWheelPicker(
+                value: _selectedHour,
+                minValue: 1,
+                maxValue: 12,
+                onChanged: (value) {
+                  setState(() {
+                    _selectedHour = value;
+                  });
+                },
+                label: 'ساعة',
+              ),
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6),
+                child: Text(
+                  ':',
+                  style: TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textDisabled,
+                    height: 1,
                   ),
                 ),
-                // Minute Picker
-                _buildWheelPicker(
-                  value: _selectedMinute,
-                  minValue: 0,
-                  maxValue: 59,
-                  onChanged: (value) {
-                    setState(() {
-                      _selectedMinute = value;
-                    });
-                  },
-                  label: 'دقيقة',
-                  showLeadingZero: true,
-                ),
-                const SizedBox(width: 12),
-                // Period Picker (AM/PM)
-                _buildPeriodPicker(),
-                const SizedBox(width: 20), // مساحة من اليسار
-              ],
-            ),
-          ),
-          const SizedBox(height: 20),
-          Center(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-              decoration: BoxDecoration(
-                color: Theme.of(context).primaryColor,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: Theme.of(context).primaryColor.withValues(alpha: 0.3),
-                    blurRadius: 8,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
               ),
-              child: Text(
-                _getFormattedTime(),
-                style: const TextStyle(
-                  fontSize: 24,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                  letterSpacing: 1,
-                ),
+              _buildWheelPicker(
+                value: _selectedMinute,
+                minValue: 0,
+                maxValue: 59,
+                onChanged: (value) {
+                  setState(() {
+                    _selectedMinute = value;
+                  });
+                },
+                label: 'دقيقة',
+                showLeadingZero: true,
               ),
-            ),
+              const SizedBox(width: 10),
+              _buildPeriodPicker(),
+            ],
           ),
         ],
       ),
     );
   }
-  
+
   Widget _buildWheelPicker({
     required int value,
     required int minValue,
@@ -406,23 +417,16 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
     return Column(
       children: [
         Container(
-          height: 140,
-          width: 70,
+          height: 112,
+          width: 62,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: Border.all(color: AppColors.border),
           ),
           child: ListWheelScrollView.useDelegate(
-            itemExtent: 45,
-            diameterRatio: 1.5,
+            itemExtent: 36,
+            diameterRatio: 1.6,
             physics: const FixedExtentScrollPhysics(),
             onSelectedItemChanged: (index) {
               onChanged(minValue + index);
@@ -434,18 +438,20 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
               builder: (context, index) {
                 final itemValue = minValue + index;
                 final isSelected = itemValue == value;
-                
+
                 return Center(
                   child: Text(
                     showLeadingZero && itemValue < 10
                         ? '0$itemValue'
                         : '$itemValue',
                     style: TextStyle(
-                      fontSize: isSelected ? 28 : 20,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                      fontSize: isSelected ? 22 : 16,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                       color: isSelected
-                          ? Theme.of(context).primaryColor
-                          : Colors.grey.shade500,
+                          ? AppColors.primary
+                          : AppColors.textDisabled,
+                      height: 1,
                     ),
                   ),
                 );
@@ -454,40 +460,33 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
             ),
           ),
         ),
-        const SizedBox(height: 8),
+        const SizedBox(height: 6),
         Text(
           label,
-          style: TextStyle(
-            fontSize: 14,
+          style: const TextStyle(
+            fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: Colors.grey.shade700,
+            color: AppColors.textSecondary,
           ),
         ),
       ],
     );
   }
-  
+
   Widget _buildPeriodPicker() {
     return Column(
       children: [
         Container(
-          height: 140,
-          width: 70,
+          height: 112,
+          width: 62,
           decoration: BoxDecoration(
-            color: Colors.white,
+            color: AppColors.surface,
             borderRadius: BorderRadius.circular(12),
-            border: Border.all(color: Colors.grey.shade300, width: 2),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.05),
-                blurRadius: 8,
-                offset: const Offset(0, 2),
-              ),
-            ],
+            border: Border.all(color: AppColors.border),
           ),
           child: ListWheelScrollView(
-            itemExtent: 70,
-            diameterRatio: 1.5,
+            itemExtent: 56,
+            diameterRatio: 1.6,
             physics: const FixedExtentScrollPhysics(),
             onSelectedItemChanged: (index) {
               setState(() {
@@ -503,30 +502,31 @@ class _CreateGroupScreenState extends State<CreateGroupScreen> {
                 child: Text(
                   period,
                   style: TextStyle(
-                    fontSize: isSelected ? 28 : 20,
-                    fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+                    fontSize: isSelected ? 22 : 16,
+                    fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
                     color: isSelected
-                        ? Theme.of(context).primaryColor
-                        : Colors.grey.shade500,
+                        ? AppColors.primary
+                        : AppColors.textDisabled,
+                    height: 1,
                   ),
                 ),
               );
             }).toList(),
           ),
         ),
-        const SizedBox(height: 8),
-        Text(
+        const SizedBox(height: 6),
+        const Text(
           'الفترة',
           style: TextStyle(
-            fontSize: 14,
+            fontSize: 11.5,
             fontWeight: FontWeight.w600,
-            color: Colors.grey.shade700,
+            color: AppColors.textSecondary,
           ),
         ),
       ],
     );
   }
-  
+
   String _getFormattedTime() {
     final hour = _selectedHour.toString();
     final minute = _selectedMinute < 10 ? '0$_selectedMinute' : _selectedMinute.toString();

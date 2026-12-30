@@ -1,6 +1,8 @@
 // ignore_for_file: avoid_print, sort_child_properties_last
 
 import 'package:flutter/material.dart';
+import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:intl/intl.dart';
@@ -41,42 +43,48 @@ class _TeacherNotificationsScreenState extends State<TeacherNotificationsScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        backgroundColor: const Color(0xFFec8345),
+        toolbarHeight: context.h(7.5),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: Text(
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
           'الإشعارات',
           style: TextStyle(
-            fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
           ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_ios_new, color: Colors.white, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
         ),
         bottom: TabBar(
           controller: _tabController,
-          indicatorColor: Colors.white,
-          indicatorWeight: 3,
-          labelColor: Colors.white,
-          unselectedLabelColor: Colors.white70,
+          indicatorColor: AppColors.primary,
+          indicatorWeight: 2.5,
+          indicatorSize: TabBarIndicatorSize.label,
+          labelColor: AppColors.primary,
+          unselectedLabelColor: AppColors.textSecondary,
           labelStyle: const TextStyle(
-            fontSize: 16,
-            fontWeight: FontWeight.bold,
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
           ),
           tabs: const [
-            Tab(
-              icon: Icon(Icons.inbox),
-              text: 'الواردة',
-            ),
-            Tab(
-              icon: Icon(Icons.send),
-              text: 'المُرسلة',
-            ),
+            Tab(text: 'الواردة'),
+            Tab(text: 'المُرسلة'),
           ],
         ),
       ),
@@ -98,8 +106,8 @@ class _TeacherNotificationsScreenState extends State<TeacherNotificationsScreen>
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _navigateToSendScreen(context),
-        backgroundColor: const Color(0xFFec8345),
-        icon: const Icon(Icons.add, color: Colors.white),
+        backgroundColor: AppColors.primary,
+        icon: const Icon(Icons.add_rounded, color: Colors.white),
         label: const Text(
           'إشعار جديد',
           style: TextStyle(
@@ -314,7 +322,7 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
           left: 16,
           child: FloatingActionButton(
             onPressed: _isLoading ? null : _refresh,
-            backgroundColor: _isLoading ? Colors.grey : const Color(0xFFec8345),
+            backgroundColor: _isLoading ? Colors.grey : AppColors.primary,
             child: _isLoading 
               ? const SizedBox(
                   width: 24,
@@ -364,27 +372,23 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
     }
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 16),
+      margin: const EdgeInsets.only(bottom: 10),
       decoration: BoxDecoration(
-        color: isRead ? Colors.white : Colors.blue.shade50,
-        borderRadius: BorderRadius.circular(20),
+        color: isRead
+            ? AppColors.surface
+            : AppColors.primary.withValues(alpha: 0.035),
+        borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: isRead ? Colors.grey.shade200 : Colors.blue.shade200,
-          width: isRead ? 1 : 2,
+          color: isRead
+              ? AppColors.border
+              : AppColors.primary.withValues(alpha: 0.22),
         ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.08),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
       ),
       child: InkWell(
         onTap: () => _handleNotificationTap(context, doc),
-        borderRadius: BorderRadius.circular(20),
+        borderRadius: BorderRadius.circular(14),
         child: Padding(
-          padding: const EdgeInsets.all(20),
+          padding: const EdgeInsets.all(15),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -392,17 +396,13 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
               Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        colors: [
-                          iconColor.withValues(alpha: 0.2),
-                          iconColor.withValues(alpha: 0.1),
-                        ],
-                      ),
+                      gradient: TeacherUi.tint(iconColor),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: Icon(icon, color: iconColor, size: 24),
+                    child: Icon(icon, color: iconColor, size: 20),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -433,7 +433,7 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
                       width: 10,
                       height: 10,
                       decoration: const BoxDecoration(
-                        color: Colors.blue,
+                        color: AppColors.primary,
                         shape: BoxShape.circle,
                       ),
                     ),
@@ -529,22 +529,23 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 80, color: Colors.grey[400]),
-          const SizedBox(height: 16),
+          Icon(icon, size: 56, color: AppColors.textDisabled),
+          const SizedBox(height: 14),
           Text(
             title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.35,
             ),
             textAlign: TextAlign.center,
           ),
@@ -744,7 +745,7 @@ class _SentNotificationsListState extends State<_SentNotificationsList>
           left: 16,
           child: FloatingActionButton(
             onPressed: _isLoading ? null : _refresh,
-            backgroundColor: _isLoading ? Colors.grey : const Color(0xFFec8345),
+            backgroundColor: _isLoading ? Colors.grey : AppColors.primary,
             child: _isLoading 
               ? const SizedBox(
                   width: 24,
@@ -865,22 +866,23 @@ class _SentNotificationsListState extends State<_SentNotificationsList>
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(icon, size: 80, color: Colors.grey[400]),
-          const SizedBox(height: 16),
+          Icon(icon, size: 56, color: AppColors.textDisabled),
+          const SizedBox(height: 14),
           Text(
             title,
-            style: TextStyle(
-              fontSize: 18,
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
+            style: const TextStyle(
+              fontSize: 16,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
             ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             subtitle,
-            style: TextStyle(
-              fontSize: 14,
-              color: Colors.grey[600],
+            style: const TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.35,
             ),
             textAlign: TextAlign.center,
           ),

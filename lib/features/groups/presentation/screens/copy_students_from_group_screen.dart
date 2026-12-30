@@ -48,113 +48,91 @@ class _CopyStudentsFromGroupScreenState
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFec8345),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
               'نسخ طلاب من مجموعة',
               style: TextStyle(
-                fontSize: 20,
-                fontWeight: FontWeight.bold,
-                color: Colors.white,
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
               ),
             ),
             Text(
               'إلى: ${widget.targetGroupName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 13,
-                color: Colors.white70,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
-          onPressed: () => Navigator.pop(context),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
         ),
-        actions: [
-          if (_selectedStudents.isNotEmpty)
-            Container(
-              margin: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.check_circle,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${_selectedStudents.length}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
       ),
       body: Column(
         children: [
           // Info Card
-          Container(
-            margin: const EdgeInsets.all(16),
-            padding: const EdgeInsets.all(16),
-            decoration: BoxDecoration(
-              gradient: LinearGradient(
-                colors: [
-                  Colors.blue[50]!,
-                  Colors.blue[100]!,
-                ],
-              ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(
-                color: Colors.blue.withValues(alpha: 0.3),
-                width: 2,
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: Colors.blue,
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Icon(
-                    Icons.info_outline,
-                    color: Colors.white,
-                    size: 24,
-                  ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 6),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: AppColors.primary.withValues(alpha: 0.12),
                 ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Text(
-                    'الطلاب المنسوخون سينتمون للمجموعتين معاً',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.blue[900],
-                      fontWeight: FontWeight.w600,
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 34,
+                    height: 34,
+                    decoration: BoxDecoration(
+                      gradient: TeacherUi.tint(AppColors.primary),
+                      borderRadius: BorderRadius.circular(11),
+                    ),
+                    child: const Icon(
+                      Icons.info_outline_rounded,
+                      color: AppColors.primary,
+                      size: 18,
                     ),
                   ),
-                ),
-              ],
+                  const SizedBox(width: 12),
+                  const Expanded(
+                    child: Text(
+                      'الطلاب المنسوخون سينتمون للمجموعتين معاً',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
           ),
 
@@ -169,7 +147,7 @@ class _CopyStudentsFromGroupScreenState
       floatingActionButton: _selectedStudents.isNotEmpty
           ? FloatingActionButton.extended(
               onPressed: _isLoading ? null : _copySelectedStudents,
-              backgroundColor: const Color(0xFFec8345),
+              backgroundColor: AppColors.primary,
               icon: _isLoading
                   ? const SizedBox(
                       width: 20,
@@ -405,38 +383,25 @@ class _CopyStudentsFromGroupScreenState
 
                 return Container(
                   margin: const EdgeInsets.symmetric(horizontal: 16),
-                  child: ElevatedButton.icon(
+                  child: TeacherButton(
+                    label: allSelected
+                        ? 'إلغاء تحديد الكل'
+                        : 'تحديد الكل (${students.length})',
+                    icon: allSelected
+                        ? Icons.check_box_outlined
+                        : Icons.check_box_rounded,
+                    style: allSelected
+                        ? TeacherButtonStyle.ghost
+                        : TeacherButtonStyle.tonal,
                     onPressed: () {
                       setState(() {
                         if (allSelected) {
-                          // Deselect all
                           _selectedStudents.clear();
                         } else {
-                          // Select all
                           _selectedStudents.addAll(allStudentIds);
                         }
                       });
                     },
-                    icon: Icon(
-                      allSelected ? Icons.check_box : Icons.check_box_outline_blank,
-                      size: 20,
-                    ),
-                    label: Text(allSelected ? 'إلغاء تحديد الكل' : 'تحديد الكل (${students.length})'),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: allSelected 
-                          ? Colors.orange[50] 
-                          : const Color(0xFFec8345).withValues(alpha: 0.1),
-                      foregroundColor: const Color(0xFFec8345),
-                      elevation: 0,
-                      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: BorderSide(
-                          color: const Color(0xFFec8345).withValues(alpha: 0.3),
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
                   ),
                 );
               },

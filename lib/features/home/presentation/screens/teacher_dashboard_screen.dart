@@ -35,6 +35,7 @@ import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
     show ShimmerGroupCard;
 import '../../../../shared/widgets/states/premium_empty_state.dart';
 import '../widgets/teacher/teacher_bottom_nav.dart';
+import '../widgets/teacher/teacher_more_page.dart';
 import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../groups/presentation/screens/archived_groups_screen.dart';
@@ -702,423 +703,69 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   }
 
   Widget _buildSettingsBody(UserModel user, SettingsCubit cubit) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        // Welcome Card
-        _buildWelcomeCard(user),
-        SizedBox(height: context.h(2.5)),
-
-        // Quick Actions
-        _buildQuickActionsSection(),
-        SizedBox(height: context.h(2.5)),
-
-        // Logout Button
-        _buildSettingsLogoutButton(cubit),
-        SizedBox(height: context.h(3)),
-      ],
+    return TeacherMorePage(
+      name: user.name,
+      onNotifications: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TeacherNotificationsScreen(
+              teacherId: widget.teacherId,
+              teacherName: widget.teacherName,
+            ),
+          ),
+        );
+      },
+      onLives: () => context.push('/teacher-lives'),
+      onVideos: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) =>
+                TeacherPlaylistsScreen(teacherId: widget.teacherId),
+          ),
+        );
+      },
+      onSubscriptions: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TeacherSubscriptionsScreen(
+              teacherId: widget.teacherId,
+              teacherName: widget.teacherName,
+            ),
+          ),
+        );
+      },
+      onHome: () => context.go('/home'),
+      onLogout: () => _showSettingsLogoutDialog(cubit),
     );
   }
 
-  Widget _buildWelcomeCard(UserModel user) {
-    final avatarSize = context.isMobile ? context.w(15) : context.w(12);
-
-    return Container(
-      padding: EdgeInsets.all(context.isMobile ? context.w(5) : context.w(4)),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            Colors.blue,
-            Colors.blue.withValues(alpha: 0.7),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(
-            context.isMobile ? context.w(4) : context.w(3)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.blue.withValues(alpha: 0.3),
-            blurRadius: context.isMobile ? 12 : 8,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Row(
-        children: [
-          Container(
-            width: avatarSize,
-            height: avatarSize,
-            decoration: const BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-            ),
-            child: Center(
-              child: Text(
-                user.name[0].toUpperCase(),
-                style: TextStyle(
-                  fontSize: context.isMobile ? context.f(6) : context.f(5),
-                  fontWeight: FontWeight.bold,
-                  color: Colors.blue,
-                ),
-              ),
-            ),
-          ),
-          SizedBox(width: context.isMobile ? context.w(4) : context.w(3)),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'مرحباً',
-                  style: TextStyle(
-                    fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                    color: Colors.white70,
-                  ),
-                ),
-                SizedBox(height: context.h(0.5)),
-                Text(
-                  user.name,
-                  style: TextStyle(
-                    fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
-                SizedBox(height: context.h(0.5)),
-                Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal:
-                        context.isMobile ? context.w(2.5) : context.w(2),
-                    vertical: context.h(0.5),
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(
-                        context.isMobile ? context.w(2) : context.w(1.5)),
-                  ),
-                  child: Text(
-                    'مدرس',
-                    style: TextStyle(
-                      fontSize:
-                          context.isMobile ? context.f(3) : context.f(2.5),
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
-              ],
-            ),
-          ),
-        ],
-      ),
+  void _showSettingsLogoutDialog(SettingsCubit cubit) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'تسجيل الخروج',
+      message: 'هل أنت متأكد من تسجيل الخروج؟',
+      confirmLabel: 'تسجيل الخروج',
+      icon: Icons.logout_rounded,
     );
-  }
+    if (!confirmed || !mounted) return;
 
-  Widget _buildQuickActionsSection() {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Padding(
-          padding: EdgeInsets.symmetric(horizontal: context.w(1)),
-          child: Text(
-            'الإجراءات السريعة',
-            style: TextStyle(
-              fontSize: context.isMobile ? context.f(4.5) : context.f(4),
-              fontWeight: FontWeight.bold,
-              color: Colors.black87,
-            ),
-          ),
-        ),
-        SizedBox(height: context.h(1.5)),
-        // Row 1
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                icon: Icons.notifications_active,
-                title: 'الإشعارات',
-                color: const Color(0xFFFF6B6B),
-                onTap: () {
-                  // Navigate to teacher notifications screen
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => TeacherNotificationsScreen(
-                        teacherId: widget.teacherId,
-                        teacherName: widget.teacherName,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-            SizedBox(width: context.w(3)),
-            Expanded(
-              child: _buildActionCard(
-                icon: Icons.video_call,
-                title: 'Lives',
-                color: const Color(0xFF9B59B6),
-                onTap: () {
-                  context.push('/teacher-lives');
-                },
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: context.h(1.5)),
-        // Row 2
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                icon: Icons.video_library,
-                title: 'الفيديوهات',
-                color: const Color(0xFF9b59b6),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) =>
-                          TeacherPlaylistsScreen(teacherId: widget.teacherId),
-                    ),
-                  );
-                },
-              ),
-            ),
-            SizedBox(width: context.w(3)),
-            Expanded(
-              child: _buildActionCard(
-                icon: Icons.subscriptions,
-                title: 'اشتراكات الفيديوهات',
-                color: const Color(0xFFf39c12),
-                onTap: () {
-                  Navigator.push(
-                    context,
-                    MaterialPageRoute(
-                      builder: (context) => TeacherSubscriptionsScreen(
-                        teacherId: widget.teacherId,
-                        teacherName: widget.teacherName,
-                      ),
-                    ),
-                  );
-                },
-              ),
-            ),
-          ],
-        ),
-        SizedBox(height: context.h(1.5)),
-        // Row 3
-        Row(
-          children: [
-            Expanded(
-              child: _buildActionCard(
-                icon: Icons.home,
-                title: 'الصفحة الرئيسية',
-                color: const Color(0xFF3498db),
-                onTap: () => context.go('/home'),
-              ),
-            ),
-            SizedBox(width: context.w(3)),
-            Expanded(child: SizedBox()), // Empty placeholder for alignment
-          ],
-        ),
-      ],
-    );
-  }
-
-  Widget _buildActionCard({
-    required IconData icon,
-    required String title,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    final iconSize = context.isMobile ? context.icon(8) : context.icon(6.5);
-
-    return InkWell(
-      onTap: onTap,
-      borderRadius:
-          BorderRadius.circular(context.isMobile ? context.w(4) : context.w(3)),
-      child: Container(
-        padding: EdgeInsets.all(context.isMobile ? context.w(5) : context.w(4)),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.1),
-          borderRadius: BorderRadius.circular(
-              context.isMobile ? context.w(4) : context.w(3)),
-          border: Border.all(
-            color: color.withValues(alpha: 0.3),
-            width: 1.5,
-          ),
-        ),
-        child: Column(
-          children: [
-            Container(
-              padding: EdgeInsets.all(
-                  context.isMobile ? context.w(3) : context.w(2.5)),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.2),
-                shape: BoxShape.circle,
-              ),
-              child: Icon(
-                icon,
-                size: iconSize,
-                color: color,
-              ),
-            ),
-            SizedBox(height: context.h(1.5)),
-            Text(
-              title,
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                fontWeight: FontWeight.bold,
-                color: color,
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsLogoutButton(SettingsCubit cubit) {
-    return ElevatedButton.icon(
-      onPressed: () => _showSettingsLogoutDialog(cubit),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.red[50],
-        foregroundColor: Colors.red[700],
-        minimumSize: Size(
-            double.infinity, context.isMobile ? context.h(7) : context.h(6)),
-        elevation: 0,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-              context.isMobile ? context.w(3) : context.w(2.5)),
-          side: BorderSide(color: Colors.red[300]!),
-        ),
-      ),
-      icon: Icon(Icons.logout,
-          size: context.isMobile ? context.icon(5) : context.icon(4.5)),
-      label: Text(
-        'تسجيل الخروج',
-        style: TextStyle(
-          fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-          fontWeight: FontWeight.bold,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsSectionTitle(String title) {
-    return Padding(
-      padding: EdgeInsets.only(left: context.w(1), bottom: context.h(1)),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-          fontWeight: FontWeight.bold,
-          color: Colors.grey[600],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildSettingsTile({
-    required IconData icon,
-    required String title,
-    String? subtitle,
-    VoidCallback? onTap,
-  }) {
-    return Card(
-      margin: EdgeInsets.only(bottom: context.h(1)),
-      elevation: 1,
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(
-              context.isMobile ? context.w(3) : context.w(2.5))),
-      child: ListTile(
-        onTap: onTap,
-        leading: Container(
-          padding:
-              EdgeInsets.all(context.isMobile ? context.w(2) : context.w(1.5)),
-          decoration: BoxDecoration(
-            color: Colors.blue.withValues(alpha: 0.1),
-            borderRadius: BorderRadius.circular(
-                context.isMobile ? context.w(2) : context.w(1.5)),
-          ),
-          child: Icon(
-            icon,
-            color: Colors.blue,
-            size: context.isMobile ? context.icon(6) : context.icon(5),
-          ),
-        ),
-        title: Text(
-          title,
-          style: TextStyle(
-            fontWeight: FontWeight.w600,
-            fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-          ),
-        ),
-        subtitle: subtitle != null
-            ? Text(
-                subtitle,
-                style: TextStyle(
-                  fontSize: context.isMobile ? context.f(3) : context.f(2.5),
-                  color: Colors.grey[600],
-                ),
-              )
-            : null,
-        trailing: Icon(
-          Icons.chevron_right,
-          color: Colors.grey[400],
-          size: context.isMobile ? context.icon(5) : context.icon(4.5),
-        ),
-      ),
-    );
-  }
-
-  void _showSettingsLogoutDialog(SettingsCubit cubit) {
     showDialog(
       context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('تسجيل الخروج'),
-        content: const Text('هل أنت متأكد من تسجيل الخروج؟'),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          TextButton(
-            onPressed: () async {
-              Navigator.pop(dialogContext);
-
-              // Show loading
-              showDialog(
-                context: context,
-                barrierDismissible: false,
-                builder: (ctx) => Center(
-                  child: CircularProgressIndicator(
-                    color: Colors.white,
-                  ),
-                ),
-              );
-
-              // Perform actual logout using AuthCubit
-              await _authCubit.signOut();
-
-              // Close loading
-              if (mounted) {
-                Navigator.pop(context);
-                // Navigate to login
-                context.go('/login');
-              }
-            },
-            style: TextButton.styleFrom(foregroundColor: Colors.red),
-            child: const Text('تسجيل الخروج'),
-          ),
-        ],
+      barrierDismissible: false,
+      builder: (ctx) => const Center(
+        child: CircularProgressIndicator(color: AppColors.primary),
       ),
     );
+
+    await _authCubit.signOut();
+
+    if (mounted) {
+      Navigator.pop(context);
+      context.go('/login');
+    }
   }
 
   void _showCreateGroupDialog(BuildContext context) async {
@@ -1158,34 +805,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     }
   }
 
-  void _showDeleteConfirmation(BuildContext context, GroupModel group) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف المجموعة'),
-        content: Text(
-          'هل أنت متأكد من حذف "${group.name}"?\n\n'
-          'لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _groupsCubit.deleteGroup(group.id);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+  void _showDeleteConfirmation(BuildContext context, GroupModel group) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف المجموعة',
+      message: 'متأكد إنك عايز تحذف "${group.name}"؟\n\nالخطوة دي ملهاش رجوع.',
+      confirmLabel: 'حذف',
+      icon: Icons.delete_outline_rounded,
     );
+    if (confirmed) {
+      _groupsCubit.deleteGroup(group.id);
+    }
   }
 
   void _handleArchiveToggle(BuildContext context, GroupModel group) {
@@ -1268,39 +898,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     });
   }
 
-  Future<bool?> _showExitConfirmationDialog(BuildContext context) {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text(
-          'تأكيد الخروج',
-          textAlign: TextAlign.right,
-        ),
-        content: const Text(
-          'هل تريد الخروج من التطبيق؟',
-          textAlign: TextAlign.right,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('خروج'),
-          ),
-        ],
-      ),
+  Future<bool?> _showExitConfirmationDialog(BuildContext context) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'تأكيد الخروج',
+      message: 'هل تريد الخروج من التطبيق؟',
+      confirmLabel: 'خروج',
+      icon: Icons.exit_to_app_rounded,
     );
+    return confirmed;
   }
 }
 
-/// Animated Slide Card Widget
-/// Cards slide in alternately from left and right with staggered delay
 class _AnimatedSlideCard extends StatefulWidget {
   final int index;
   final bool fromLeft;

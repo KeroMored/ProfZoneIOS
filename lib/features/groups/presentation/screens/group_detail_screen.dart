@@ -616,82 +616,53 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => TeacherSheetShell(
+        title: name,
+        subtitle: 'خيارات الطالب',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                name,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.edit, color: Colors.blue),
-              title: const Text('تعديل بيانات الطالب'),
+            TeacherSheetRow(
+              icon: Icons.edit_rounded,
+              title: 'تعديل بيانات الطالب',
+              tone: TeacherTone.brand,
               onTap: () {
                 Navigator.pop(context);
                 _editStudent(studentId, linkId);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.archive, color: Colors.orange),
-              title: const Text(
-                'أرشفة الطالب',
-                style: TextStyle(color: Colors.orange),
-              ),
+            TeacherSheetRow(
+              icon: Icons.archive_rounded,
+              title: 'أرشفة الطالب',
+              subtitle: 'يتخفي من القوائم ويمكن استرجاعه',
+              tone: TeacherTone.warm,
               onTap: () {
                 Navigator.pop(context);
                 _confirmArchiveStudent(context, name, studentId);
               },
             ),
-            ListTile(
-              leading:
-                  const Icon(Icons.remove_circle_outline, color: Colors.red),
-              title: const Text(
-                'حذف الطالب من المجموعة',
-                style: TextStyle(color: Colors.red),
-              ),
+            TeacherSheetRow(
+              icon: Icons.remove_circle_outline_rounded,
+              title: 'حذف الطالب من المجموعة',
+              subtitle: 'يفضل موجود في قائمة طلابك',
+              tone: TeacherTone.danger,
               onTap: () {
                 Navigator.pop(context);
                 _confirmRemoveStudent(context, name, linkId);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.person_remove, color: Colors.orange),
-              title: const Text(
-                'حذف من طلابي',
-                style: TextStyle(
-                    color: Colors.orange, fontWeight: FontWeight.bold),
-              ),
-              subtitle: const Text(
-                'سيبقى موجود عند المدرسين الآخرين',
-                style: TextStyle(fontSize: 11),
-              ),
+            TeacherSheetRow(
+              icon: Icons.person_remove_rounded,
+              title: 'حذف من طلابي',
+              subtitle: 'سيبقى موجود عند المدرسين الآخرين',
+              tone: TeacherTone.danger,
               onTap: () {
                 Navigator.pop(context);
                 _confirmDeleteStudent(context, name, studentId, linkId);
               },
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -749,97 +720,51 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   }
 
   void _confirmRemoveStudent(
-      BuildContext context, String studentName, String linkId) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('حذف الطالب من المجموعة'),
-        content: Text(
+      BuildContext context, String studentName, String linkId) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف الطالب من المجموعة',
+      message:
           'هل تريد حذف "$studentName" من المجموعة؟\n\nسيتم فقط إزالته من هذه المجموعة.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _removeStudentFromGroup(linkId);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+      confirmLabel: 'حذف',
+      icon: Icons.remove_circle_outline_rounded,
     );
+    if (confirmed) {
+      _removeStudentFromGroup(linkId);
+    }
   }
 
   void _confirmArchiveStudent(
-      BuildContext context, String studentName, String studentId) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('أرشفة الطالب'),
-        content: Text(
+      BuildContext context, String studentName, String studentId) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'أرشفة الطالب',
+      message:
           'هل تريد أرشفة "$studentName"؟\n\nسيتم إخفاؤه من القوائم ويمكن استرجاعه لاحقاً.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _archiveStudent(studentId);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('أرشفة'),
-          ),
-        ],
-      ),
+      confirmLabel: 'أرشفة',
+      icon: Icons.archive_rounded,
+      tone: TeacherTone.warm,
     );
+    if (confirmed) {
+      _archiveStudent(studentId);
+    }
   }
 
   void _confirmDeleteStudent(BuildContext context, String studentName,
-      String studentId, String linkId) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('⚠️ حذف من طلابك'),
-        content: Text(
+      String studentId, String linkId) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف من طلابك',
+      message:
           'هل تريد حذف "$studentName" من قائمة طلابك؟\n\n'
-          '📌 ملحوظة:\n'
-          '• سيتم حذف الطالب من قائمة طلابك فقط\n'
-          '• سيبقى الطالب موجود عند المدرسين الآخرين\n'
-          '• يمكنك إضافته مرة أخرى لاحقاً',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _deleteStudentPermanently(studentId, linkId);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.orange[700],
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف نهائياً'),
-          ),
-        ],
-      ),
+          'سيتم حذف الطالب من قائمة طلابك فقط، '
+          'وسيبقى موجود عند المدرسين الآخرين، ويمكنك إضافته مرة أخرى لاحقاً.',
+      confirmLabel: 'حذف نهائياً',
+      icon: Icons.person_remove_rounded,
     );
+    if (confirmed) {
+      _deleteStudentPermanently(studentId, linkId);
+    }
   }
 
   Future<void> _archiveStudent(String studentId) async {
@@ -1142,48 +1067,28 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
   void _showSessionOptions(
       BuildContext context, String sessionId, DateTime sessionDate) {
+    final date =
+        '${sessionDate.day}/${sessionDate.month}/${sessionDate.year}';
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => TeacherSheetShell(
+        title: 'حصة $date',
+        subtitle: 'خيارات الحصة',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'حصة ${sessionDate.day}/${sessionDate.month}/${sessionDate.year}',
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.delete_forever, color: Colors.red),
-              title: const Text(
-                'حذف الحصة',
-                style: TextStyle(color: Colors.red),
-              ),
+            TeacherSheetRow(
+              icon: Icons.delete_outline_rounded,
+              title: 'حذف الحصة',
+              subtitle: 'سيتم حذف سجل الحضور الخاص بها',
+              tone: TeacherTone.danger,
               onTap: () {
                 Navigator.pop(context);
                 _confirmDeleteSession(context, sessionId, sessionDate);
               },
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -1191,34 +1096,19 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   }
 
   void _confirmDeleteSession(
-      BuildContext context, String sessionId, DateTime sessionDate) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('حذف الحصة'),
-        content: Text(
+      BuildContext context, String sessionId, DateTime sessionDate) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف الحصة',
+      message:
           'هل تريد حذف حصة ${sessionDate.day}/${sessionDate.month}/${sessionDate.year}؟\n\n'
           'سيتم حذف سجل الحضور الخاص بها.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _deleteSession(sessionId);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+      confirmLabel: 'حذف',
+      icon: Icons.delete_outline_rounded,
     );
+    if (confirmed) {
+      _deleteSession(sessionId);
+    }
   }
 
   Future<void> _deleteSession(String sessionId) async {
@@ -1284,69 +1174,34 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   void _showDownloadOptions() {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => TeacherSheetShell(
+        title: 'تحميل بيانات المجموعة',
+        subtitle: 'اختر الصيغة',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            const Padding(
-              padding: EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                'اختر نوع التحميل',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.green.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.table_chart, color: Colors.green),
-              ),
-              title: const Text('تحميل بيانات Excel'),
-              subtitle: const Text(
-                  'ملف Excel يحتوي على بيانات الطلاب وإحصائيات الحضور'),
+            TeacherSheetRow(
+              icon: Icons.table_chart_rounded,
+              title: 'تحميل بيانات Excel',
+              subtitle: 'بيانات الطلاب وإحصائيات الحضور',
+              tone: TeacherTone.accent,
               onTap: () {
                 Navigator.pop(context);
                 _exportGroupStudentsToExcel();
               },
             ),
-            const Divider(height: 1),
-            ListTile(
-              leading: Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: Colors.red.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: const Icon(Icons.picture_as_pdf, color: Colors.red),
-              ),
-              title: const Text('تحميل QR Codes - PDF'),
-              subtitle: const Text('ملف PDF يحتوي على QR code لكل طالب'),
+            TeacherSheetRow(
+              icon: Icons.picture_as_pdf_rounded,
+              title: 'تحميل QR Codes - PDF',
+              subtitle: 'ملف PDF فيه QR code لكل طالب',
+              tone: TeacherTone.brand,
               onTap: () {
                 Navigator.pop(context);
                 _exportStudentQRCodesPDF();
               },
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),

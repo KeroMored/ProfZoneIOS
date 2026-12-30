@@ -4,7 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../../../core/di/injection.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart';
-import '../../../../shared/widgets/states/premium_empty_state.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../data/models/group_model.dart';
 import '../cubit/groups_cubit.dart';
 import '../cubit/groups_state.dart';
@@ -74,12 +75,18 @@ class _ArchivedGroupsScreenState extends State<ArchivedGroupsScreen> {
             }
 
             if (state is GroupsError) {
-              return PremiumEmptyState(
-                icon: Icons.refresh,
+              return TeacherEmptyState(
+                icon: Icons.wifi_off_rounded,
                 title: 'تعذر تحميل المجموعات',
                 subtitle: state.message,
-                actionLabel: 'إعادة المحاولة',
-                onAction: _loadArchivedGroups,
+                tone: TeacherTone.danger,
+                action: TeacherButton(
+                  label: 'إعادة المحاولة',
+                  icon: Icons.refresh_rounded,
+                  style: TeacherButtonStyle.tonal,
+                  expanded: false,
+                  onPressed: _loadArchivedGroups,
+                ),
               );
             }
 
@@ -87,10 +94,11 @@ class _ArchivedGroupsScreenState extends State<ArchivedGroupsScreen> {
               final archivedGroups = state.groups;
 
               if (archivedGroups.isEmpty) {
-                return const PremiumEmptyState(
+                return const TeacherEmptyState(
                   icon: Icons.archive_outlined,
                   title: 'لا توجد مجموعات مؤرشفة',
                   subtitle: 'جميع مجموعاتك نشطة حالياً',
+                  tone: TeacherTone.neutral,
                 );
               }
 
@@ -138,34 +146,17 @@ class _ArchivedGroupsScreenState extends State<ArchivedGroupsScreen> {
     );
   }
 
-  void _showDeleteConfirmation(BuildContext context, GroupModel group) {
-    showDialog(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('حذف المجموعة'),
-        content: Text(
-          'هل أنت متأكد من حذف "${group.name}"؟\n\n'
-          'لا يمكن التراجع عن هذا الإجراء.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(dialogContext);
-              _groupsCubit.deleteGroup(group.id);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف'),
-          ),
-        ],
-      ),
+  void _showDeleteConfirmation(BuildContext context, GroupModel group) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف المجموعة',
+      message: 'متأكد إنك عايز تحذف "${group.name}"؟\n\nالخطوة دي ملهاش رجوع.',
+      confirmLabel: 'حذف',
+      icon: Icons.delete_outline_rounded,
     );
+    if (confirmed) {
+      _groupsCubit.deleteGroup(group.id);
+    }
   }
 
   void _handleUnarchive(BuildContext context, GroupModel group) {

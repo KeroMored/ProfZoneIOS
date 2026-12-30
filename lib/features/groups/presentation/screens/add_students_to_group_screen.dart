@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 import '../../../students/presentation/screens/add_single_student_screen.dart';
 import '../../../students/presentation/screens/import_excel_students_screen.dart';
@@ -21,199 +24,140 @@ class AddStudentsToGroupScreen extends StatelessWidget {
   });
 
   @override
+  @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('إضافة طلاب'),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'إضافة طلاب',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(24),
+        padding: EdgeInsets.fromLTRB(
+          context.w(4.5),
+          context.h(2),
+          context.w(4.5),
+          context.h(2),
+        ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            // Header
-            Row(
-              children: [
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(16),
-                  ),
-                  child: Icon(
-                    Icons.group_add,
-                    color: Theme.of(context).primaryColor,
-                    size: 36,
-                  ),
-                ),
-                const SizedBox(width: 16),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      const Text(
-                        'إضافة طلاب للمجموعة',
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 4),
-                      Text(
-                        groupName,
-                        style: TextStyle(
-                          fontSize: 15,
-                          color: Colors.grey[600],
-                        ),
-                        maxLines: 2,
-                        overflow: TextOverflow.ellipsis,
-                      ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            
-            const SizedBox(height: 12),
-            Text(
-              'اختر طريقة إضافة الطلاب للمجموعة',
-              style: TextStyle(
-                fontSize: 15,
-                color: Colors.grey[600],
-              ),
-              textAlign: TextAlign.center,
-            ),
-            
-            const SizedBox(height: 32),
-            
-            // Option 0: Select from the teacher's own students (multi-select)
-            _buildOptionCard(
-              context: context,
-              icon: Icons.checklist_rounded,
-              title: 'اختر من طلابك',
-              subtitle: 'حدد عدة طلاب وأضفهم مرة واحدة',
-              color: Colors.teal,
-              onTap: () => _navigateToSelectExisting(context),
-            ),
-
-            const SizedBox(height: 16),
-
-            // Option 1: Add Single Student
-            _buildOptionCard(
-              context: context,
-              icon: Icons.person_add_alt_1,
-              title: 'إضافة طالب واحد',
-              subtitle: 'أدخل بيانات طالب جديد وأضفه للمجموعة',
-              color: Colors.blue,
-              onTap: () => _navigateToAddSingle(context),
-            ),
-            
-            const SizedBox(height: 16),
-            
-            // Option 2: Import Excel
-            _buildOptionCard(
-              context: context,
-              icon: Icons.upload_file,
-              title: 'استيراد من Excel',
-              subtitle: 'رفع ملف Excel يحتوي على عدة طلاب',
-              color: Colors.green,
-              onTap: () => _navigateToImportExcel(context),
-            ),
-            
-            const SizedBox(height: 16),
-            
-            // Option 3: Transfer from Another Group
-            _buildOptionCard(
-              context: context,
-              icon: Icons.swap_horiz,
-              title: 'نقل من مجموعة أخرى',
-              subtitle: 'ابحث عن طالب أو امسح QR للنقل',
-              color: Colors.purple,
-              onTap: () => _navigateToTransferStudent(context),
-            ),
-            
-            const SizedBox(height: 16),
-            
-            // Option 4: Copy Students from Another Group
-            _buildOptionCard(
-              context: context,
-              icon: Icons.copy_all_rounded,
-              title: 'نسخ طلاب مجموعة أخرى',
-              subtitle: 'إضافة الطلاب لهذه المجموعة مع بقائهم في مجموعتهم',
-              color: Colors.orange,
-              onTap: () => _navigateToCopyFromGroup(context),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOptionCard({
-    required BuildContext context,
-    required IconData icon,
-    required String title,
-    required String subtitle,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
-    return InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          color: color.withValues(alpha: 0.05),
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-            color: color.withValues(alpha: 0.2),
-            width: 2,
-          ),
-        ),
-        child: Row(
-          children: [
-            Container(
+            TeacherSurfaceCard(
+              rail: false,
               padding: const EdgeInsets.all(16),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: Icon(
-                icon,
-                color: color,
-                size: 32,
-              ),
-            ),
-            const SizedBox(width: 16),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Row(
                 children: [
-                  Text(
-                    title,
-                    style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.grey[900],
+                  Container(
+                    width: 44,
+                    height: 44,
+                    decoration: BoxDecoration(
+                      gradient: TeacherUi.tint(AppColors.primary),
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(
+                        color: AppColors.primary.withValues(alpha: 0.16),
+                      ),
+                    ),
+                    child: const Icon(
+                      Icons.group_add_rounded,
+                      color: AppColors.primary,
+                      size: 22,
                     ),
                   ),
-                  const SizedBox(height: 4),
-                  Text(
-                    subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey[600],
+                  SizedBox(width: context.w(3.2)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Text(
+                          'إضافة طلاب للمجموعة',
+                          style: TextStyle(
+                            fontSize: 15.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                            height: 1.25,
+                          ),
+                        ),
+                        const SizedBox(height: 3),
+                        Text(
+                          groupName,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: AppColors.textSecondary,
+                            height: 1.3,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ],
               ),
             ),
-            Icon(
-              Icons.arrow_forward_ios,
-              size: 18,
-              color: Colors.grey[400],
+            SizedBox(height: context.h(2)),
+            const TeacherSectionLabel('اختر طريقة الإضافة'),
+            TeacherOptionTile(
+              icon: Icons.checklist_rounded,
+              title: 'اختر من طلابك',
+              subtitle: 'حدد عدة طلاب وأضفهم مرة واحدة',
+              tone: TeacherTone.accent,
+              onTap: () => _navigateToSelectExisting(context),
+            ),
+            SizedBox(height: context.h(1.2)),
+            TeacherOptionTile(
+              icon: Icons.person_add_alt_1_rounded,
+              title: 'إضافة طالب واحد',
+              subtitle: 'أدخل بيانات طالب جديد وأضفه للمجموعة',
+              tone: TeacherTone.brand,
+              onTap: () => _navigateToAddSingle(context),
+            ),
+            SizedBox(height: context.h(1.2)),
+            TeacherOptionTile(
+              icon: Icons.upload_file_rounded,
+              title: 'استيراد من Excel',
+              subtitle: 'رفع ملف Excel يحتوي على عدة طلاب',
+              tone: TeacherTone.neutral,
+              onTap: () => _navigateToImportExcel(context),
+            ),
+            SizedBox(height: context.h(1.2)),
+            TeacherOptionTile(
+              icon: Icons.swap_horiz_rounded,
+              title: 'نقل من مجموعة أخرى',
+              subtitle: 'ابحث عن طالب أو امسح QR للنقل',
+              tone: TeacherTone.brand,
+              onTap: () => _navigateToTransferStudent(context),
+            ),
+            SizedBox(height: context.h(1.2)),
+            TeacherOptionTile(
+              icon: Icons.copy_all_rounded,
+              title: 'نسخ طلاب مجموعة أخرى',
+              subtitle: 'إضافة الطلاب لهذه المجموعة مع بقائهم في مجموعتهم',
+              tone: TeacherTone.warm,
+              onTap: () => _navigateToCopyFromGroup(context),
             ),
           ],
         ),

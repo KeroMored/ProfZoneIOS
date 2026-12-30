@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../data/models/notification_model.dart';
 
@@ -33,22 +36,32 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: const Color(0xFFec8345),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: const Text(
-          'إرسال إشعار جديد',
+          'إشعار جديد',
           style: TextStyle(
-            fontSize: 20,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
           ),
         ),
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new,
-              color: Colors.white, size: 20),
-          onPressed: () => Navigator.pop(context),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
         ),
       ),
       body: Form(
@@ -58,42 +71,38 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
           children: [
             // Info Card
             Container(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
               decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  colors: [
-                    Colors.blue[50]!,
-                    Colors.blue[100]!,
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(16),
+                color: AppColors.primary.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
-                  color: Colors.blue.withValues(alpha: 0.3),
-                  width: 2,
+                  color: AppColors.primary.withValues(alpha: 0.12),
                 ),
               ),
               child: Row(
                 children: [
                   Container(
-                    padding: const EdgeInsets.all(12),
+                    width: 34,
+                    height: 34,
                     decoration: BoxDecoration(
-                      color: Colors.blue,
-                      borderRadius: BorderRadius.circular(12),
+                      gradient: TeacherUi.tint(AppColors.primary),
+                      borderRadius: BorderRadius.circular(11),
                     ),
                     child: const Icon(
-                      Icons.info_outline,
-                      color: Colors.white,
-                      size: 24,
+                      Icons.info_outline_rounded,
+                      color: AppColors.primary,
+                      size: 18,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Text(
                       'سيتم إرسال الإشعار باسمك: "${widget.teacherName}"',
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.blue[900],
-                        fontWeight: FontWeight.w600,
+                      style: const TextStyle(
+                        fontSize: 12.5,
+                        color: AppColors.textSecondary,
+                        fontWeight: FontWeight.w500,
+                        height: 1.35,
                       ),
                     ),
                   ),
@@ -104,14 +113,7 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             const SizedBox(height: 24),
 
             // Target Type Selection
-            const Text(
-              'إرسال إلى',
-              style: TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.bold,
-                color: Color(0xFF1F2937),
-              ),
-            ),
+            const TeacherSectionLabel('إرسال إلى'),
             const SizedBox(height: 12),
 
             _buildTargetOption(
@@ -183,53 +185,11 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
             const SizedBox(height: 32),
 
             // Send Button
-            ElevatedButton(
+            TeacherButton(
+              label: _isSending ? 'جاري الإرسال...' : 'إرسال الإشعار',
+              icon: Icons.send_rounded,
+              loading: _isSending,
               onPressed: _isSending ? null : _sendNotification,
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFFec8345),
-                foregroundColor: Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                elevation: 4,
-              ),
-              child: _isSending
-                  ? const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        SizedBox(
-                          width: 20,
-                          height: 20,
-                          child: CircularProgressIndicator(
-                            color: Colors.white,
-                            strokeWidth: 2,
-                          ),
-                        ),
-                        SizedBox(width: 12),
-                        Text(
-                          'جاري الإرسال...',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    )
-                  : const Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.send, size: 24),
-                        SizedBox(width: 12),
-                        Text(
-                          'إرسال الإشعار',
-                          style: TextStyle(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
             ),
           ],
         ),
@@ -245,18 +205,23 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
     required Color color,
   }) {
     final isSelected = _targetType == value;
+    final selectionColor = AppColors.primary;
 
     return InkWell(
       onTap: () => setState(() => _targetType = value),
-      borderRadius: BorderRadius.circular(16),
+      borderRadius: BorderRadius.circular(14),
       child: Container(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: isSelected ? color.withValues(alpha: 0.1) : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected
+              ? AppColors.primary.withValues(alpha: 0.04)
+              : AppColors.surface,
+          borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: isSelected ? color : Colors.grey[300]!,
-            width: isSelected ? 2 : 1,
+            color: isSelected
+                ? AppColors.primary.withValues(alpha: 0.45)
+                : AppColors.border,
+            width: isSelected ? 1.4 : 1,
           ),
         ),
         child: Row(
@@ -268,16 +233,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
                 border: Border.all(
-                  color: isSelected ? color : Colors.grey[400]!,
-                  width: 2,
+                  color: isSelected ? selectionColor : AppColors.border,
+                  width: 1.6,
                 ),
-                color: isSelected ? color : Colors.transparent,
+                color: isSelected ? selectionColor : Colors.transparent,
               ),
               child: isSelected
                   ? const Icon(
-                      Icons.check,
+                      Icons.check_rounded,
                       color: Colors.white,
-                      size: 16,
+                      size: 15,
                     )
                   : null,
             ),
@@ -285,15 +250,16 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
 
             // Icon
             Container(
-              padding: const EdgeInsets.all(10),
+              width: 38,
+              height: 38,
               decoration: BoxDecoration(
-                color: color.withValues(alpha: 0.2),
+                gradient: TeacherUi.tint(color),
                 borderRadius: BorderRadius.circular(12),
               ),
               child: Icon(
                 icon,
                 color: color,
-                size: 24,
+                size: 19,
               ),
             ),
             const SizedBox(width: 12),
@@ -306,17 +272,18 @@ class _SendNotificationScreenState extends State<SendNotificationScreen> {
                   Text(
                     title,
                     style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: isSelected ? color : const Color(0xFF1F2937),
+                      fontSize: 14.5,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 4),
                   Text(
                     subtitle,
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: Colors.grey[600],
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
                     ),
                   ),
                 ],

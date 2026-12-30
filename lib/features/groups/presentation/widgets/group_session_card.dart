@@ -6,7 +6,9 @@ import '../../../../shared/widgets/teacher/teacher_ui.dart';
 
 /// One lesson (session) row inside a group: the date as the primary line, the
 /// attendance percentage as a status pill, the time and the attendance count as
-/// chips. Same card language as the rest of the teacher area.
+/// chips. Same card language as the rest of the teacher area. There is no
+/// cancelled state: a lesson is shown with its own data, and a lesson with no
+/// attendance simply shows zero.
 class GroupSessionCard extends StatelessWidget {
   final DateTime sessionDate;
   final int attendanceCount;
@@ -25,8 +27,8 @@ class GroupSessionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final attendanceRate =
-        totalStudents > 0 ? (attendanceCount / totalStudents * 100) : 0.0;
+    final hasRate = totalStudents > 0;
+    final attendanceRate = hasRate ? (attendanceCount / totalStudents * 100) : 0.0;
 
     final rateTone = attendanceRate >= 80
         ? TeacherTone.accent
@@ -58,12 +60,14 @@ class GroupSessionCard extends StatelessWidget {
                     ),
                   ),
                 ),
-                const SizedBox(width: 8),
-                TeacherStatusPill(
-                  label: '${attendanceRate.toStringAsFixed(0)}%',
-                  tone: rateTone,
-                  icon: Icons.insights_rounded,
-                ),
+                if (hasRate) ...[
+                  const SizedBox(width: 8),
+                  TeacherStatusPill(
+                    label: '${attendanceRate.toStringAsFixed(0)}%',
+                    tone: rateTone,
+                    icon: Icons.insights_rounded,
+                  ),
+                ],
               ],
             ),
             const SizedBox(height: 10),

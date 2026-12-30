@@ -87,25 +87,47 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
+      backgroundColor: AppColors.background,
       appBar: AppBar(
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
         title: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
             const Text(
-              'إضافة/نقل طالب',
-              style: TextStyle(fontSize: 18),
+              'إضافة / نقل طالب',
+              style: TextStyle(
+                fontSize: 17,
+                fontWeight: FontWeight.w700,
+                color: AppColors.textPrimary,
+              ),
             ),
             Text(
               'إلى: ${widget.targetGroupName}',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.normal,
+                fontSize: 12.5,
+                fontWeight: FontWeight.w500,
+                color: AppColors.textSecondary,
               ),
             ),
           ],
         ),
-        elevation: 0,
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
       ),
       body: Column(
         children: [
@@ -206,153 +228,91 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       child: Column(
         children: [
           // Student Card
-          Card(
-            elevation: 4,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(16),
-            ),
-            child: Padding(
-              padding: const EdgeInsets.all(24),
-              child: Column(
-                children: [
-                  // Avatar
-                  CircleAvatar(
-                    radius: 50,
-                    backgroundColor:
-                        Theme.of(context).primaryColor.withValues(alpha: 0.1),
-                    child: Icon(
-                      Icons.person,
-                      size: 50,
-                      color: Theme.of(context).primaryColor,
+          TeacherSurfaceCard(
+            rail: false,
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              children: [
+                Row(
+                  children: [
+                    Container(
+                      width: 46,
+                      height: 46,
+                      decoration: BoxDecoration(
+                        gradient: TeacherUi.tint(AppColors.primary),
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(
+                          color: AppColors.primary.withValues(alpha: 0.16),
+                        ),
+                      ),
+                      child: const Icon(
+                        Icons.person_rounded,
+                        size: 22,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  
-                  const SizedBox(height: 20),
-                  
-                  // Name
-                  Text(
-                    studentName,
-                    style: const TextStyle(
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold,
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                  
-                  const SizedBox(height: 8),
-                  
-                  // Phone
-                  if (phone.isNotEmpty)
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Icon(Icons.phone, size: 16, color: Colors.grey[600]),
-                        const SizedBox(width: 4),
-                        Text(
-                          phone,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            studentName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 16.5,
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.textPrimary,
+                              height: 1.25,
+                            ),
                           ),
-                        ),
-                      ],
-                    ),
-                  
-                  const SizedBox(height: 24),
-                  
-                  const Divider(),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Current Group Info
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.orange[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.orange[200]!),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.info_outline,
-                          color: Colors.orange[700],
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'المجموعة الحالية',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.orange[700],
-                                  fontWeight: FontWeight.bold,
-                                ),
+                          if (phone.isNotEmpty) ...[
+                            const SizedBox(height: 3),
+                            Text(
+                              phone,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: AppColors.textSecondary,
+                                letterSpacing: 0.3,
                               ),
-                              const SizedBox(height: 4),
-                              Text(
-                                currentGroup,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.orange[900],
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                            ),
+                          ],
+                        ],
+                      ),
                     ),
-                  ),
-                  
-                  const SizedBox(height: 16),
-                  
-                  // Target Group Info
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.green[50],
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(color: Colors.green[200]!),
+                  ],
+                ),
+                const SizedBox(height: 14),
+                Container(height: 1, color: AppColors.divider),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _buildInfoBlock(
+                        'المجموعة الحالية',
+                        currentGroup,
+                        TeacherTone.warm,
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Icon(
-                          Icons.arrow_forward,
-                          color: Colors.green[700],
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                'النقل إلى',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.green[700],
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                              const SizedBox(height: 4),
-                              Text(
-                                widget.targetGroupName,
-                                style: TextStyle(
-                                  fontSize: 16,
-                                  color: Colors.green[900],
-                                  fontWeight: FontWeight.bold,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
+                    const SizedBox(width: 8),
+                    const Icon(
+                      Icons.arrow_back_rounded,
+                      size: 16,
+                      color: AppColors.textDisabled,
                     ),
-                  ),
-                ],
-              ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: _buildInfoBlock(
+                        'النقل إلى',
+                        widget.targetGroupName,
+                        TeacherTone.accent,
+                      ),
+                    ),
+                  ],
+                ),
+              ],
             ),
           ),
           
@@ -424,35 +384,11 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
   Widget _buildSearchResults() {
     // Show initial state if no search has been performed
     if (!_hasSearched) {
-      return Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.search,
-              size: 80,
-              color: Colors.grey[400],
-            ),
-            const SizedBox(height: 16),
-            Text(
-              'ابحث عن طالب أو امسح QR',
-              style: TextStyle(
-                fontSize: 18,
-                color: Colors.grey[600],
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            const SizedBox(height: 8),
-            Text(
-              'اكتب اسم الطالب واضغط بحث\nأو اضغط على أيقونة QR لمسح الكود',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[500],
-              ),
-              textAlign: TextAlign.center,
-            ),
-          ],
-        ),
+      return const TeacherEmptyState(
+        icon: Icons.search_rounded,
+        title: 'ابحث عن طالب أو امسح QR',
+        subtitle: 'اكتب اسم الطالب واضغط بحث،\nأو اضغط على أيقونة QR لمسح الكود',
+        tone: TeacherTone.neutral,
       );
     }
 
@@ -700,6 +636,45 @@ class _TransferStudentScreenState extends State<TransferStudentScreen> {
       _scannedStudent = null;
       _searchController.clear();
     });
+  }
+
+  Widget _buildInfoBlock(String label, String value, TeacherTone tone) {
+    final color = tone.color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 9),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: color.withValues(alpha: 0.14)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 10.5,
+              fontWeight: FontWeight.w600,
+              color: color.withValues(alpha: 0.85),
+              height: 1.2,
+            ),
+          ),
+          const SizedBox(height: 3),
+          Text(
+            value,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: const TextStyle(
+              fontSize: 13,
+              fontWeight: FontWeight.w700,
+              color: AppColors.textPrimary,
+              height: 1.25,
+            ),
+          ),
+        ],
+      ),
+    );
   }
 
   Widget _buildModeOption(TransferMode mode) {

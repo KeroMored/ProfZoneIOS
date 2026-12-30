@@ -567,3 +567,108 @@ class TeacherSurfaceCard extends StatelessWidget {
     );
   }
 }
+
+/// Section label above a group of cards, e.g. "أدواتك".
+class TeacherSectionLabel extends StatelessWidget {
+  final String text;
+
+  const TeacherSectionLabel(this.text, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.only(right: 4, bottom: context.h(1)),
+      child: Text(
+        text,
+        style: const TextStyle(
+          fontSize: 12.5,
+          fontWeight: FontWeight.w700,
+          color: AppColors.textSecondary,
+          letterSpacing: 0.2,
+        ),
+      ),
+    );
+  }
+}
+
+/// Wide one-per-row navigation card: tinted icon badge, title and subtitle,
+/// chevron. Used on the teacher "المزيد" page.
+class TeacherNavCard extends StatelessWidget {
+  final IconData icon;
+  final String title;
+  final String subtitle;
+  final TeacherTone tone;
+  final VoidCallback? onTap;
+
+  const TeacherNavCard({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.subtitle,
+    this.tone = TeacherTone.brand,
+    this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tone.color;
+    final radius = BorderRadius.circular(14);
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(1.1)),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Ink(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: radius,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Padding(
+              padding: EdgeInsets.fromLTRB(context.w(3.6), context.h(1.5), context.w(3.4), context.h(1.5)),
+              child: Row(
+                children: [
+                  Container(
+                    width: 42,
+                    height: 42,
+                    decoration: BoxDecoration(
+                      gradient: TeacherUi.tint(color),
+                      borderRadius: BorderRadius.circular(13),
+                    ),
+                    child: Icon(icon, size: 21, color: color),
+                  ),
+                  SizedBox(width: context.w(3.2)),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(title, style: TeacherUi.optionTitle),
+                        const SizedBox(height: 2),
+                        Text(
+                          subtitle,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: TeacherUi.optionSubtitle,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 6),
+                  const Icon(
+                    Icons.arrow_forward_ios_rounded,
+                    size: 13,
+                    color: AppColors.textDisabled,
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}

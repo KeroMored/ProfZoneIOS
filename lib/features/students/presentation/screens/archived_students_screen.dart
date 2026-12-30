@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
-import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
 import '../../data/models/student_model.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerStudentCard;
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 
 class ArchivedStudentsScreen extends StatefulWidget {
   final String teacherId;
@@ -337,57 +338,34 @@ class _ArchivedStudentsScreenState extends State<ArchivedStudentsScreen> {
   void _showStudentOptions(BuildContext context, StudentModel student) {
     showModalBottomSheet(
       context: context,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
-      ),
-      builder: (context) => SafeArea(
+      backgroundColor: Colors.transparent,
+      isScrollControlled: true,
+      builder: (context) => TeacherSheetShell(
+        title: student.name,
+        subtitle: 'خيارات الطالب المؤرشف',
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            const SizedBox(height: 12),
-            Container(
-              width: 40,
-              height: 4,
-              decoration: BoxDecoration(
-                color: Colors.grey[300],
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-            const SizedBox(height: 20),
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 20),
-              child: Text(
-                student.name,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                ),
-              ),
-            ),
-            const SizedBox(height: 20),
-            ListTile(
-              leading: const Icon(Icons.unarchive, color: Colors.green),
-              title: const Text(
-                'استرجاع الطالب',
-                style: TextStyle(color: Colors.green),
-              ),
+            TeacherSheetRow(
+              icon: Icons.unarchive_rounded,
+              title: 'استرجاع الطالب',
+              subtitle: 'يرجع لقائمة طلابك',
+              tone: TeacherTone.accent,
               onTap: () {
                 Navigator.pop(context);
                 _unarchiveStudent(context, student.id);
               },
             ),
-            ListTile(
-              leading: const Icon(Icons.delete_forever, color: Colors.red),
-              title: const Text(
-                'حذف نهائي',
-                style: TextStyle(color: Colors.red, fontWeight: FontWeight.bold),
-              ),
+            TeacherSheetRow(
+              icon: Icons.delete_forever_rounded,
+              title: 'حذف نهائي',
+              subtitle: 'بياناته وسجل حضوره لا يمكن استرجاعهم',
+              tone: TeacherTone.danger,
               onTap: () {
                 Navigator.pop(context);
                 _confirmDeleteStudent(context, student);
               },
             ),
-            const SizedBox(height: 20),
           ],
         ),
       ),
@@ -435,38 +413,20 @@ class _ArchivedStudentsScreenState extends State<ArchivedStudentsScreen> {
     }
   }
 
-  void _confirmDeleteStudent(BuildContext context, StudentModel student) {
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('⚠️ حذف نهائي'),
-        content: Text(
+  void _confirmDeleteStudent(BuildContext context, StudentModel student) async {
+    final confirmed = await showTeacherConfirmDialog(
+      context,
+      title: 'حذف نهائي',
+      message:
           'هل تريد حذف "${student.name}" نهائياً من النظام؟\n\n'
-          '⛔ تحذير: سيتم حذف:\n'
-          '• بيانات الطالب\n'
-          '• سجل الحضور\n'
-          '• جميع الروابط\n\n'
-          'هذا الإجراء لا يمكن التراجع عنه!',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () {
-              Navigator.pop(context);
-              _deleteStudentPermanently(context, student.id);
-            },
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red[900],
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('حذف نهائياً'),
-          ),
-        ],
-      ),
+          'سيتم حذف بياناته وسجل الحضور وكل روابطه. '
+          'هذا الإجراء لا يمكن التراجع عنه.',
+      confirmLabel: 'حذف نهائياً',
+      icon: Icons.delete_forever_rounded,
     );
+    if (confirmed) {
+      _deleteStudentPermanently(context, student.id);
+    }
   }
 
   Future<void> _deleteStudentPermanently(BuildContext context, String studentId) async {
