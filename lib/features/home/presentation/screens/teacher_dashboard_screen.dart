@@ -35,6 +35,8 @@ import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
     show ShimmerGroupCard;
 import '../../../../shared/widgets/states/premium_empty_state.dart';
 import '../widgets/teacher/teacher_bottom_nav.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../groups/presentation/screens/archived_groups_screen.dart';
 
 class TeacherDashboardScreen extends StatefulWidget {
@@ -400,19 +402,24 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           return ListView.builder(
             padding:
                 EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
-            itemCount: 3,
-            itemBuilder: (_, __) => ShimmerGroupCard(),
+            itemCount: 4,
+            itemBuilder: (_, __) => const TodaySessionCardSkeleton(),
           );
         }
 
         if (state is GroupsError) {
           // Show retry option instead of error message
-          return PremiumEmptyState(
-            icon: Icons.refresh,
-            title: 'تعذر تحميل المجموعات',
+          return TeacherEmptyState(
+            icon: Icons.cloud_off_rounded,
+            title: 'تعذر تحميل حصص اليوم',
             subtitle: state.message,
-            actionLabel: 'إعادة المحاولة',
-            onAction: _loadTodayGroups,
+            tone: TeacherTone.danger,
+            action: TeacherButton(
+              label: 'إعادة المحاولة',
+              icon: Icons.refresh_rounded,
+              expanded: false,
+              onPressed: _loadTodayGroups,
+            ),
           );
         }
 
@@ -421,10 +428,10 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
           final todayGroups = state.groups;
 
           if (todayGroups.isEmpty) {
-            return const PremiumEmptyState(
-              icon: Icons.event_busy,
+            return const TeacherEmptyState(
+              icon: Icons.event_available_rounded,
               title: 'لا توجد حصص اليوم',
-              subtitle: 'ليس لديك أي مجموعات مقررة اليوم',
+              subtitle: 'مفيش مجموعات مقررة عليك النهاردة',
             );
           }
 

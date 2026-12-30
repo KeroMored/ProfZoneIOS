@@ -4,10 +4,8 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../config/theme/app_colors.dart';
 
-import '../../../../config/theme/app_spacing.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../shared/widgets/feedback/success_animation.dart';
-import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerCard;
 import '../../../../shared/widgets/states/premium_error_state.dart';
 import '../../../../shared/widgets/animations/staggered_animations.dart';
 import '../../data/models/group_model.dart';
@@ -16,6 +14,7 @@ import '../cubit/groups_state.dart';
 import 'create_group_screen.dart';
 import 'archived_groups_screen.dart';
 import '../widgets/group_card.dart';
+import '../widgets/today_session_card.dart';
 import '../widgets/groups_filter_bar.dart';
 import '../widgets/groups_empty_state.dart';
 
@@ -78,7 +77,7 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
       child: Scaffold(
         appBar: AppBar(
           title: Text(
-            'Groups',
+            'المجموعات',
             style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
           ),
           toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
@@ -140,16 +139,10 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
                 },
                 builder: (context, state) {
                   if (state is GroupsLoading) {
-                    return GridView.builder(
-                      padding: const EdgeInsets.all(AppSpacing.md),
-                      gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-                        crossAxisCount: 2,
-                        mainAxisSpacing: AppSpacing.md,
-                        crossAxisSpacing: AppSpacing.md,
-                        childAspectRatio: 1.1,
-                      ),
-                      itemCount: 6,
-                      itemBuilder: (_, __) => ShimmerCard(),
+                    return ListView.builder(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+                      itemCount: 5,
+                      itemBuilder: (_, __) => const TodaySessionCardSkeleton(),
                     );
                   }
 
@@ -235,7 +228,7 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
         floatingActionButton: FloatingActionButton.extended(
           onPressed: () => _showCreateGroupDialog(context),
           icon: const Icon(Icons.add),
-          label: const Text('Create Group'),
+          label: const Text('إنشاء مجموعة'),
         ),
       ),
     );
@@ -282,15 +275,15 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
     showDialog(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete Group'),
+        title: const Text('حذف المجموعة'),
         content: Text(
-          'Are you sure you want to delete "${group.name}"?\n\n'
-          'This action cannot be undone.',
+          'متأكد إنك عايز تحذف "${group.name}"؟\n\n'
+          'الخطوة دي ملهاش رجوع.',
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(dialogContext),
-            child: const Text('Cancel'),
+            child: const Text('إلغاء'),
           ),
           ElevatedButton(
             onPressed: () {
@@ -301,7 +294,7 @@ class _GroupsListScreenState extends State<GroupsListScreen> {
               backgroundColor: Colors.red,
               foregroundColor: Colors.white,
             ),
-            child: const Text('Delete'),
+            child: const Text('حذف'),
           ),
         ],
       ),

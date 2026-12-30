@@ -1,8 +1,17 @@
 import 'package:flutter/material.dart';
 
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../data/models/group_model.dart';
 
+/// One group on the groups page.
+///
+/// The name appears once, as the first line. Grade / subject only show when
+/// they add something the name does not already contain, and the description
+/// only when it is different from both, so nothing is repeated. The day and the
+/// time are the second thing the eye lands on, and the whole card is compact
+/// enough that several groups fit on one screen.
 class GroupCard extends StatelessWidget {
   final GroupModel group;
   final VoidCallback onTap;
@@ -21,228 +30,127 @@ class GroupCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Card(
-      margin: EdgeInsets.only(bottom: context.h(2)),
-      elevation: 0,
-      color: Colors.white,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(context.w(5)),
-      ),
-      child: Container(
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(context.w(5)),
-          border: Border.all(
-            color: Colors.grey.shade200,
-            width: context.w(0.375),
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: context.w(2.5),
-              offset: Offset(0, context.h(0.5)),
+    final name = group.name.trim();
+
+    final metaParts = <String>[];
+    for (final value in [group.grade.trim(), group.subject.trim()]) {
+      if (value.isEmpty) continue;
+      if (name.contains(value)) continue;
+      if (metaParts.contains(value)) continue;
+      metaParts.add(value);
+    }
+
+    final description = group.description?.trim() ?? '';
+    final showDescription = description.isNotEmpty &&
+        !name.contains(description) &&
+        !metaParts.any((part) => part.contains(description));
+
+    return Padding(
+      padding: EdgeInsets.only(bottom: context.h(1.1)),
+      child: TeacherSurfaceCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(16, 13, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Text(
+                    name,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.3,
+                      color: AppColors.textPrimary,
+                    ),
+                  ),
+                ),
+                const SizedBox(width: 4),
+                _buildPopupMenu(context),
+              ],
+            ),
+            if (metaParts.isNotEmpty) ...[
+              const SizedBox(height: 4),
+              Text(
+                metaParts.join(' • '),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w500,
+                  color: AppColors.textSecondary,
+                  height: 1.3,
+                ),
+              ),
+            ],
+            if (showDescription) ...[
+              const SizedBox(height: 3),
+              Text(
+                description,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  color: AppColors.textDisabled,
+                  height: 1.3,
+                ),
+              ),
+            ],
+            const SizedBox(height: 10),
+            Padding(
+              padding: const EdgeInsets.only(right: 8),
+              child: Row(
+                children: [
+                  if (group.dayOfWeek.trim().isNotEmpty)
+                    TeacherInfoChip(
+                      icon: Icons.calendar_today_rounded,
+                      label: group.dayOfWeek.trim(),
+                      tone: TeacherTone.brand,
+                    ),
+                  if (group.dayOfWeek.trim().isNotEmpty &&
+                      group.time.trim().isNotEmpty)
+                    const SizedBox(width: 8),
+                  if (group.time.trim().isNotEmpty)
+                    TeacherInfoChip(
+                      icon: Icons.access_time_rounded,
+                      label: group.time.trim(),
+                      tone: TeacherTone.warm,
+                    ),
+                  const Spacer(),
+                  if (group.isArchived)
+                    const TeacherStatusPill(
+                      label: 'مؤرشفة',
+                      tone: TeacherTone.neutral,
+                      icon: Icons.archive_rounded,
+                    )
+                  else
+                    const Icon(
+                      Icons.arrow_forward_ios_rounded,
+                      size: 13,
+                      color: AppColors.textDisabled,
+                    ),
+                ],
+              ),
             ),
           ],
         ),
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(context.w(5)),
-          child: Padding(
-            padding: EdgeInsets.all(context.w(5)),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                // Header Row
-                Row(
-                  children: [
-                    // Icon Container
-                    Container(
-                      width: context.w(12),
-                      height: context.w(12),
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          colors: [
-                            Theme.of(context).primaryColor,
-                            Theme.of(context).primaryColor.withValues(alpha: 0.7),
-                          ],
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                        ),
-                        borderRadius: BorderRadius.circular(context.w(3.5)),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Theme.of(context).primaryColor.withValues(alpha: 0.3),
-                            blurRadius: context.w(2),
-                            offset: Offset(0, context.h(0.5)),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        Icons.school_rounded,
-                        color: Colors.white,
-                        size: context.icon(6),
-                      ),
-                    ),
-                    SizedBox(width: context.w(4)),
-                    // Title & Grade
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            group.name,
-                            style: TextStyle(
-                              fontSize: context.f(4.5),
-                              fontWeight: FontWeight.bold,
-                              color: Colors.black87,
-                            ),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                          SizedBox(height: context.h(0.5)),
-                          Text(
-                            group.grade,
-                            style: TextStyle(
-                              fontSize: context.f(3.5),
-                              fontWeight: FontWeight.w500,
-                              color: Colors.grey[600],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    // PopupMenu
-                    _buildPopupMenu(context),
-                  ],
-                ),
-
-                // Description (if exists)
-                if (group.description != null && group.description!.isNotEmpty) ...[
-                  SizedBox(height: context.h(2)),
-                  Container(
-                    padding: EdgeInsets.all(context.w(3)),
-                    decoration: BoxDecoration(
-                      color: Colors.grey[50],
-                      borderRadius: BorderRadius.circular(context.w(3)),
-                      border: Border.all(
-                        color: Colors.grey.shade200,
-                        width: context.w(0.25),
-                      ),
-                    ),
-                    child: Text(
-                      group.description!,
-                      style: TextStyle(
-                        color: Colors.grey[700],
-                        fontSize: context.f(3.5),
-                        height: 1.4,
-                      ),
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                    ),
-                  ),
-                ],
-
-                SizedBox(height: context.h(2)),
-
-                // Divider
-                Container(
-                  height: context.h(0.125),
-                  decoration: BoxDecoration(
-                    gradient: LinearGradient(
-                      colors: [
-                        Colors.grey.shade200,
-                        Colors.grey.shade100,
-                        Colors.grey.shade200,
-                      ],
-                    ),
-                  ),
-                ),
-
-                SizedBox(height: context.h(2)),
-
-                // Bottom Info Row
-                Row(
-                  children: [
-                    // Day Info
-                    Expanded(
-                      child: _buildInfoChip(
-                        context,
-                        icon: Icons.calendar_today_rounded,
-                        label: group.dayOfWeek,
-                        color: const Color(0xFF4A90E2),
-                      ),
-                    ),
-                    SizedBox(width: context.w(3)),
-                    // Time Info
-                    Expanded(
-                      child: _buildInfoChip(
-                        context,
-                        icon: Icons.access_time_rounded,
-                        label: group.time,
-                        color: const Color(0xFF50C878),
-                      ),
-                    ),
-                  ],
-                ),
-
-                SizedBox(height: context.h(1.5)),
-
-                // عدد الطلاب محذوف - مش محتاجينه
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildInfoChip(
-    BuildContext context, {
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: EdgeInsets.symmetric(horizontal: context.w(3), vertical: context.h(1.25)),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.1),
-        borderRadius: BorderRadius.circular(context.w(2.5)),
-        border: Border.all(
-          color: color.withValues(alpha: 0.3),
-          width: context.w(0.25),
-        ),
-      ),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            icon,
-            size: context.icon(4.5),
-            color: color,
-          ),
-          SizedBox(width: context.w(1.5)),
-          Flexible(
-            child: Text(
-              label,
-              style: TextStyle(
-                fontSize: context.f(3.25),
-                fontWeight: FontWeight.w600,
-                color: color,
-              ),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          ),
-        ],
       ),
     );
   }
 
   Widget _buildPopupMenu(BuildContext context) {
     return PopupMenuButton<String>(
-      icon: Icon(
-        Icons.more_vert,
-        size: context.isMobile ? context.icon(6) : context.icon(5),
+      padding: EdgeInsets.zero,
+      splashRadius: 20,
+      icon: const Icon(
+        Icons.more_horiz_rounded,
+        size: 20,
+        color: AppColors.textSecondary,
       ),
       onSelected: (value) {
         switch (value) {
@@ -258,16 +166,13 @@ class GroupCard extends StatelessWidget {
         }
       },
       itemBuilder: (context) => [
-        PopupMenuItem(
+        const PopupMenuItem(
           value: 'edit',
           child: Row(
             children: [
-              Icon(Icons.edit, size: context.isMobile ? context.icon(5) : context.icon(4.5)),
-              SizedBox(width: context.w(3)),
-              Text(
-                'Edit',
-                style: TextStyle(fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
-              ),
+              Icon(Icons.edit_rounded, size: 18, color: AppColors.primary),
+              SizedBox(width: 10),
+              Text('تعديل'),
             ],
           ),
         ),
@@ -276,34 +181,24 @@ class GroupCard extends StatelessWidget {
           child: Row(
             children: [
               Icon(
-                group.isArchived ? Icons.unarchive : Icons.archive,
-                size: context.isMobile ? context.icon(5) : context.icon(4.5),
+                group.isArchived
+                    ? Icons.unarchive_rounded
+                    : Icons.archive_rounded,
+                size: 18,
+                color: AppColors.secondary,
               ),
-              SizedBox(width: context.w(3)),
-              Text(
-                group.isArchived ? 'Unarchive' : 'Archive',
-                style: TextStyle(fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
-              ),
+              const SizedBox(width: 10),
+              Text(group.isArchived ? 'إلغاء الأرشفة' : 'أرشفة'),
             ],
           ),
         ),
-        PopupMenuItem(
+        const PopupMenuItem(
           value: 'delete',
           child: Row(
             children: [
-              Icon(
-                Icons.delete,
-                size: context.isMobile ? context.icon(5) : context.icon(4.5),
-                color: Colors.red,
-              ),
-              SizedBox(width: context.w(3)),
-              Text(
-                'Delete',
-                style: TextStyle(
-                  color: Colors.red,
-                  fontSize: context.isMobile ? context.f(3.8) : context.f(3.5),
-                ),
-              ),
+              Icon(Icons.delete_rounded, size: 18, color: AppColors.error),
+              SizedBox(width: 10),
+              Text('حذف', style: TextStyle(color: AppColors.error)),
             ],
           ),
         ),

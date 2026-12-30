@@ -410,3 +410,157 @@ class _GroupPill extends StatelessWidget {
     );
   }
 }
+
+/// Small tinted chip with an icon, used for the day and the time on the
+/// session and group cards.
+class TeacherInfoChip extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final TeacherTone tone;
+
+  const TeacherInfoChip({
+    super.key,
+    required this.icon,
+    required this.label,
+    this.tone = TeacherTone.brand,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tone.color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(9),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Icon(icon, size: 14, color: color.withValues(alpha: 0.9)),
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w600,
+                color: color.withValues(alpha: 0.95),
+                height: 1.2,
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Small status pill, e.g. "ملغية" or "مؤرشفة".
+class TeacherStatusPill extends StatelessWidget {
+  final String label;
+  final TeacherTone tone;
+  final IconData? icon;
+
+  const TeacherStatusPill({
+    super.key,
+    required this.label,
+    this.tone = TeacherTone.danger,
+    this.icon,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final color = tone.color;
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.1),
+        borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (icon != null) ...[
+            Icon(icon, size: 12, color: color),
+            const SizedBox(width: 4),
+          ],
+          Text(
+            label,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w700,
+              color: color,
+              height: 1.2,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Shared frame for the session and group cards: hairline border, soft radius,
+/// no drop shadow, and an optional thin brand rail on the leading edge.
+class TeacherSurfaceCard extends StatelessWidget {
+  final Widget child;
+  final VoidCallback? onTap;
+  final bool rail;
+  final EdgeInsetsGeometry padding;
+
+  const TeacherSurfaceCard({
+    super.key,
+    required this.child,
+    this.onTap,
+    this.rail = true,
+    this.padding = const EdgeInsets.fromLTRB(16, 14, 14, 12),
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final radius = BorderRadius.circular(14);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: radius,
+        child: ClipRRect(
+          borderRadius: radius,
+          child: Container(
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: radius,
+              border: Border.all(color: AppColors.border),
+            ),
+            child: Stack(
+              children: [
+                Padding(padding: padding, child: child),
+                if (rail)
+                  PositionedDirectional(
+                    top: 0,
+                    bottom: 0,
+                    start: 0,
+                    width: 3,
+                    child: DecoratedBox(
+                      decoration: BoxDecoration(
+                        gradient: LinearGradient(
+                          begin: Alignment.topCenter,
+                          end: Alignment.bottomCenter,
+                          colors: [
+                            AppColors.primary.withValues(alpha: 0.55),
+                            AppColors.primary.withValues(alpha: 0.12),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
