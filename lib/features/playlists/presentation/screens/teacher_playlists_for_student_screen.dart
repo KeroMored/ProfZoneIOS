@@ -5,6 +5,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../data/models/playlist_model.dart';
 import '../widgets/student_playlist_card.dart';
 
@@ -203,79 +204,105 @@ class _TeacherPlaylistsForStudentScreenState
     
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            size: context.isMobile ? context.icon(6) : context.icon(5),
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'فيديوهات الشرح',
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(4.5) : context.f(4),
-              ),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: StudentPageHeader.height,
+        titleSpacing: 0,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
             ),
-            Text(
-              widget.teacherName,
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-                fontWeight: FontWeight.normal,
+          ),
+        ),
+        title: StudentPageHeader(
+          title: 'فيديوهات الشرح',
+          subtitle: widget.teacherName,
+          actions: [
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+              decoration: BoxDecoration(
+                color: (isGuest ? AppColors.secondaryDeep : AppColors.primary)
+                    .withValues(alpha: 0.08),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    isGuest
+                        ? Icons.person_outline_rounded
+                        : Icons.person_rounded,
+                    size: 12,
+                    color: isGuest
+                        ? AppColors.secondaryDeep
+                        : AppColors.primary,
+                  ),
+                  const SizedBox(width: 4),
+                  Text(
+                    isGuest ? 'ضيف' : 'طالب',
+                    style: TextStyle(
+                      fontSize: 10.5,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                      color: isGuest
+                          ? AppColors.secondaryDeep
+                          : AppColors.primary,
+                    ),
+                  ),
+                ],
               ),
             ),
           ],
         ),
-        elevation: 0,
-        actions: [
-          // Show user status badge
-          Padding(
-            padding: EdgeInsets.all(context.w(2)),
-            child: Chip(
-              avatar: Icon(
-                isGuest ? Icons.person_outline : Icons.person,
-                size: context.isMobile ? context.icon(4) : context.icon(3.5),
-                color: Colors.white,
-              ),
-              label: Text(
-                isGuest ? 'ضيف' : 'طالب',
-                style: TextStyle(
-                  fontSize: context.isMobile ? context.f(3) : context.f(2.6),
-                  color: Colors.white,
-                ),
-              ),
-              backgroundColor: isGuest ? Colors.orange : AppColors.primary,
-            ),
-          ),
-        ],
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : _playlists.isEmpty
               ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(
-                        Icons.video_library_outlined,
-                        size: 80,
-                        color: Colors.grey[400],
-                      ),
-                      const SizedBox(height: 16),
-                      Text(
-                        'لا توجد فيديوهات متاحة حالياً',
-                        style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                      ),
-                    ],
+                  child: Padding(
+                    padding: const EdgeInsets.all(32),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            color: AppColors.primary.withValues(alpha: 0.06),
+                            shape: BoxShape.circle,
+                          ),
+                          child: const Icon(
+                            Icons.video_library_outlined,
+                            size: 30,
+                            color: AppColors.primaryLight,
+                          ),
+                        ),
+                        const SizedBox(height: 14),
+                        const Text(
+                          'مفيش فيديوهات لسه',
+                          style: StudentUi.sectionTitle,
+                        ),
+                        const SizedBox(height: 6),
+                        Text(
+                          'المدرس لسه مضايفش فيديوهات',
+                          textAlign: TextAlign.center,
+                          style: StudentUi.meta,
+                        ),
+                      ],
+                    ),
                   ),
                 )
               : RefreshIndicator(
                   onRefresh: _refresh,
                   child: ListView.builder(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
                     itemCount: _playlists.length,
                     itemBuilder: (context, index) {
                       final playlist = _playlists[index];
@@ -286,7 +313,9 @@ class _TeacherPlaylistsForStudentScreenState
                       print('   Is enrolled: $isEnrolledStudent');
                       print('   Access type: ${playlist.accessType.name}');
                       
-                      return StudentPlaylistCard(
+                      return TeacherStagger(
+                        index: index,
+                        child: StudentPlaylistCard(
                         playlist: playlist,
                         studentId: _currentStudentId ?? '',
                         studentGroupIds: _enrolledTeacherIds,
@@ -298,8 +327,9 @@ class _TeacherPlaylistsForStudentScreenState
                           setState(() {
                             _isLoading = true;
                           });
-                          _loadPlaylists();
-                        },
+                            _loadPlaylists();
+                          },
+                        ),
                       );
                     },
                   ),

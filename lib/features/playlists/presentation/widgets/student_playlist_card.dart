@@ -6,6 +6,7 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:device_info_plus/device_info_plus.dart';
 import 'dart:io';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../data/models/playlist_model.dart';
 import '../../data/models/access_type.dart';
 import '../screens/playlist_videos_screen.dart';
@@ -192,13 +193,12 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
     final hasAccess = _hasAccess();
     final needsPayment = _needsPayment();
 
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: StudentUi.card(),
+      child: Material(
+        color: Colors.transparent,
+        child: InkWell(
         onTap: hasAccess
             ? () {
                 Navigator.push(
@@ -219,16 +219,16 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
             : () {
                 _showLockedDialog(context);
               },
-        borderRadius: BorderRadius.circular(12),
+        borderRadius: BorderRadius.circular(StudentUi.radiusCard),
         child: Stack(
           children: [
             Padding(
-              padding: const EdgeInsets.all(16),
+              padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
               child: Row(
                 children: [
                   Container(
-                    width: 60,
-                    height: 60,
+                    width: 46,
+                    height: 46,
                     decoration: BoxDecoration(
                       color: hasAccess
                           ? AppColors.primary.withValues(alpha: 0.1)
@@ -236,22 +236,26 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
                       borderRadius: BorderRadius.circular(12),
                     ),
                     child: Icon(
-                      hasAccess ? Icons.video_library : Icons.lock,
-                      size: 32,
-                      color: hasAccess ? AppColors.primary : Colors.grey[600],
+                      hasAccess
+                          ? Icons.video_library_rounded
+                          : Icons.lock_rounded,
+                      size: 22,
+                      color: hasAccess
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                     ),
                   ),
-                  const SizedBox(width: 16),
+                  const SizedBox(width: 12),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
                           widget.playlist.title,
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.bold,
-                            color: hasAccess ? Colors.black : Colors.grey[700],
+                          style: StudentUi.name.copyWith(
+                            color: hasAccess
+                                ? AppColors.textPrimary
+                                : AppColors.textSecondary,
                           ),
                           maxLines: 2,
                           overflow: TextOverflow.ellipsis,
@@ -260,10 +264,7 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
                           const SizedBox(height: 4),
                           Text(
                             widget.playlist.description,
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: Colors.grey[600],
-                            ),
+                            style: StudentUi.meta,
                             maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                           ),
@@ -271,34 +272,18 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
                         const SizedBox(height: 8),
                         Row(
                           children: [
-                            Icon(
-                              Icons.video_library,
-                              size: 14,
-                              color: Colors.grey[600],
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              '${widget.playlist.videoCount} فيديو',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey[600],
-                              ),
+                            StudentChip(
+                              icon: Icons.video_library_rounded,
+                              label: '${widget.playlist.videoCount} فيديو',
+                              color: AppColors.primary,
                             ),
                             if (needsPayment) ...[
-                              const SizedBox(width: 16),
-                              Icon(
-                                Icons.attach_money,
-                                size: 14,
-                                color: Colors.orange[700],
-                              ),
-                              const SizedBox(width: 4),
-                              Text(
-                                '${widget.playlist.price?.toStringAsFixed(0) ?? '0'} ج.م',
-                                style: TextStyle(
-                                  fontSize: 12,
-                                  color: Colors.orange[700],
-                                  fontWeight: FontWeight.bold,
-                                ),
+                              const SizedBox(width: 6),
+                              StudentChip(
+                                icon: Icons.payments_rounded,
+                                label:
+                                    '${widget.playlist.price?.toStringAsFixed(0) ?? '0'} ج.م',
+                                color: AppColors.secondaryDeep,
                               ),
                             ],
                           ],
@@ -307,9 +292,11 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
                     ),
                   ),
                   Icon(
-                    hasAccess ? Icons.arrow_forward_ios : Icons.lock,
-                    size: 18,
-                    color: Colors.grey[400],
+                    hasAccess
+                        ? Icons.arrow_forward_ios_rounded
+                        : Icons.lock_rounded,
+                    size: 13,
+                    color: AppColors.textDisabled,
                   ),
                 ],
               ),
@@ -324,28 +311,29 @@ class _StudentPlaylistCardState extends State<StudentPlaylistCard> {
                     vertical: 4,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.red[50],
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.red[300]!),
+                    color: AppColors.error.withValues(alpha: 0.1),
+                    borderRadius: BorderRadius.circular(999),
                   ),
-                  child: Row(
+                  child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(Icons.lock, size: 12, color: Colors.red[700]),
-                      const SizedBox(width: 4),
+                      Icon(Icons.lock_rounded, size: 11, color: AppColors.error),
+                      SizedBox(width: 4),
                       Text(
                         'مقفل',
                         style: TextStyle(
-                          fontSize: 11,
-                          color: Colors.red[700],
-                          fontWeight: FontWeight.bold,
+                          fontSize: 10.5,
+                          color: AppColors.error,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
                         ),
                       ),
                     ],
                   ),
                 ),
               ),
-          ],
+            ],
+          ),
         ),
       ),
     );

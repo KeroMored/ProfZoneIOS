@@ -8,6 +8,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../data/models/playlist_model.dart';
 import 'activation_code_verification_screen.dart';
 import '../../../auth/data/models/user_model.dart';
@@ -231,19 +232,30 @@ class _PlaylistSubscriptionRequestScreenState
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        title: Text(
-          'طلب اشتراك',
-          style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
-        ),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
+        scrolledUnderElevation: 0,
+        toolbarHeight: StudentPageHeader.height,
+        titleSpacing: 0,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+        title: StudentPageHeader(
+          title: 'طلب اشتراك',
+          subtitle: widget.playlist.title,
         ),
       ),
       body: SingleChildScrollView(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
         child: Form(
           key: _formKey,
           child: Column(
@@ -251,48 +263,49 @@ class _PlaylistSubscriptionRequestScreenState
             children: [
               // Playlist Info Card
               Card(
-                elevation: 2,
+                elevation: 0,
+                color: AppColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: AppColors.border),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Row(
                         children: [
                           Container(
-                            padding: const EdgeInsets.all(12),
+                            width: 46,
+                            height: 46,
                             decoration: BoxDecoration(
-                              color: AppColors.primary.withOpacity(0.1),
-                              borderRadius: BorderRadius.circular(10),
+                              color: AppColors.primary.withValues(alpha: 0.08),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: const Icon(
-                              Icons.video_library,
+                              Icons.video_library_rounded,
                               color: AppColors.primary,
-                              size: 32,
+                              size: 22,
                             ),
                           ),
-                          const SizedBox(width: 16),
+                          const SizedBox(width: 12),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
                                   widget.playlist.title,
-                                  style: const TextStyle(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold,
-                                  ),
+                                  maxLines: 2,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StudentUi.sectionTitle,
                                 ),
-                                const SizedBox(height: 4),
+                                const SizedBox(height: 3),
                                 Text(
                                   widget.teacherName,
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey[600],
-                                  ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: StudentUi.meta,
                                 ),
                               ],
                             ),
@@ -301,25 +314,34 @@ class _PlaylistSubscriptionRequestScreenState
                       ),
                       const SizedBox(height: 16),
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 12,
+                          vertical: 10,
+                        ),
                         decoration: BoxDecoration(
-                          color: Colors.orange.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(8),
-                          border: Border.all(color: Colors.orange[300]!),
+                          color:
+                              AppColors.secondaryDeep.withValues(alpha: 0.07),
+                          borderRadius: BorderRadius.circular(12),
                         ),
                         child: Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
                           children: [
-                            const Icon(Icons.attach_money, color: Colors.orange),
+                            const Icon(
+                              Icons.payments_rounded,
+                              color: AppColors.secondaryDeep,
+                              size: 18,
+                            ),
                             const SizedBox(width: 8),
                             Text(
-                              'السعر: ${widget.playlist.price?.toStringAsFixed(0) ?? '0'} جنيه',
+                              '${widget.playlist.price?.toStringAsFixed(0) ?? '0'} جنيه',
                               style: const TextStyle(
-                                fontSize: 20,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.orange,
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.secondaryDeep,
+                                height: 1.2,
                               ),
                             ),
+                            const Spacer(),
+                            Text('سعر الاشتراك', style: StudentUi.caption),
                           ],
                         ),
                       ),
@@ -328,36 +350,26 @@ class _PlaylistSubscriptionRequestScreenState
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
 
               // Payment Methods Card
               if (_isLoading)
                 const Center(child: CircularProgressIndicator())
               else
                 Card(
-                  elevation: 2,
+                  elevation: 0,
+                  color: AppColors.surface,
                   shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
+                    borderRadius: BorderRadius.circular(16),
+                    side: const BorderSide(color: AppColors.border),
                   ),
                   child: Padding(
-                    padding: const EdgeInsets.all(16),
+                    padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Row(
-                          children: [
-                            const Icon(Icons.payment, color: AppColors.primary),
-                            const SizedBox(width: 8),
-                            const Text(
-                              'طرق الدفع',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
+                        const StudentSectionHeader('طرق الدفع'),
+                        const SizedBox(height: 10),
                         
                         // InstaPay
                         _buildPaymentMethod(
@@ -366,8 +378,7 @@ class _PlaylistSubscriptionRequestScreenState
                           Colors.purple[600]!,
                         ),
                         
-                        const Divider(height: 20),
-                        
+                        const SizedBox(height: 10),
                         // Orange Cash
                         _buildPaymentMethod(
                           'Orange Cash',
@@ -375,8 +386,7 @@ class _PlaylistSubscriptionRequestScreenState
                           Colors.orange[700]!,
                         ),
                         
-                        const Divider(height: 20),
-                        
+                        const SizedBox(height: 10),
                         // Vodafone Cash
                         _buildPaymentMethod(
                           'Vodafone Cash',
@@ -388,27 +398,23 @@ class _PlaylistSubscriptionRequestScreenState
                   ),
                 ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
 
               // Subscription Form
               Card(
-                elevation: 2,
+                elevation: 0,
+                color: AppColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: AppColors.border),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'بيانات الاشتراك',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
+                      const StudentSectionHeader('بيانات الاشتراك'),
+                      const SizedBox(height: 12),
 
                       // Name Field
                       TextFormField(
@@ -557,12 +563,14 @@ class _PlaylistSubscriptionRequestScreenState
 
               // Activation Code Section
               Card(
-                elevation: 2,
+                elevation: 0,
+                color: AppColors.surface,
                 shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
+                  borderRadius: BorderRadius.circular(16),
+                  side: const BorderSide(color: AppColors.border),
                 ),
                 child: Padding(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
@@ -607,7 +615,7 @@ class _PlaylistSubscriptionRequestScreenState
                 ),
               ),
 
-              const SizedBox(height: 24),
+              const SizedBox(height: 14),
 
               // Submit Button */
               ElevatedButton(
@@ -745,9 +753,9 @@ class _PlaylistSubscriptionRequestScreenState
             borderRadius: BorderRadius.circular(8),
           ),
           child: Icon(
-            Icons.account_balance_wallet,
+            Icons.account_balance_wallet_rounded,
             color: color,
-            size: 20,
+            size: 17,
           ),
         ),
         const SizedBox(width: 12),
@@ -758,26 +766,28 @@ class _PlaylistSubscriptionRequestScreenState
               Text(
                 method,
                 style: const TextStyle(
-                  fontWeight: FontWeight.bold,
-                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  fontSize: 12.5,
+                  color: AppColors.textPrimary,
+                  height: 1.2,
                 ),
               ),
               const SizedBox(height: 2),
               if (isAvailable)
                 Text(
                   number,
-                  style: TextStyle(
-                    fontSize: 13,
-                    color: Colors.grey[700],
-                    fontWeight: FontWeight.w500,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    color: AppColors.textSecondary,
+                    fontWeight: FontWeight.w600,
+                    height: 1.25,
                   ),
                 )
               else
                 Text(
                   'وسيلة الدفع غير متاحة',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.red[600],
+                  style: StudentUi.caption.copyWith(
+                    color: AppColors.error,
                     fontStyle: FontStyle.italic,
                   ),
                 ),
@@ -797,7 +807,7 @@ class _PlaylistSubscriptionRequestScreenState
                 ),
               );
             },
-            icon: Icon(Icons.copy, color: color, size: 20),
+            icon: Icon(Icons.copy_rounded, color: color, size: 17),
             tooltip: 'نسخ الرقم',
           ),
       ],
