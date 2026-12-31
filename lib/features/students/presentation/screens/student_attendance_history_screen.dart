@@ -1,5 +1,8 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
+
+import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 import 'package:intl/intl.dart';
@@ -494,80 +497,40 @@ class _StudentAttendanceHistoryScreenState
     // إذا كانت الصفحة مستقلة، نضيف Scaffold مع AppBar
     if (widget.showAppBar) {
       return Scaffold(
-        backgroundColor: const Color(0xFFF8FAFC),
+        backgroundColor: AppColors.background,
         appBar: AppBar(
-          backgroundColor: const Color(0xFFec8345),
+          backgroundColor: AppColors.background,
+          surfaceTintColor: Colors.transparent,
           elevation: 0,
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const Text(
-                'سجل الحضور',
-                style: TextStyle(
-                  fontSize: 20,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.white,
-                ),
+          scrolledUnderElevation: 0,
+          toolbarHeight: StudentPageHeader.height,
+          titleSpacing: 0,
+          leadingWidth: 60,
+          leading: Center(
+            child: Padding(
+              padding: const EdgeInsetsDirectional.only(start: 16),
+              child: TeacherIconAction(
+                icon: Icons.arrow_forward_rounded,
+                tooltip: 'رجوع',
+                onPressed: () => Navigator.of(context).pop(),
               ),
-              if (widget.studentName != null)
-                Text(
-                  widget.studentName!,
-                  style: const TextStyle(
-                    fontSize: 13,
-                    color: Colors.white70,
-                    fontWeight: FontWeight.w500,
-                  ),
+            ),
+          ),
+          title: StudentPageHeader(
+            title: 'سجل الحضور',
+            subtitle: _attendanceRecords.isEmpty
+                ? (widget.studentName ?? '')
+                : '${TeacherFormat.sessions(_attendanceRecords.length)}'
+                    '${widget.studentName != null ? ' · ${widget.studentName}' : ''}',
+            actions: [
+              if (widget.parentPhone != null && widget.parentPhone!.isNotEmpty)
+                TeacherIconAction(
+                  icon: Icons.share_rounded,
+                  tooltip: 'مشاركة التقرير مع ولي الأمر',
+                  onPressed: _shareAttendanceReport,
                 ),
             ],
           ),
-          leading: IconButton(
-            icon: const Icon(Icons.arrow_back_ios_new, color: Colors.white, size: 20),
-            onPressed: () => Navigator.of(context).pop(),
-          ),
-          actions: [
-            // زرار مشاركة التقرير على واتساب
-            if (widget.parentPhone != null && widget.parentPhone!.isNotEmpty)
-              IconButton(
-                icon: const Icon(
-                  Icons.share,
-                  color: Colors.white,
-                  size: 24,
-                ),
-                tooltip: 'مشاركة التقرير مع ولي الأمر',
-                onPressed: _shareAttendanceReport,
-              ),
-            // عدد الحضور
-            Container(
-              margin: const EdgeInsets.only(left: 16, top: 8, bottom: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
-                  width: 1.5,
-                ),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.event_available_rounded,
-                    color: Colors.white,
-                    size: 18,
-                  ),
-                  const SizedBox(width: 6),
-                  Text(
-                    '${_attendanceRecords.length}',
-                    style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ],
         ),
         body: content,
       );
