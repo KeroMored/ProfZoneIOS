@@ -125,7 +125,7 @@ extension TeacherToneColor on TeacherTone {
       case TeacherTone.accent:
         return AppColors.accent;
       case TeacherTone.warm:
-        return AppColors.secondary;
+        return AppColors.secondaryDeep;
       case TeacherTone.neutral:
         return AppColors.primaryLight;
       case TeacherTone.danger:
@@ -244,6 +244,10 @@ class TeacherStudentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final hasMeta = (group != null && group!.trim().isNotEmpty) ||
         (grade != null && grade!.trim().isNotEmpty);
+    // لما الصف مفيهوش لا مجموعة ولا صف دراسي، زرار الخيارات بيقف جنب
+    // الاسم في نفس السطر بدل ما ينزل لوحده تحت.
+    final inlineTrailing = trailing != null && !hasMeta;
+    final showMetaRow = hasMeta || (!inlineTrailing && trailing == null);
     final radius = BorderRadius.circular(14);
 
     final content = Padding(
@@ -285,9 +289,13 @@ class TeacherStudentCard extends StatelessWidget {
                   ),
                 ),
               ],
+              if (inlineTrailing) ...[
+                const SizedBox(width: 8),
+                trailing!,
+              ],
             ],
           ),
-          if (hasMeta || trailing == null) ...[
+          if (showMetaRow) ...[
             SizedBox(height: dense ? 5 : 7),
             Row(
               children: [
@@ -312,21 +320,14 @@ class TeacherStudentCard extends StatelessWidget {
                     ),
                   ),
                 const Spacer(),
-                trailing ??
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 13,
-                      color: AppColors.textDisabled,
-                    ),
+                if (!inlineTrailing)
+                  trailing ??
+                      const Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 13,
+                        color: AppColors.textDisabled,
+                      ),
               ],
-            ),
-          ] else ...[
-            Align(
-              alignment: AlignmentDirectional.centerEnd,
-              child: Padding(
-                padding: const EdgeInsets.only(top: 2),
-                child: trailing!,
-              ),
             ),
           ],
         ],
@@ -668,6 +669,388 @@ class TeacherNavCard extends StatelessWidget {
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// The top of every teacher page: the page title with the thin orange rule
+/// beside it, a quiet subtitle under it, and the page's icon actions on the far
+/// side. It is the same shape as the title inside the login card, so every page
+/// starts the same way.
+class TeacherPageHeader extends StatelessWidget {
+  final String title;
+  final String? subtitle;
+  final List<Widget> actions;
+
+  const TeacherPageHeader({
+    super.key,
+    required this.title,
+    this.subtitle,
+    this.actions = const [],
+  });
+
+  /// Height the header needs inside an [AppBar] (title + subtitle + breathing
+  /// room). Use it for `toolbarHeight`.
+  static const double height = 72;
+
+  @override
+  Widget build(BuildContext context) {
+    final hasSubtitle = subtitle != null && subtitle!.trim().isNotEmpty;
+    return Row(
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Row(
+                children: [
+                  Container(
+                    width: 24,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.secondaryDeep,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Flexible(
+                    child: Text(
+                      title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 19.5,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.textPrimary,
+                        height: 1.25,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              if (hasSubtitle) ...[
+                const SizedBox(height: 4),
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(start: 32),
+                  child: Text(
+                    subtitle!,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w500,
+                      color: AppColors.textSecondary,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        if (actions.isNotEmpty) ...[
+          const SizedBox(width: 6),
+          Row(mainAxisSize: MainAxisSize.min, children: actions),
+        ],
+      ],
+    );
+  }
+}
+
+/// One icon action in a page header: a white rounded square with a hairline
+/// border, so the actions read as part of the page instead of bare Material
+/// icons. An optional [badge] puts a small orange count on the corner.
+class TeacherIconAction extends StatelessWidget {
+  final IconData icon;
+  final String tooltip;
+  final VoidCallback? onPressed;
+  final String? badge;
+  final bool busy;
+
+  const TeacherIconAction({
+    super.key,
+    required this.icon,
+    required this.tooltip,
+    this.onPressed,
+    this.badge,
+    this.busy = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsetsDirectional.only(start: 8),
+      child: Tooltip(
+        message: tooltip,
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            onTap: busy ? null : onPressed,
+            borderRadius: BorderRadius.circular(12),
+            child: Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: Stack(
+                clipBehavior: Clip.none,
+                alignment: Alignment.center,
+                children: [
+                  if (busy)
+                    const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        valueColor: AlwaysStoppedAnimation<Color>(
+                          AppColors.primary,
+                        ),
+                      ),
+                    )
+                  else
+                    Icon(icon, size: 19, color: AppColors.primary),
+                  if (badge != null && !busy)
+                    PositionedDirectional(
+                      top: -5,
+                      end: -5,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 4,
+                          vertical: 1,
+                        ),
+                        constraints: const BoxConstraints(minWidth: 14),
+                        decoration: BoxDecoration(
+                          color: AppColors.secondaryDeep,
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          badge!,
+                          textAlign: TextAlign.center,
+                          style: const TextStyle(
+                            fontSize: 9,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A calm entrance for list items: a short fade with a small rise, staggered a
+/// little per row so a list settles instead of jumping. Replaces the older
+/// alternating slide so lists feel quiet rather than animated.
+class TeacherStagger extends StatefulWidget {
+  final int index;
+  final Widget child;
+
+  const TeacherStagger({
+    super.key,
+    required this.index,
+    required this.child,
+  });
+
+  @override
+  State<TeacherStagger> createState() => _TeacherStaggerState();
+}
+
+class _TeacherStaggerState extends State<TeacherStagger>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(milliseconds: 340),
+    vsync: this,
+  );
+
+  late final Animation<double> _fade = CurvedAnimation(
+    parent: _controller,
+    curve: Curves.easeOut,
+  );
+
+  late final Animation<Offset> _rise = Tween<Offset>(
+    begin: const Offset(0, 0.06),
+    end: Offset.zero,
+  ).animate(CurvedAnimation(parent: _controller, curve: Curves.easeOutCubic));
+
+  @override
+  void initState() {
+    super.initState();
+    final delay = (widget.index.clamp(0, 8)) * 45;
+    Future.delayed(Duration(milliseconds: delay), () {
+      if (mounted) _controller.forward();
+    });
+  }
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return FadeTransition(
+      opacity: _fade,
+      child: SlideTransition(position: _rise, child: widget.child),
+    );
+  }
+}
+
+/// Arabic wording for the numbers the teacher pages show, so counts read
+/// naturally instead of "1 طلاب".
+class TeacherFormat {
+  TeacherFormat._();
+
+  static const List<String> _weekdays = [
+    'الاثنين',
+    'الثلاثاء',
+    'الأربعاء',
+    'الخميس',
+    'الجمعة',
+    'السبت',
+    'الأحد',
+  ];
+
+  static const List<String> _months = [
+    'يناير',
+    'فبراير',
+    'مارس',
+    'أبريل',
+    'مايو',
+    'يونيو',
+    'يوليو',
+    'أغسطس',
+    'سبتمبر',
+    'أكتوبر',
+    'نوفمبر',
+    'ديسمبر',
+  ];
+
+  static String weekday(DateTime date) => _weekdays[date.weekday - 1];
+
+  static String month(DateTime date) => _months[date.month - 1];
+
+  /// «الخميس 31 ديسمبر» — with the year only when it is not this year.
+  static String dayAndDate(DateTime date, {DateTime? now}) {
+    final today = now ?? DateTime.now();
+    final base = '${weekday(date)} ${date.day} ${month(date)}';
+    return date.year == today.year ? base : '$base ${date.year}';
+  }
+
+  /// «4:30 م» — 12-hour clock with the Arabic meridiem.
+  static String time(DateTime date) {
+    final hour = date.hour % 12 == 0 ? 12 : date.hour % 12;
+    final minute = date.minute.toString().padLeft(2, '0');
+    final suffix = date.hour < 12 ? 'ص' : 'م';
+    return '$hour:$minute $suffix';
+  }
+
+  static String students(int n) {
+    if (n == 1) return 'طالب واحد';
+    if (n == 2) return 'طالبين';
+    if (n >= 3 && n <= 10) return '$n طلاب';
+    return '$n طالب';
+  }
+
+  static String groups(int n) {
+    if (n == 1) return 'مجموعة واحدة';
+    if (n == 2) return 'مجموعتين';
+    if (n >= 3 && n <= 10) return '$n مجموعات';
+    return '$n مجموعة';
+  }
+
+  static String sessions(int n) {
+    if (n == 1) return 'حصة واحدة';
+    if (n == 2) return 'حصتين';
+    if (n >= 3 && n <= 10) return '$n حصص';
+    return '$n حصة';
+  }
+}
+
+/// One side of [TeacherSegmentedTabs].
+class TeacherTabItem {
+  final IconData icon;
+  final String label;
+
+  const TeacherTabItem({required this.icon, required this.label});
+}
+
+/// The switch used inside a group to move between its students and its
+/// lessons: a quiet track with a white pill on the selected side, so it reads
+/// as the same card language as everything else on the page.
+class TeacherSegmentedTabs extends StatelessWidget {
+  final TabController controller;
+  final List<TeacherTabItem> tabs;
+
+  const TeacherSegmentedTabs({
+    super.key,
+    required this.controller,
+    required this.tabs,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: AppColors.surfaceVariant,
+        borderRadius: BorderRadius.circular(14),
+      ),
+      child: TabBar(
+        controller: controller,
+        indicatorSize: TabBarIndicatorSize.tab,
+        dividerColor: Colors.transparent,
+        overlayColor: WidgetStateProperty.all(Colors.transparent),
+        splashFactory: NoSplash.splashFactory,
+        indicator: BoxDecoration(
+          color: AppColors.surface,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: AppColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: AppColors.primaryDark.withValues(alpha: 0.06),
+              blurRadius: 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        labelColor: AppColors.primary,
+        unselectedLabelColor: AppColors.textSecondary,
+        labelStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w700,
+        ),
+        unselectedLabelStyle: const TextStyle(
+          fontSize: 13.5,
+          fontWeight: FontWeight.w600,
+        ),
+        tabs: [
+          for (final tab in tabs)
+            Tab(
+              height: 40,
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  Icon(tab.icon, size: 17),
+                  const SizedBox(width: 6),
+                  Text(tab.label),
+                ],
+              ),
+            ),
+        ],
       ),
     );
   }

@@ -41,16 +41,16 @@ class GroupCard extends StatelessWidget {
       padding: EdgeInsets.only(bottom: context.h(1.1)),
       child: TeacherSurfaceCard(
         onTap: onTap,
-        padding: const EdgeInsets.fromLTRB(16, 13, 8, 12),
-        child: Column(
+        padding: const EdgeInsets.fromLTRB(16, 12, 8, 12),
+        child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
           children: [
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Expanded(
-                  child: Text(
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
                     name,
                     maxLines: 2,
                     overflow: TextOverflow.ellipsis,
@@ -61,56 +61,66 @@ class GroupCard extends StatelessWidget {
                       color: AppColors.textPrimary,
                     ),
                   ),
-                ),
-                const SizedBox(width: 4),
-                _buildPopupMenu(context),
-              ],
-            ),
-            if (showDescription) ...[
-              const SizedBox(height: 3),
-              Text(
-                description,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                  fontSize: 11.5,
-                  color: AppColors.textDisabled,
-                  height: 1.3,
-                ),
+                  if (showDescription) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      description,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 11.5,
+                        color: AppColors.textDisabled,
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 8),
+                  Row(
+                    children: [
+                      if (group.dayOfWeek.trim().isNotEmpty)
+                        TeacherInfoChip(
+                          icon: Icons.calendar_today_rounded,
+                          label: group.dayOfWeek.trim(),
+                          tone: TeacherTone.brand,
+                        ),
+                      if (group.dayOfWeek.trim().isNotEmpty &&
+                          group.time.trim().isNotEmpty)
+                        const SizedBox(width: 8),
+                      if (group.time.trim().isNotEmpty)
+                        TeacherInfoChip(
+                          icon: Icons.access_time_rounded,
+                          label: group.time.trim(),
+                          tone: TeacherTone.warm,
+                        ),
+                      const Spacer(),
+                      if (group.isArchived)
+                        const TeacherStatusPill(
+                          label: 'مؤرشفة',
+                          tone: TeacherTone.neutral,
+                          icon: Icons.archive_rounded,
+                        ),
+                    ],
+                  ),
+                ],
               ),
-            ],
-            const SizedBox(height: 6),
-            Padding(
-              padding: const EdgeInsets.only(right: 8),
-              child: Row(
+            ),
+            const SizedBox(width: 6),
+            // عمود واحد على الشمال: القائمة فوق والسهم تحت، فالاتنين على
+            // نفس الخط بدل ما يبقوا متزحلقين.
+            SizedBox(
+              width: 30,
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  if (group.dayOfWeek.trim().isNotEmpty)
-                    TeacherInfoChip(
-                      icon: Icons.calendar_today_rounded,
-                      label: group.dayOfWeek.trim(),
-                      tone: TeacherTone.brand,
-                    ),
-                  if (group.dayOfWeek.trim().isNotEmpty &&
-                      group.time.trim().isNotEmpty)
-                    const SizedBox(width: 8),
-                  if (group.time.trim().isNotEmpty)
-                    TeacherInfoChip(
-                      icon: Icons.access_time_rounded,
-                      label: group.time.trim(),
-                      tone: TeacherTone.warm,
-                    ),
-                  const Spacer(),
-                  if (group.isArchived)
-                    const TeacherStatusPill(
-                      label: 'مؤرشفة',
-                      tone: TeacherTone.neutral,
-                      icon: Icons.archive_rounded,
-                    )
-                  else
-                    const Icon(
-                      Icons.arrow_forward_ios_rounded,
-                      size: 13,
-                      color: AppColors.textDisabled,
+                  _buildPopupMenu(context),
+                  if (!group.isArchived)
+                    const Padding(
+                      padding: EdgeInsets.only(top: 6),
+                      child: Icon(
+                        Icons.arrow_forward_ios_rounded,
+                        size: 13,
+                        color: AppColors.textDisabled,
+                      ),
                     ),
                 ],
               ),

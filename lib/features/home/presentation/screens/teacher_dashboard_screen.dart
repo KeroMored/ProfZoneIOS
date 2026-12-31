@@ -33,7 +33,6 @@ import '../../../settings/presentation/cubit/settings_state.dart';
 import '../../../notifications/presentation/screens/teacher_notifications_screen.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart'
     show ShimmerGroupCard;
-import '../../../../shared/widgets/states/premium_empty_state.dart';
 import '../widgets/teacher/teacher_bottom_nav.dart';
 import '../widgets/teacher/teacher_more_page.dart';
 import '../../../../shared/widgets/teacher/teacher_ui.dart';
@@ -296,49 +295,20 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             ),
           ],
           child: Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: AppColors.background,
             appBar: AppBar(
-              title: Text(
-                _getAppBarTitle(),
-                style: TextStyle(
-                    fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
-              ),
-              toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
+              backgroundColor: AppColors.background,
+              surfaceTintColor: Colors.transparent,
               elevation: 0,
-              actions: [
-                if (_currentIndex ==
-                    0) // Today's sessions tab - show sync badge
-                  SyncBadgeWidget(
-                    onPressed: () => _attendanceCubit.bulkSyncSessions(),
-                  ),
-                if (_currentIndex == 1) ...[
-                  // Groups tab - show archive button
-                  IconButton(
-                    icon: Icon(Icons.archive,
-                        size: context.isMobile
-                            ? context.icon(6)
-                            : context.icon(5)),
-                    tooltip: 'المجموعات المؤرشفة',
-                    onPressed: _navigateToArchivedGroups,
-                  ),
-                  IconButton(
-                    icon: Icon(Icons.add,
-                        size: context.isMobile
-                            ? context.icon(6)
-                            : context.icon(5)),
-                    onPressed: () => _showCreateGroupDialog(context),
-                  ),
-                ],
-                if (_currentIndex == 2) // Students tab - show archived students
-                  IconButton(
-                    icon: Icon(Icons.archive,
-                        size: context.isMobile
-                            ? context.icon(6)
-                            : context.icon(5)),
-                    tooltip: 'الطلاب المؤرشفون',
-                    onPressed: _navigateToArchivedStudents,
-                  ),
-              ],
+              scrolledUnderElevation: 0,
+              toolbarHeight: TeacherPageHeader.height,
+              titleSpacing: 16,
+              automaticallyImplyLeading: false,
+              title: TeacherPageHeader(
+                title: _pageTitle,
+                subtitle: _pageSubtitle,
+                actions: _headerActions(),
+              ),
             ),
             body: _buildBody(),
             floatingActionButton: _buildFAB(),
@@ -377,7 +347,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return null;
   }
 
-  String _getAppBarTitle() {
+  String get _pageTitle {
     switch (_currentIndex) {
       case 0:
         return 'حصص اليوم';
@@ -389,6 +359,58 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         return 'المزيد';
       default:
         return 'مرحباً ${widget.teacherName}';
+    }
+  }
+
+  /// السطر الصغير تحت عنوان الصفحة: التاريخ النهاردة في الرئيسية، وسطر وصفي
+  /// قصير في باقي الصفحات.
+  String get _pageSubtitle {
+    switch (_currentIndex) {
+      case 0:
+        return TeacherFormat.dayAndDate(DateTime.now());
+      case 1:
+        return 'مجموعاتك النشطة';
+      case 2:
+        return 'كل طلابك في مكان واحد';
+      case 4:
+        return 'إعداداتك وأدواتك';
+      default:
+        return '';
+    }
+  }
+
+  /// أزرار الصفحة في الهيدر، بنفس شكل الكاردات (مربع أبيض بحواف رفيعة).
+  List<Widget> _headerActions() {
+    switch (_currentIndex) {
+      case 0:
+        return [
+          SyncBadgeWidget(
+            onPressed: () => _attendanceCubit.bulkSyncSessions(),
+          ),
+        ];
+      case 1:
+        return [
+          TeacherIconAction(
+            icon: Icons.archive_rounded,
+            tooltip: 'المجموعات المؤرشفة',
+            onPressed: _navigateToArchivedGroups,
+          ),
+          TeacherIconAction(
+            icon: Icons.add_rounded,
+            tooltip: 'مجموعة جديدة',
+            onPressed: () => _showCreateGroupDialog(context),
+          ),
+        ];
+      case 2:
+        return [
+          TeacherIconAction(
+            icon: Icons.archive_rounded,
+            tooltip: 'الطلاب المؤرشفون',
+            onPressed: _navigateToArchivedStudents,
+          ),
+        ];
+      default:
+        return const [];
     }
   }
 
@@ -456,9 +478,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
               itemCount: todayGroups.length,
               itemBuilder: (context, index) {
                 // Alternate animation direction: even from right, odd from left
-                return _AnimatedSlideCard(
+                return TeacherStagger(
                   index: index,
-                  fromLeft: index.isOdd,
                   child: TodaySessionCard(
                     group: todayGroups[index],
                     onTap: () => _openAttendanceScanner(todayGroups[index]),
@@ -499,28 +520,37 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         }
 
         if (groups.isEmpty && state is GroupsError) {
-          return PremiumEmptyState(
-            icon: Icons.refresh,
+          return TeacherEmptyState(
+            icon: Icons.cloud_off_rounded,
             title: 'تعذر تحميل المجموعات',
             subtitle: state.message,
-            actionLabel: 'إعادة المحاولة',
-            onAction: () {
-              _groupsCubit.loadGroups(
-                teacherId: widget.teacherId,
-                status: GroupStatus.active,
-              );
-            },
+            tone: TeacherTone.danger,
+            action: TeacherButton(
+              label: 'إعادة المحاولة',
+              icon: Icons.refresh_rounded,
+              expanded: false,
+              onPressed: () {
+                _groupsCubit.loadGroups(
+                  teacherId: widget.teacherId,
+                  status: GroupStatus.active,
+                );
+              },
+            ),
           );
         }
 
         // فاضي فعلاً: النتيجة وصلت من السيرفر وطلعت صفر.
         if (groups.isEmpty) {
-          return PremiumEmptyState(
-            icon: Icons.group_add,
+          return TeacherEmptyState(
+            icon: Icons.groups_2_rounded,
             title: 'لا توجد مجموعات',
-            subtitle: 'ابدأ بإنشاء مجموعة جديدة',
-            actionLabel: 'إنشاء مجموعة',
-            onAction: () => _showCreateGroupDialog(context),
+            subtitle: 'ابدأ بإنشاء أول مجموعة لطلابك',
+            action: TeacherButton(
+              label: 'إنشاء مجموعة',
+              icon: Icons.add_rounded,
+              expanded: false,
+              onPressed: () => _showCreateGroupDialog(context),
+            ),
           );
         }
 
@@ -560,8 +590,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
                       );
                     }
 
-                    return Padding(
-                      padding: EdgeInsets.only(bottom: context.h(1.5)),
+                    return TeacherStagger(
+                      index: index,
                       child: GroupCard(
                         group: groups[index],
                         onTap: () => _openGroupDetail(groups[index]),
@@ -859,87 +889,5 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       icon: Icons.exit_to_app_rounded,
     );
     return confirmed;
-  }
-}
-
-class _AnimatedSlideCard extends StatefulWidget {
-  final int index;
-  final bool fromLeft;
-  final Widget child;
-
-  const _AnimatedSlideCard({
-    required this.index,
-    required this.fromLeft,
-    required this.child,
-  });
-
-  @override
-  State<_AnimatedSlideCard> createState() => _AnimatedSlideCardState();
-}
-
-class _AnimatedSlideCardState extends State<_AnimatedSlideCard>
-    with SingleTickerProviderStateMixin {
-  late AnimationController _controller;
-  late Animation<Offset> _slideAnimation;
-  late Animation<double> _fadeAnimation;
-
-  @override
-  void initState() {
-    super.initState();
-
-    // Create animation controller with staggered delay based on index
-    _controller = AnimationController(
-      duration: const Duration(milliseconds: 600),
-      vsync: this,
-    );
-
-    // Slide animation - from left or right based on index
-    _slideAnimation = Tween<Offset>(
-      begin: widget.fromLeft ? const Offset(-1.0, 0.0) : const Offset(1.0, 0.0),
-      end: Offset.zero,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeOutCubic,
-      ),
-    );
-
-    // Fade animation
-    _fadeAnimation = Tween<double>(
-      begin: 0.0,
-      end: 1.0,
-    ).animate(
-      CurvedAnimation(
-        parent: _controller,
-        curve: Curves.easeIn,
-      ),
-    );
-
-    // Start animation with staggered delay
-    Future.delayed(
-      Duration(milliseconds: widget.index * 100), // 100ms delay per card
-      () {
-        if (mounted) {
-          _controller.forward();
-        }
-      },
-    );
-  }
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return FadeTransition(
-      opacity: _fadeAnimation,
-      child: SlideTransition(
-        position: _slideAnimation,
-        child: widget.child,
-      ),
-    );
   }
 }
