@@ -12,10 +12,14 @@ class TeacherLoginForm extends StatefulWidget {
   final bool isLoading;
   final void Function(String email, String password) onSubmit;
 
+  /// Which of the three primary button treatments to use.
+  final TeacherButtonVariant buttonVariant;
+
   const TeacherLoginForm({
     super.key,
     required this.isLoading,
     required this.onSubmit,
+    this.buttonVariant = TeacherButtonVariant.plain,
   });
 
   @override
@@ -170,11 +174,34 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
             label: 'تسجيل الدخول',
             loading: isLoading,
             loadingLabel: 'جاري الدخول...',
-            height: 60,
+            height: switch (widget.buttonVariant) {
+              TeacherButtonVariant.accent => 56,
+              _ => 66,
+            },
+            radius: switch (widget.buttonVariant) {
+              TeacherButtonVariant.accent => 14,
+              _ => 18,
+            },
             labelSize: 15.5,
+            variant: widget.buttonVariant,
+            trailingIcon: widget.buttonVariant == TeacherButtonVariant.accent
+                ? Icons.arrow_back_rounded
+                : null,
             onPressed: isLoading ? null : _submit,
-            radius: 14,
           ),
+          if (widget.buttonVariant == TeacherButtonVariant.accent) ...[
+            const SizedBox(height: 10),
+            Center(
+              child: Container(
+                width: 46,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryDeep,
+                  borderRadius: BorderRadius.circular(1),
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );

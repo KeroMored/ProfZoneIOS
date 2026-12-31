@@ -7,12 +7,19 @@ import 'package:go_router/go_router.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../data/models/user_model.dart';
 import '../cubit/auth_cubit.dart';
 import '../cubit/auth_state.dart';
 
 class RoleSelectionScreen extends StatefulWidget {
-  const RoleSelectionScreen({super.key});
+  /// Which of the three primary button treatments to use for the entries.
+  final TeacherButtonVariant buttonVariant;
+
+  const RoleSelectionScreen({
+    super.key,
+    this.buttonVariant = TeacherButtonVariant.plain,
+  });
 
   @override
   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
@@ -352,6 +359,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                           !isTeacherLoading,
                                       filled: true,
                                       tint: AppColors.primary,
+                                      variant: widget.buttonVariant,
                                       onTap: () {
                                         if (!_isAnyButtonProcessing) {
                                           context.push('/teacher-login');
@@ -375,6 +383,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                           !_isNavigatingToStudent,
                                       filled: false,
                                       tint: AppColors.accent,
+                                      variant: widget.buttonVariant,
                                       onTap: () async {
                                         if (_isAnyButtonProcessing) return;
 
@@ -480,6 +489,7 @@ class _RoleButton extends StatefulWidget {
   final bool isDisabled;
   final bool filled;
   final Color tint;
+  final TeacherButtonVariant variant;
   final VoidCallback onTap;
 
   const _RoleButton({
@@ -491,6 +501,7 @@ class _RoleButton extends StatefulWidget {
     this.isDisabled = false,
     required this.filled,
     required this.tint,
+    this.variant = TeacherButtonVariant.plain,
     required this.onTap,
   });
 
@@ -525,6 +536,10 @@ class _RoleButtonState extends State<_RoleButton>
   Widget build(BuildContext context) {
     final isButtonDisabled = widget.isLoading || widget.isDisabled;
     final filled = widget.filled;
+    final accent = widget.variant == TeacherButtonVariant.accent;
+    final raised = widget.variant == TeacherButtonVariant.raised;
+    final radius = accent ? 14.0 : 18.0;
+    final rowHeight = accent ? context.h(8.4) : context.h(10.2);
 
     final titleColor = filled ? Colors.white : AppColors.primary;
     final subtitleColor =
@@ -544,17 +559,25 @@ class _RoleButtonState extends State<_RoleButton>
         child: Opacity(
           opacity: widget.isDisabled ? 0.5 : 1.0,
           child: Container(
-            height: context.h(9),
+            height: rowHeight,
             decoration: BoxDecoration(
-              color: filled ? AppColors.primary : AppColors.surface,
-              borderRadius: BorderRadius.circular(14),
+              color: filled && !raised ? AppColors.primary : null,
+              gradient: filled && raised
+                  ? const LinearGradient(
+                      begin: Alignment.topCenter,
+                      end: Alignment.bottomCenter,
+                      colors: [Color(0xFF1B4A80), AppColors.primary],
+                    )
+                  : null,
+              borderRadius: BorderRadius.circular(radius),
               border: filled ? null : Border.all(color: AppColors.border),
               boxShadow: filled
                   ? [
                       BoxShadow(
-                        color: AppColors.primaryDark.withValues(alpha: 0.18),
-                        blurRadius: 16,
-                        offset: const Offset(0, 8),
+                        color: AppColors.primaryDark
+                            .withValues(alpha: raised ? 0.26 : 0.18),
+                        blurRadius: raised ? 20 : 16,
+                        offset: Offset(0, raised ? 9 : 8),
                       ),
                     ]
                   : null,
@@ -563,7 +586,7 @@ class _RoleButtonState extends State<_RoleButton>
               color: Colors.transparent,
               child: InkWell(
                 onTap: isButtonDisabled ? null : widget.onTap,
-                borderRadius: BorderRadius.circular(14),
+                borderRadius: BorderRadius.circular(radius),
                 splashColor: (filled ? Colors.white : widget.tint)
                     .withValues(alpha: 0.08),
                 highlightColor: (filled ? Colors.white : widget.tint)
@@ -628,6 +651,16 @@ class _RoleButtonState extends State<_RoleButton>
                           ],
                         ),
                       ),
+                      if (accent && !widget.isLoading) ...[
+                        const SizedBox(width: 8),
+                        Icon(
+                          Icons.arrow_back_rounded,
+                          size: 18,
+                          color: filled
+                              ? Colors.white
+                              : AppColors.primary.withValues(alpha: 0.7),
+                        ),
+                      ],
                     ],
                   ),
                 ),

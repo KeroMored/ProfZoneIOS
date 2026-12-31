@@ -8,6 +8,19 @@ import 'teacher_ui.dart';
 /// roles: primary, tonal, ghost and danger.
 enum TeacherButtonStyle { primary, tonal, ghost, danger }
 
+/// Three treatments of the primary button, offered as a choice on the login
+/// and entry screens. Everything else about the button stays the same.
+enum TeacherButtonVariant {
+  /// Flat navy, generous corner radius, no icon.
+  plain,
+
+  /// Navy with a subtle vertical gradient and a soft shadow.
+  raised,
+
+  /// Shorter navy with a trailing arrow.
+  accent,
+}
+
 class TeacherButton extends StatelessWidget {
   final String label;
   final IconData? icon;
@@ -28,6 +41,12 @@ class TeacherButton extends StatelessWidget {
   /// Label size, for forms that sit next to taller fields.
   final double? labelSize;
 
+  /// Primary button treatment.
+  final TeacherButtonVariant variant;
+
+  /// Optional icon shown after the label.
+  final IconData? trailingIcon;
+
   const TeacherButton({
     super.key,
     required this.label,
@@ -40,6 +59,8 @@ class TeacherButton extends StatelessWidget {
     this.height,
     this.loadingLabel,
     this.labelSize,
+    this.variant = TeacherButtonVariant.plain,
+    this.trailingIcon,
   });
 
   @override
@@ -119,27 +140,57 @@ class TeacherButton extends StatelessWidget {
                   ),
                 ),
               ),
+              if (trailingIcon != null) ...[
+                const SizedBox(width: 10),
+                Icon(trailingIcon, size: 19, color: foreground),
+              ],
             ],
           );
 
     final dimmed = onPressed == null && !loading;
-    final button = Material(
-      color: dimmed ? background.withValues(alpha: 0.45) : background,
-      borderRadius: BorderRadius.circular(radius),
-      child: InkWell(
-        onTap: enabled ? onPressed : null,
+    final fill = dimmed ? background.withValues(alpha: 0.45) : background;
+    final raised = style == TeacherButtonStyle.primary &&
+        variant == TeacherButtonVariant.raised;
+
+    final button = Container(
+      decoration: raised
+          ? BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: dimmed
+                    ? [fill, fill.withValues(alpha: 0.9)]
+                    : const [Color(0xFF1B4A80), AppColors.primary],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: AppColors.primaryDark
+                      .withValues(alpha: dimmed ? 0.10 : 0.26),
+                  blurRadius: 20,
+                  offset: const Offset(0, 9),
+                ),
+              ],
+            )
+          : null,
+      child: Material(
+        color: raised ? Colors.transparent : fill,
         borderRadius: BorderRadius.circular(radius),
-        child: Container(
-          height: height,
-          padding: const EdgeInsets.symmetric(horizontal: 20),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(radius),
-            border: border == BorderSide.none
-                ? null
-                : Border.fromBorderSide(border),
+        child: InkWell(
+          onTap: enabled ? onPressed : null,
+          borderRadius: BorderRadius.circular(radius),
+          child: Container(
+            height: height,
+            padding: const EdgeInsets.symmetric(horizontal: 20),
+            decoration: BoxDecoration(
+              borderRadius: BorderRadius.circular(radius),
+              border: border == BorderSide.none
+                  ? null
+                  : Border.fromBorderSide(border),
+            ),
+            alignment: Alignment.center,
+            child: content,
           ),
-          alignment: Alignment.center,
-          child: content,
         ),
       ),
     );
