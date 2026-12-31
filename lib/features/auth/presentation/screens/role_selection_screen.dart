@@ -18,7 +18,8 @@ class RoleSelectionScreen extends StatefulWidget {
   State<RoleSelectionScreen> createState() => _RoleSelectionScreenState();
 }
 
-class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerProviderStateMixin {
+class _RoleSelectionScreenState extends State<RoleSelectionScreen>
+    with TickerProviderStateMixin {
   bool _isNavigatingToStudent = false;
   bool _isAnyButtonProcessing = false; // Global flag to prevent multiple taps
   late AnimationController _controller;
@@ -62,7 +63,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
 
     // Teacher button slides from left
     _teacherButtonSlideAnimation = Tween<Offset>(
-      begin: const Offset(-1.2, 0),
+      begin: const Offset(-0.25, 0),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -73,7 +74,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
 
     // Student button slides from right
     _studentButtonSlideAnimation = Tween<Offset>(
-      begin: const Offset(1.2, 0),
+      begin: const Offset(0.25, 0),
       end: Offset.zero,
     ).animate(
       CurvedAnimation(
@@ -93,334 +94,378 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen> with TickerPr
 
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.of(context).size;
+    final headerHeight = MediaQuery.of(context).size.height * 0.52;
 
     return Scaffold(
-      body: Container(
-        width: double.infinity,
-        height: double.infinity,
-        decoration: const BoxDecoration(
-         color: Colors.white
-        ),
-        child: Stack(
-          children: [
-            // Animated background patterns
-            ...List.generate(6, (index) {
-              return Positioned(
-                top: (index % 3) * size.height / 3 - 100,
-                left: (index % 2 == 0) ? -100 : null,
-                right: (index % 2 == 1) ? -100 : null,
-                child: FadeTransition(
-                  opacity: _fadeAnimation,
-                  child: Container(
-                    width: 250,
-                    height: 250,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      gradient: RadialGradient(
-                        colors: [
-                          AppColors.primary.withValues(alpha: 0.03),
-                          Colors.transparent,
+      backgroundColor: AppColors.background,
+      body: BlocConsumer<AuthCubit, AuthState>(
+        listener: (context, state) {
+          // Reset global processing flag when auth completes
+          if (state is AuthAuthenticated || state is AuthError) {
+            if (mounted) {
+              setState(() => _isAnyButtonProcessing = false);
+            }
+          }
+
+          if (state is AuthAuthenticated) {
+            if (state.user.role == UserRole.admin) {
+              context.go('/admin-dashboard');
+            } else if (state.user.isTeacher) {
+              context.go('/teacher-home', extra: state.user);
+            } else if (state.user.isStudent) {
+              context.go('/student-home', extra: state.user);
+            }
+          } else if (state is AuthError) {
+            // Only show error if it's a real error (not just intermediate state)
+            if (mounted) {
+              // Wait a bit to see if auth listener fixes it
+              Future.delayed(const Duration(milliseconds: 500), () {
+                if (mounted) {
+                  final currentState = context.read<AuthCubit>().state;
+                  // Only show error if still in error state after delay
+                  if (currentState is AuthError) {
+                    String errorMessage = state.message;
+                    if (errorMessage.contains('cancel')) {
+                      errorMessage = 'تم إلغاء تسجيل الدخول';
+                    } else if (errorMessage.contains('network') ||
+                        errorMessage.contains('internet')) {
+                      errorMessage = 'خطأ في الاتصال. يرجى التحقق من الإنترنت';
+                    } else if (!errorMessage.contains('غير مصرح') &&
+                        !errorMessage.contains('فشل')) {
+                      // Skip generic errors - might be false positives
+                      return;
+                    }
+
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(
+                        content: Text(errorMessage),
+                        backgroundColor: AppColors.error,
+                        behavior: SnackBarBehavior.floating,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        margin: const EdgeInsets.all(20),
+                      ),
+                    );
+                  }
+                }
+              });
+            }
+          }
+        },
+        builder: (context, state) {
+          final isTeacherLoading = state is AuthLoading;
+
+          // Update global flag based on any loading state
+          if (isTeacherLoading || _isNavigatingToStudent) {
+            _isAnyButtonProcessing = true;
+          } else {
+            _isAnyButtonProcessing = false;
+          }
+
+          return Column(
+            children: [
+              SizedBox(
+                height: headerHeight,
+                child: Container(
+                  width: double.infinity,
+                  decoration: const BoxDecoration(
+                    gradient: LinearGradient(
+                      begin: Alignment.topRight,
+                      end: Alignment.bottomLeft,
+                      colors: [
+                        AppColors.primaryDark,
+                        AppColors.primary,
+                        AppColors.accent,
+                      ],
+                      stops: [0.0, 0.6, 1.0],
+                    ),
+                  ),
+                  child: Stack(
+                    children: [
+                      Positioned(
+                        bottom: -MediaQuery.of(context).size.width * 0.22,
+                        right: -MediaQuery.of(context).size.width * 0.18,
+                        child: Container(
+                          width: MediaQuery.of(context).size.width * 0.62,
+                          height: MediaQuery.of(context).size.width * 0.62,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            gradient: RadialGradient(
+                              colors: [
+                                AppColors.secondary.withValues(alpha: 0.5),
+                                AppColors.secondary.withValues(alpha: 0.0),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      SafeArea(
+                        bottom: false,
+                        child: Center(
+                          child: Column(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: [
+                              ScaleTransition(
+                                scale: _logoScaleAnimation,
+                                child: FadeTransition(
+                                  opacity: _fadeAnimation,
+                                  child: Container(
+                                    width: 74,
+                                    height: 74,
+                                    decoration: BoxDecoration(
+                                      color: Colors.white,
+                                      borderRadius: BorderRadius.circular(23),
+                                      boxShadow: [
+                                        BoxShadow(
+                                          color: AppColors.primaryDark
+                                              .withValues(alpha: 0.22),
+                                          blurRadius: 18,
+                                          offset: const Offset(0, 8),
+                                        ),
+                                      ],
+                                    ),
+                                    padding: const EdgeInsets.all(10),
+                                    child: Image.asset(
+                                      'assets/images/Logo.png',
+                                      fit: BoxFit.contain,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              SizedBox(height: context.h(1.6)),
+                              SlideTransition(
+                                position: _titleSlideAnimation,
+                                child: FadeTransition(
+                                  opacity: _fadeAnimation,
+                                  child: Column(
+                                    children: [
+                                      const Text(
+                                        'ProfZone',
+                                        style: TextStyle(
+                                          fontSize: 27,
+                                          fontWeight: FontWeight.w700,
+                                          color: Colors.white,
+                                          height: 1.2,
+                                          letterSpacing: 0.3,
+                                        ),
+                                      ),
+                                      const SizedBox(height: 6),
+                                      Text(
+                                        'احلم… اسعى… انجح',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w500,
+                                          color: Colors.white
+                                              .withValues(alpha: 0.85),
+                                          height: 1.3,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              Expanded(
+                child: Transform.translate(
+                  offset: Offset(0, -context.h(3)),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
+                    child: Container(
+                      padding: EdgeInsets.fromLTRB(
+                        context.w(4.5),
+                        context.h(2.6),
+                        context.w(4.5),
+                        context.h(2.2),
+                      ),
+                      decoration: BoxDecoration(
+                        color: AppColors.surface,
+                        borderRadius: BorderRadius.circular(22),
+                        border: Border.all(color: AppColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color:
+                                AppColors.primaryDark.withValues(alpha: 0.10),
+                            blurRadius: 24,
+                            offset: const Offset(0, 10),
+                          ),
+                        ],
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Expanded(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
+                                Row(
+                                  children: [
+                                    Container(
+                                      width: 26,
+                                      height: 3,
+                                      decoration: BoxDecoration(
+                                        color: AppColors.secondary,
+                                        borderRadius: BorderRadius.circular(2),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 8),
+                                    const Text(
+                                      'تسجيل الدخول',
+                                      style: TextStyle(
+                                        fontSize: 20,
+                                        fontWeight: FontWeight.w700,
+                                        color: AppColors.textPrimary,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                                const SizedBox(height: 6),
+                                const Text(
+                                  'اختر نوع حسابك للمتابعة',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    color: AppColors.textSecondary,
+                                    height: 1.4,
+                                  ),
+                                ),
+                                SizedBox(height: context.h(3)),
+                                SlideTransition(
+                                  position: _teacherButtonSlideAnimation,
+                                  child: FadeTransition(
+                                    opacity: _fadeAnimation,
+                                    child: _RoleButton(
+                                      icon: Icons.school_rounded,
+                                      title: 'تسجيل دخول المدرس',
+                                      subtitle: 'عبر البريد الإلكتروني',
+                                      loadingText: 'جاري التحقق...',
+                                      isLoading: isTeacherLoading,
+                                      isDisabled: _isAnyButtonProcessing &&
+                                          !isTeacherLoading,
+                                      filled: true,
+                                      tint: AppColors.primary,
+                                      onTap: () {
+                                        if (!_isAnyButtonProcessing) {
+                                          context.push('/teacher-login');
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(height: 14),
+                                SlideTransition(
+                                  position: _studentButtonSlideAnimation,
+                                  child: FadeTransition(
+                                    opacity: _fadeAnimation,
+                                    child: _RoleButton(
+                                      icon: Icons.qr_code_scanner_rounded,
+                                      title: 'تسجيل دخول الطالب',
+                                      subtitle: 'عبر QR Code أو كود الطالب',
+                                      loadingText: 'يتم التجهيز...',
+                                      isLoading: _isNavigatingToStudent,
+                                      isDisabled: _isAnyButtonProcessing &&
+                                          !_isNavigatingToStudent,
+                                      filled: false,
+                                      tint: AppColors.accent,
+                                      onTap: () async {
+                                        if (_isAnyButtonProcessing) return;
+
+                                        setState(() {
+                                          _isNavigatingToStudent = true;
+                                          _isAnyButtonProcessing = true;
+                                        });
+
+                                        try {
+                                          // Sign out any existing user before navigating to student login
+                                          final auth = FirebaseAuth.instance;
+                                          if (auth.currentUser != null) {
+                                            await auth.signOut();
+                                          }
+
+                                          if (!mounted) return;
+                                          context.push('/qr-scanner');
+                                        } catch (e) {
+                                          if (!mounted) return;
+                                          ScaffoldMessenger.of(context)
+                                              .showSnackBar(
+                                            SnackBar(
+                                              content: Text(
+                                                  'خطأ في الاتصال: ${e.toString()}'),
+                                              backgroundColor: AppColors.error,
+                                              behavior:
+                                                  SnackBarBehavior.floating,
+                                              shape: RoundedRectangleBorder(
+                                                borderRadius:
+                                                    BorderRadius.circular(12),
+                                              ),
+                                              margin: const EdgeInsets.all(20),
+                                            ),
+                                          );
+                                        } finally {
+                                          if (mounted) {
+                                            setState(() {
+                                              _isNavigatingToStudent = false;
+                                              _isAnyButtonProcessing = false;
+                                            });
+                                          }
+                                        }
+                                      },
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          Container(
+                            height: 1,
+                            color: AppColors.border.withValues(alpha: 0.8),
+                          ),
+                          const SizedBox(height: 12),
+                          InkWell(
+                            onTap: () => context.go('/home'),
+                            borderRadius: BorderRadius.circular(8),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 6),
+                              child: Row(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                children: [
+                                  Icon(
+                                    Icons.person_outline_rounded,
+                                    size: 17,
+                                    color: AppColors.primary
+                                        .withValues(alpha: 0.75),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  Text(
+                                    'تسجيل الدخول كضيف',
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: AppColors.primary
+                                          .withValues(alpha: 0.75),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
                         ],
                       ),
                     ),
                   ),
                 ),
-              );
-            }),
-
-            // Main content
-            SafeArea(
-              child: BlocConsumer<AuthCubit, AuthState>(
-                listener: (context, state) {
-                  // Reset global processing flag when auth completes
-                  if (state is AuthAuthenticated || state is AuthError) {
-                    if (mounted) {
-                      setState(() => _isAnyButtonProcessing = false);
-                    }
-                  }
-                  
-                  if (state is AuthAuthenticated) {
-                    if (state.user.role == UserRole.admin) {
-                      context.go('/admin-dashboard');
-                    } else if (state.user.isTeacher) {
-                      context.go('/teacher-home', extra: state.user);
-                    } else if (state.user.isStudent) {
-                      context.go('/student-home', extra: state.user);
-                    }
-                  } else if (state is AuthError) {
-                    // Only show error if it's a real error (not just intermediate state)
-                    // Skip showing snackbar - the auth listener will handle success
-                    // The error might be temporary and auth might succeed via listener
-                    if (mounted) {
-                      // Wait a bit to see if auth listener fixes it
-                      Future.delayed(const Duration(milliseconds: 500), () {
-                        if (mounted) {
-                          final currentState = context.read<AuthCubit>().state;
-                          // Only show error if still in error state after delay
-                          if (currentState is AuthError) {
-                            String errorMessage = state.message;
-                            if (errorMessage.contains('cancel')) {
-                              errorMessage = 'تم إلغاء تسجيل الدخول';
-                            } else if (errorMessage.contains('network') || errorMessage.contains('internet')) {
-                              errorMessage = 'خطأ في الاتصال. يرجى التحقق من الإنترنت';
-                            } else if (!errorMessage.contains('غير مصرح') && !errorMessage.contains('فشل')) {
-                              // Skip generic errors - might be false positives
-                              return;
-                            }
-
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              SnackBar(
-                                content: Text(errorMessage),
-                                backgroundColor: AppColors.error,
-                                behavior: SnackBarBehavior.floating,
-                                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                margin: const EdgeInsets.all(20),
-                              ),
-                            );
-                          }
-                        }
-                      });
-                    }
-                  }
-                },
-                builder: (context, state) {
-                  final isTeacherLoading = state is AuthLoading;
-                  
-                  // Update global flag based on any loading state
-                  if (isTeacherLoading || _isNavigatingToStudent) {
-                    _isAnyButtonProcessing = true;
-                  } else {
-                    _isAnyButtonProcessing = false;
-                  }
-
-                  return Center(
-                    child: SingleChildScrollView(
-                      padding: const EdgeInsets.symmetric(horizontal: 32, vertical: 40),
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          // Logo with scale animation
-                          ScaleTransition(
-                            scale: _logoScaleAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Container(
-                                width: 140,
-                                height: 140,
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(32),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: AppColors.primary.withValues(alpha: 0.12),
-                                      blurRadius: 30,
-                                      offset: const Offset(0, 12),
-                                    ),
-                                    BoxShadow(
-                                      color: AppColors.secondary.withValues(alpha: 0.08),
-                                      blurRadius: 20,
-                                      offset: const Offset(0, 5),
-                                    ),
-                                  ],
-                                ),
-                                padding: const EdgeInsets.all(22),
-                                child: Image.asset(
-                                  'assets/images/Logo.png',
-                                  fit: BoxFit.contain,
-                                ),
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height: 50),
-
-                          // App title with slide animation
-                          SlideTransition(
-                            position: _titleSlideAnimation,
-                            child: FadeTransition(
-                              opacity: _fadeAnimation,
-                              child: Column(
-                                children: [
-                                  // App Name
-                                  RichText(
-                                    textAlign: TextAlign.center,
-                                    text: const TextSpan(
-                                      children: [
-                                        TextSpan(
-                                          text: 'Prof',
-                                          style: TextStyle(
-                                            fontSize: 48,
-                                            fontWeight: FontWeight.w900,
-                                            color: Color(0xFF153d6e),
-                                            fontFamily: 'Cairo',
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                        TextSpan(
-                                          text: 'Zone',
-                                          style: TextStyle(
-                                            fontSize: 48,
-                                            fontWeight: FontWeight.w900,
-                                            color: Color(0xFFec8345),
-                                            fontFamily: 'Cairo',
-                                            height: 1.2,
-                                          ),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-
-                                  const SizedBox(height: 16),
-
-                                  // Slogan
-                                  Text(
-                                    'احلم 💡... اسعى 💪... انجح 🏆',
-                                    style: TextStyle(
-                                      fontSize: 18,
-                                      color: Colors.grey[700],
-                                      fontWeight: FontWeight.w600,
-                                      height: 1.5,
-                                    ),
-                                    textAlign: TextAlign.center,
-                                  ),
-
-                                  const SizedBox(height: 16),
-
-                             
-                                ],
-                              ),
-                            ),
-                          ),
-
-                          const SizedBox(height:20),
-
-                          // Buttons with individual slide animations
-                          Column(
-                            children: [
-                              // Teacher Button - slides from left
-                              SlideTransition(
-                                position: _teacherButtonSlideAnimation,
-                                child: FadeTransition(
-                                  opacity: _fadeAnimation,
-                                  child: _RoleButton(
-                                    icon: Icons.school_rounded,
-                                    title: 'تسجيل دخول كمدرس',
-                                    subtitle: 'عبر البريد الإلكتروني',
-                                    loadingText: 'جاري التحقق...',
-                                    isLoading: isTeacherLoading,
-                                    isDisabled: _isAnyButtonProcessing && !isTeacherLoading,
-                                    primaryColor: AppColors.secondary,
-                                    onTap: () {
-                                      if (!_isAnyButtonProcessing) {
-                                        context.push('/teacher-login');
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-
-                              const SizedBox(height: 20),
-
-                              // Student Button - slides from right
-                              SlideTransition(
-                                position: _studentButtonSlideAnimation,
-                                child: FadeTransition(
-                                  opacity: _fadeAnimation,
-                                  child: _RoleButton(
-                                    icon: Icons.qr_code_scanner_rounded,
-                                    title: 'تسجيل دخول كطالب',
-                                    subtitle: 'عبر QR Code أو كود الطالب',
-                                    loadingText: 'يتم التجهيز...',
-                                    isLoading: _isNavigatingToStudent,
-                                    isDisabled: _isAnyButtonProcessing && !_isNavigatingToStudent,
-                                    primaryColor: AppColors.accent,
-                                    onTap: () async {
-                                      if (_isAnyButtonProcessing) return;
-                                      
-                                      setState(() {
-                                        _isNavigatingToStudent = true;
-                                        _isAnyButtonProcessing = true;
-                                      });
-                                      
-                                      try {
-                                        // Sign out any existing user before navigating to student login
-                                        final auth = FirebaseAuth.instance;
-                                        if (auth.currentUser != null) {
-                                          await auth.signOut();
-                                        }
-                                        
-                                        if (!mounted) return;
-                                        context.push('/qr-scanner');
-                                      } catch (e) {
-                                        if (!mounted) return;
-                                        ScaffoldMessenger.of(context).showSnackBar(
-                                          SnackBar(
-                                            content: Text('خطأ في الاتصال: ${e.toString()}'),
-                                            backgroundColor: AppColors.error,
-                                            behavior: SnackBarBehavior.floating,
-                                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                                            margin: const EdgeInsets.all(20),
-                                          ),
-                                        );
-                                      } finally {
-                                        if (mounted) {
-                                          setState(() {
-                                            _isNavigatingToStudent = false;
-                                            _isAnyButtonProcessing = false;
-                                          });
-                                        }
-                                      }
-                                    },
-                                  ),
-                                ),
-                              ),
-                                           const SizedBox(height: 40),
-
-                                  // Subtitle
-                                 
-                                  // Guest Login Button
-                                  TextButton.icon(
-                                    onPressed: () {
-                                      context.go('/home');
-                                    },
-                                    style: TextButton.styleFrom(
-                                      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-                                      backgroundColor: AppColors.primary.withValues(alpha: 0.08),
-                                      shape: RoundedRectangleBorder(
-                                        borderRadius: BorderRadius.circular(20),
-                                      ),
-                                    ),
-                                    icon: Icon(
-                                      Icons.person_outline_rounded,
-                                      color: AppColors.primary,
-                                      size: 20,
-                                    ),
-                                    label: Text(
-                                      'تسجيل الدخول كضيف',
-                                      style: TextStyle(
-                                        fontSize: 15,
-                                        color: AppColors.primary,
-                                        fontWeight: FontWeight.w600,
-                                        letterSpacing: 0,
-                                      ),
-                                    ),
-                                  ),
-                             
-                             
-                            ],
-                          ),
-
-                        // const SizedBox(height: 10),
-                        ],
-                      ),
-                    ),
-                  );
-                },
               ),
-            ),
-          ],
-        ),
+            ],
+          );
+        },
       ),
     );
   }
@@ -433,7 +478,8 @@ class _RoleButton extends StatefulWidget {
   final String loadingText;
   final bool isLoading;
   final bool isDisabled;
-  final Color primaryColor;
+  final bool filled;
+  final Color tint;
   final VoidCallback onTap;
 
   const _RoleButton({
@@ -443,7 +489,8 @@ class _RoleButton extends StatefulWidget {
     required this.loadingText,
     required this.isLoading,
     this.isDisabled = false,
-    required this.primaryColor,
+    required this.filled,
+    required this.tint,
     required this.onTap,
   });
 
@@ -451,7 +498,8 @@ class _RoleButton extends StatefulWidget {
   State<_RoleButton> createState() => _RoleButtonState();
 }
 
-class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderStateMixin {
+class _RoleButtonState extends State<_RoleButton>
+    with SingleTickerProviderStateMixin {
   late AnimationController _pressController;
   late Animation<double> _scaleAnimation;
 
@@ -476,7 +524,16 @@ class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderState
   @override
   Widget build(BuildContext context) {
     final isButtonDisabled = widget.isLoading || widget.isDisabled;
-    
+    final filled = widget.filled;
+
+    final titleColor = filled ? Colors.white : AppColors.primary;
+    final subtitleColor =
+        filled ? Colors.white.withValues(alpha: 0.72) : AppColors.textSecondary;
+    final iconTileColor = filled
+        ? Colors.white.withValues(alpha: 0.14)
+        : widget.tint.withValues(alpha: 0.12);
+    final iconColor = filled ? Colors.white : widget.tint;
+
     return GestureDetector(
       onTapDown: (_) => isButtonDisabled ? null : _pressController.forward(),
       onTapUp: (_) => isButtonDisabled ? null : _pressController.reverse(),
@@ -487,99 +544,90 @@ class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderState
         child: Opacity(
           opacity: widget.isDisabled ? 0.5 : 1.0,
           child: Container(
-            width: double.infinity,
+            height: context.h(9),
             decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: widget.primaryColor.withValues(alpha: 0.15),
-                  blurRadius: 0,
-                  offset: const Offset(8, 0),
-                  spreadRadius: 0,
-                ),
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 2),
-                ),
-              ],
+              color: filled ? AppColors.primary : AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: filled ? null : Border.all(color: AppColors.border),
+              boxShadow: filled
+                  ? [
+                      BoxShadow(
+                        color: AppColors.primaryDark.withValues(alpha: 0.18),
+                        blurRadius: 16,
+                        offset: const Offset(0, 8),
+                      ),
+                    ]
+                  : null,
             ),
             child: Material(
               color: Colors.transparent,
               child: InkWell(
                 onTap: isButtonDisabled ? null : widget.onTap,
-                borderRadius: BorderRadius.circular(20),
-                splashColor: widget.primaryColor.withValues(alpha: 0.1),
-                highlightColor: widget.primaryColor.withValues(alpha: 0.05),
+                borderRadius: BorderRadius.circular(14),
+                splashColor: (filled ? Colors.white : widget.tint)
+                    .withValues(alpha: 0.08),
+                highlightColor: (filled ? Colors.white : widget.tint)
+                    .withValues(alpha: 0.05),
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
-                  child: Column(
+                  padding: const EdgeInsets.symmetric(horizontal: 14),
+                  child: Row(
                     children: [
-                      // Icon at top center
                       Container(
-                        width: 70,
-                        height: 70,
+                        width: 38,
+                        height: 38,
                         decoration: BoxDecoration(
-                          gradient: LinearGradient(
-                            colors: [
-                              widget.primaryColor,
-                              widget.primaryColor.withValues(alpha: 0.8),
-                            ],
-                            begin: Alignment.topLeft,
-                            end: Alignment.bottomRight,
-                          ),
-                          borderRadius: BorderRadius.circular(20),
-                          boxShadow: [
-                            BoxShadow(
-                              color: widget.primaryColor.withValues(alpha: 0.3),
-                              blurRadius: 12,
-                              offset: const Offset(0, 4),
-                            ),
-                          ],
+                          color: iconTileColor,
+                          borderRadius: BorderRadius.circular(11),
                         ),
                         child: widget.isLoading
-                            ? const Center(
+                            ? Center(
                                 child: SizedBox(
-                                  width: 32,
-                                  height: 32,
-                                  child: CircularProgressIndicator(color: Colors.white, strokeWidth: 2),
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    color: iconColor,
+                                    strokeWidth: 2,
+                                  ),
                                 ),
                               )
-                            : Icon(
-                                widget.icon,
-                                color: Colors.white,
-                                size: 36,
+                            : Icon(widget.icon, color: iconColor, size: 21),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              widget.isLoading
+                                  ? widget.loadingText
+                                  : widget.title,
+                              style: TextStyle(
+                                fontSize: 15,
+                                fontWeight: FontWeight.w700,
+                                color: titleColor,
+                                height: 1.25,
                               ),
-                      ),
-
-                      const SizedBox(height: 20),
-
-                      // Title
-                      Text(
-                        widget.isLoading ? widget.loadingText : widget.title,
-                        style: TextStyle(
-                          fontSize: 20,
-                          fontWeight: FontWeight.w800,
-                          color: widget.primaryColor,
-                          height: 1.3,
+                              textAlign: TextAlign.right,
+                              textDirection: TextDirection.rtl,
+                            ),
+                            if (!widget.isLoading) ...[
+                              const SizedBox(height: 3),
+                              Text(
+                                widget.subtitle,
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: subtitleColor,
+                                  fontWeight: FontWeight.w500,
+                                  height: 1.25,
+                                ),
+                                textAlign: TextAlign.right,
+                                textDirection: TextDirection.rtl,
+                              ),
+                            ],
+                          ],
                         ),
-                        textAlign: TextAlign.center,
                       ),
-
-                      if (!widget.isLoading) ...[
-                        const SizedBox(height: 6),
-                        // Subtitle
-                        Text(
-                          widget.subtitle,
-                          style: TextStyle(
-                            fontSize: 14,
-                            color: Colors.grey[600],
-                            fontWeight: FontWeight.w500,
-                          ),
-                          textAlign: TextAlign.center,
-                        ),
-                      ],
                     ],
                   ),
                 ),
@@ -591,4 +639,3 @@ class _RoleButtonState extends State<_RoleButton> with SingleTickerProviderState
     );
   }
 }
-
