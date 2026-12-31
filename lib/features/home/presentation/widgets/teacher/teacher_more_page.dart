@@ -13,6 +13,7 @@ class TeacherMorePage extends StatelessWidget {
   final VoidCallback onExams;
   final VoidCallback onVideos;
   final VoidCallback onSubscriptions;
+  final VoidCallback onPaymentMethods;
   final VoidCallback onHome;
   final VoidCallback onLogout;
 
@@ -23,6 +24,7 @@ class TeacherMorePage extends StatelessWidget {
     required this.onExams,
     required this.onVideos,
     required this.onSubscriptions,
+    required this.onPaymentMethods,
     required this.onHome,
     required this.onLogout,
   });
@@ -145,6 +147,13 @@ class TeacherMorePage extends StatelessWidget {
           subtitle: 'مين مشترك وطلبات الاشتراك',
           tone: TeacherTone.warm,
           onTap: onSubscriptions,
+        ),
+        TeacherNavCard(
+          icon: Icons.account_balance_wallet_rounded,
+          title: 'طرق الدفع',
+          subtitle: 'الأرقام اللي الطالب بيحوّل عليها',
+          tone: TeacherTone.warm,
+          onTap: onPaymentMethods,
         ),
         TeacherNavCard(
           icon: Icons.quiz_rounded,

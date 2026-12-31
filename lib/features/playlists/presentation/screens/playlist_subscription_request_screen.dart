@@ -355,7 +355,7 @@ class _PlaylistSubscriptionRequestScreenState
               // Payment Methods Card
               if (_isLoading)
                 const Center(child: CircularProgressIndicator())
-              else
+              else if (_paymentRows().isNotEmpty)
                 Card(
                   elevation: 0,
                   color: AppColors.surface,
@@ -370,29 +370,7 @@ class _PlaylistSubscriptionRequestScreenState
                       children: [
                         const StudentSectionHeader('طرق الدفع'),
                         const SizedBox(height: 10),
-                        
-                        // InstaPay
-                        _buildPaymentMethod(
-                          'InstaPay',
-                          _teacherData?.instapayNumber,
-                          Colors.purple[600]!,
-                        ),
-                        
-                        const SizedBox(height: 10),
-                        // Orange Cash
-                        _buildPaymentMethod(
-                          'Orange Cash',
-                          _teacherData?.orangeCashNumber,
-                          Colors.orange[700]!,
-                        ),
-                        
-                        const SizedBox(height: 10),
-                        // Vodafone Cash
-                        _buildPaymentMethod(
-                          'Vodafone Cash',
-                          _teacherData?.vodafoneCashNumber,
-                          Colors.red[700]!,
-                        ),
+                        ..._paymentRows(),
                       ],
                     ),
                   ),
@@ -739,6 +717,27 @@ class _PlaylistSubscriptionRequestScreenState
         ),
       ),
     );
+  }
+
+  /// الطرق اللي المدرس كتب أرقامها بس. الفاضي مش بيتعرض خالص، ولو مفيش ولا
+  /// واحدة القسم كله بيختفي.
+  List<Widget> _paymentRows() {
+    final rows = <Widget>[];
+    void add(String method, String? number, Color color) {
+      final value = number?.trim() ?? '';
+      if (value.isEmpty) return;
+      if (rows.isNotEmpty) rows.add(const SizedBox(height: 10));
+      rows.add(_buildPaymentMethod(method, value, color));
+    }
+
+    add('InstaPay', _teacherData?.instapayNumber, Colors.purple[600]!);
+    add('Orange Cash', _teacherData?.orangeCashNumber, Colors.orange[700]!);
+    add(
+      'Vodafone Cash',
+      _teacherData?.vodafoneCashNumber,
+      Colors.red[700]!,
+    );
+    return rows;
   }
 
   Widget _buildPaymentMethod(String method, String? number, Color color) {

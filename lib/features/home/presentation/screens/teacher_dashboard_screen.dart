@@ -28,6 +28,7 @@ import '../../../students/presentation/screens/add_student_method_selection_scre
 import '../../../students/presentation/screens/archived_students_screen.dart';
 import '../../../playlists/presentation/screens/teacher_playlists_screen.dart';
 import '../../../playlists/presentation/screens/teacher_subscriptions_screen.dart';
+import '../../../settings/presentation/screens/teacher_payment_methods_screen.dart';
 import '../../../settings/presentation/cubit/settings_cubit.dart';
 import '../../../settings/presentation/cubit/settings_state.dart';
 import '../../../notifications/presentation/screens/teacher_notifications_screen.dart';
@@ -715,6 +716,16 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             builder: (context) => TeacherSubscriptionsScreen(
               teacherId: widget.teacherId,
               teacherName: widget.teacherName,
+            ),
+          ),
+        );
+      },
+      onPaymentMethods: () {
+        Navigator.push(
+          context,
+          MaterialPageRoute(
+            builder: (context) => TeacherPaymentMethodsScreen(
+              teacherId: widget.teacherId,
             ),
           ),
         );
