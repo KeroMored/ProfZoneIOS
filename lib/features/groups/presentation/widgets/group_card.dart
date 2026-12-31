@@ -79,7 +79,7 @@ class GroupCard extends StatelessWidget {
                 ),
               ),
             ],
-            const SizedBox(height: 10),
+            const SizedBox(height: 6),
             Padding(
               padding: const EdgeInsets.only(right: 8),
               child: Row(
@@ -124,11 +124,15 @@ class GroupCard extends StatelessWidget {
   Widget _buildPopupMenu(BuildContext context) {
     return PopupMenuButton<String>(
       padding: EdgeInsets.zero,
-      splashRadius: 20,
-      icon: const Icon(
-        Icons.more_horiz_rounded,
-        size: 20,
-        color: AppColors.textSecondary,
+      splashRadius: 18,
+      tooltip: '',
+      child: const Padding(
+        padding: EdgeInsets.all(4),
+        child: Icon(
+          Icons.more_horiz_rounded,
+          size: 20,
+          color: AppColors.textSecondary,
+        ),
       ),
       onSelected: (value) {
         switch (value) {
