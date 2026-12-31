@@ -6,6 +6,7 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../auth/data/models/user_model.dart'; // ✅ Import UserRole enum
@@ -18,6 +19,7 @@ import '../../../../shared/widgets/notifications/optimized_notification_bell.dar
 import '../../../auth/presentation/cubit/auth_cubit.dart';
 import '../../../auth/presentation/cubit/auth_state.dart';
 import '../../data/models/subject_model.dart';
+import '../widgets/subject_tile.dart';
 import '../cubit/public_home_cubit.dart';
 import '../cubit/public_home_state.dart';
 import '../widgets/horizontal_teacher_banner.dart';
@@ -257,7 +259,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
       children: [
         // Custom App Bar
         Container(
-          color: Colors.white,
+          color: AppColors.background,
           padding: EdgeInsets.fromLTRB(
             context.spacing.md,
             context.spacing.xs,
@@ -271,28 +273,29 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                 children: [
                   // Logo Image
                   Container(
-                    width: context.w(12),
-                    height: context.w(12),
+                    width: context.w(9.5),
+                    height: context.w(9.5),
+                    padding: EdgeInsets.all(context.w(0.9)),
                     decoration: BoxDecoration(
                       color: Colors.white,
-                      borderRadius: BorderRadius.circular(context.w(2)),
-                      boxShadow: [
-                        BoxShadow(
-                          color: AppColors.primary.withValues(alpha: 0.08),
-                          blurRadius: context.w(1),
-                          offset: const Offset(0, 2),
-                        ),
-                      ],
+                      borderRadius: BorderRadius.circular(context.w(1.8)),
+                      border: Border.all(color: AppColors.border),
                     ),
-                    child: ClipRRect(
-                      borderRadius: BorderRadius.circular(context.w(2)),
-                      child: Image.asset(
-                        'assets/images/Logo.png',
-                        fit: BoxFit.contain,
-                      ),
+                    child: Image.asset(
+                      'assets/images/Logo.png',
+                      fit: BoxFit.contain,
                     ),
                   ),
-                  SizedBox(width: context.w(3)),
+                  SizedBox(width: context.w(2.4)),
+                  Container(
+                    width: 18,
+                    height: 3,
+                    decoration: BoxDecoration(
+                      color: AppColors.secondaryDeep,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
+                  SizedBox(width: context.w(2)),
                   // Title with Two Colors
                   Expanded(
                     child: RichText(
@@ -301,19 +304,17 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           TextSpan(
                             text: 'Prof',
                             style: TextStyle(
-                              fontSize: context.f(6),
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFF193a62),
-                              fontFamily: 'Cairo',
+                              fontSize: context.f(4.6),
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.primary,
                             ),
                           ),
                           TextSpan(
                             text: 'Zone',
                             style: TextStyle(
-                              fontSize: context.f(6),
-                              fontWeight: FontWeight.bold,
-                              color: const Color(0xFFec8345),
-                              fontFamily: 'Cairo',
+                              fontSize: context.f(4.6),
+                              fontWeight: FontWeight.w700,
+                              color: AppColors.secondaryDeep,
                             ),
                           ),
                         ],
@@ -426,31 +427,31 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
 
               // Search Bar
               Container(
-                height: context.h(7),
+                height: context.h(6.2),
                 decoration: BoxDecoration(
-                  color: const Color(0xFFF5F7FA),
-                  borderRadius: BorderRadius.circular(context.w(3)),
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(color: AppColors.border),
                 ),
                 child: TextField(
                   controller: _searchController,
                   textInputAction: TextInputAction.search,
                   style: TextStyle(
                     fontSize:
-                        context.isMobile ? context.f(3.75) : context.f(3.2),
-                    color: Colors.black87,
+                        context.isMobile ? context.f(3.1) : context.f(2.8),
+                    color: AppColors.textPrimary,
                   ),
                   decoration: InputDecoration(
-                    hintText: 'Search for subjects or teachers...',
+                    hintText: 'ابحث عن مادة أو مدرس',
                     hintStyle: TextStyle(
-                      color: Colors.grey[500],
+                      color: AppColors.hint,
                       fontSize:
-                          context.isMobile ? context.f(3.75) : context.f(3.2),
+                          context.isMobile ? context.f(3.1) : context.f(2.8),
                     ),
                     prefixIcon: Icon(
-                      Icons.search,
-                      color: Colors.grey[500],
-                      size:
-                          context.isMobile ? context.icon(6) : context.icon(5),
+                      Icons.search_rounded,
+                      color: AppColors.textSecondary,
+                      size: 19,
                     ),
                     suffixIcon: Padding(
                       padding: EdgeInsets.all(context.w(2)),
@@ -464,18 +465,16 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           }
                         },
                         child: Container(
-                          width: context.w(8),
-                          height: context.w(8),
+                          width: context.w(7.4),
+                          height: context.w(7.4),
                           decoration: BoxDecoration(
                             color: AppColors.primary,
-                            borderRadius: BorderRadius.circular(context.w(1)),
+                            borderRadius: BorderRadius.circular(10),
                           ),
-                          child: Icon(
-                            Icons.search,
+                          child: const Icon(
+                            Icons.search_rounded,
                             color: Colors.white,
-                            size: context.isMobile
-                                ? context.icon(4)
-                                : context.icon(3.5),
+                            size: 16,
                           ),
                         ),
                       ),
@@ -512,10 +511,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                       SizedBox(height: context.h(2)),
                       Padding(
                         padding: EdgeInsets.symmetric(horizontal: context.w(4)),
-                        child: Text(
-                          'المدرسون المميزون',
-                          style: context.textStyles.h4,
-                        ),
+                        child: const StudentSectionHeader('المدرسون المميزون'),
                       ),
                       SizedBox(height: context.h(1)),
                       HorizontalTeacherBanner(teachers: state.featuredTeachers),
@@ -536,10 +532,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Text(
-                        'Explore Subjects',
-                        style: context.textStyles.h4,
-                      ),
+                      const StudentSectionHeader('المواد'),
                     ],
                   ),
                 ),
@@ -554,29 +547,19 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                       vertical: context.h(1),
                     ),
                     padding: EdgeInsets.all(context.w(4)),
-                    decoration: BoxDecoration(
-                      color: AppColors.info.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(context.w(2)),
-                      border: Border.all(
-                        color: AppColors.info.withValues(alpha: 0.3),
-                        width: 1,
-                      ),
-                    ),
+                    decoration: StudentUi.card(),
                     child: Row(
                       children: [
                         Icon(
-                          Icons.info_outline,
-                          color: AppColors.info,
-                          size: context.icon(6),
+                          Icons.info_outline_rounded,
+                          color: AppColors.primary,
+                          size: 18,
                         ),
                         SizedBox(width: context.w(2)),
                         Expanded(
                           child: Text(
                             'لا يوجد مدرسون متاحون حالياً. تصفح المواد وتعال لاحقاً!',
-                            style: context.textStyles.bodySmall.copyWith(
-                              color: AppColors.info,
-                              letterSpacing: 0,
-                            ),
+                            style: StudentUi.meta,
                           ),
                         ),
                       ],
@@ -593,7 +576,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         context.isMobile ? 3 : (context.isTablet ? 4 : 6),
                     crossAxisSpacing: context.w(3),
                     mainAxisSpacing: context.w(3),
-                    childAspectRatio: 0.75,
+                    childAspectRatio: 1.0,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {
@@ -610,8 +593,10 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                               context.isMobile ? 3 : (context.isTablet ? 4 : 6),
                           child: ScaleAnimation(
                             child: FadeInAnimation(
-                              child: _buildModernSubjectCard(
-                                  subject, teacherCount),
+                              child: SubjectTile(
+                                subject: subject,
+                                teacherCount: teacherCount,
+                              ),
                             ),
                           ),
                         );
@@ -635,89 +620,6 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
     );
   }
 
-  Widget _buildModernSubjectCard(SubjectModel subject, int teacherCount) {
-    return Builder(
-      builder: (context) {
-        // أحجام مختلفة حسب الجهاز
-        final iconSize = context.isMobile ? context.w(15) : context.w(12);
-        final iconHeight = context.isMobile ? context.h(7.5) : context.h(5.5);
-        final iconInnerSize =
-            context.isMobile ? context.icon(7) : context.icon(5.5);
-        final spacing = context.isMobile ? context.h(1) : context.h(0.6);
-        final fontSize = context.isMobile ? context.f(3.2) : context.f(2.8);
-        final padding = context.isMobile ? context.w(2) : context.w(1.5);
-
-        return GestureDetector(
-          onTap: () {
-            context.push('/subject/${subject.id}');
-          },
-          child: Container(
-            decoration: BoxDecoration(
-              color: Colors.white,
-              borderRadius: BorderRadius.circular(context.w(4)),
-              boxShadow: [
-                BoxShadow(
-                  color: subject.color.withValues(alpha: 0.25),
-                  blurRadius: 2,
-                  spreadRadius: 0,
-                  offset: const Offset(3, 3),
-                ),
-              ],
-            ),
-            child: Material(
-              color: Colors.transparent,
-              child: InkWell(
-                onTap: () => context.push('/subject/${subject.id}'),
-                borderRadius: BorderRadius.circular(context.w(4)),
-                child: Padding(
-                  padding: EdgeInsets.all(padding),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      // Icon Container
-                      Container(
-                        width: iconSize,
-                        height: iconHeight,
-                        decoration: BoxDecoration(
-                          color: subject.color.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(context.w(2)),
-                        ),
-                        child: Center(
-                          child: Icon(
-                            subject.icon,
-                            color: subject.color,
-                            size: iconInnerSize,
-                          ),
-                        ),
-                      ),
-                      SizedBox(height: spacing),
-                      // Subject Name
-                      Flexible(
-                        child: Text(
-                          subject.nameAr,
-                          style: TextStyle(
-                            fontSize: fontSize,
-                            fontWeight: FontWeight.w600,
-                            color: const Color(0xFF1F2937),
-                            height: 1.2,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          textAlign: TextAlign.center,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   Widget _buildSearchResults(
       BuildContext context, PublicHomeSearchResults state) {
     return SingleChildScrollView(
@@ -725,28 +627,28 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
         children: [
           // Header with back
           Container(
-            color: Colors.white,
-            padding: EdgeInsets.all(context.w(4)),
+            color: AppColors.background,
+            padding: EdgeInsets.fromLTRB(
+              context.w(3),
+              context.h(1),
+              context.w(4),
+              context.h(1),
+            ),
             child: Row(
               children: [
-                IconButton(
-                  icon: Icon(
-                    Icons.arrow_back,
-                    size: context.isMobile ? context.icon(6) : context.icon(5),
-                  ),
+                TeacherIconAction(
+                  icon: Icons.arrow_forward_rounded,
+                  tooltip: 'رجوع',
                   onPressed: () {
                     _searchController.clear();
                     context.read<PublicHomeCubit>().loadHomeData();
                   },
                 ),
+                SizedBox(width: context.w(3)),
                 Expanded(
-                  child: Text(
-                    'نتائج البحث (${state.results.length})',
-                    style: TextStyle(
-                      fontSize:
-                          context.isMobile ? context.f(4.5) : context.f(4),
-                      fontWeight: FontWeight.bold,
-                    ),
+                  child: StudentPageHeader(
+                    title: 'نتائج البحث',
+                    subtitle: '${state.results.length} مدرس',
                   ),
                 ),
               ],
@@ -761,22 +663,25 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                 child: Column(
                   mainAxisAlignment: MainAxisAlignment.center,
                   children: [
-                    Icon(
-                      Icons.search_off,
-                      size: context.isMobile
-                          ? context.icon(25)
-                          : context.icon(20),
-                      color: Colors.grey,
-                    ),
-                    SizedBox(height: context.h(2)),
-                    Text(
-                      'لا توجد نتائج',
-                      style: TextStyle(
-                        fontSize:
-                            context.isMobile ? context.f(4.5) : context.f(4),
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey,
+                    Container(
+                      width: 64,
+                      height: 64,
+                      decoration: BoxDecoration(
+                        color: AppColors.primary.withValues(alpha: 0.06),
+                        shape: BoxShape.circle,
                       ),
+                      child: const Icon(
+                        Icons.search_off_rounded,
+                        size: 28,
+                        color: AppColors.primaryLight,
+                      ),
+                    ),
+                    SizedBox(height: context.h(1.6)),
+                    const Text('لا توجد نتائج', style: StudentUi.sectionTitle),
+                    SizedBox(height: context.h(0.6)),
+                    const Text(
+                      'جرّب اسم مادة أو اسم مدرس تاني',
+                      style: StudentUi.meta,
                     ),
                   ],
                 ),

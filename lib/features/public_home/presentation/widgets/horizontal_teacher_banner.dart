@@ -64,7 +64,7 @@ class _HorizontalTeacherBannerState extends State<HorizontalTeacherBanner> {
     return Column(
       children: [
         SizedBox(
-          height: context.h(27.5), // 27.5% من ارتفاع الشاشة
+          height: context.h(22),
           child: PageView.builder(
             controller: _pageController,
             itemCount: widget.teachers.length,
@@ -117,17 +117,18 @@ class _ModernTeacherCard extends StatelessWidget {
       onTap: () => context.push('/teacher/${teacher.id}'),
       child: Container(
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(context.w(6)),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: AppColors.border),
           boxShadow: [
             BoxShadow(
-              color: Colors.black.withValues(alpha: 0.08),
-              blurRadius: context.w(6),
-              offset: const Offset(0, 8),
+              color: AppColors.primaryDark.withValues(alpha: 0.05),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
             ),
           ],
         ),
         child: ClipRRect(
-          borderRadius: BorderRadius.circular(context.w(6)),
+          borderRadius: BorderRadius.circular(16),
           child: Stack(
             fit: StackFit.expand,
             children: [
