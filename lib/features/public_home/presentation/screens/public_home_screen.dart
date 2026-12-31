@@ -576,7 +576,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         context.isMobile ? 3 : (context.isTablet ? 4 : 6),
                     crossAxisSpacing: context.w(3),
                     mainAxisSpacing: context.w(3),
-                    childAspectRatio: 1.0,
+                    childAspectRatio: 0.75,
                   ),
                   delegate: SliverChildBuilderDelegate(
                     (context, index) {

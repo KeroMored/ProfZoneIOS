@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 
-import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../data/models/subject_model.dart';
 
@@ -19,27 +18,34 @@ class SubjectTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final iconSize = context.isMobile ? context.w(13) : context.w(11);
-    final iconHeight = context.isMobile ? context.h(6) : context.h(5);
+    final iconSize = context.isMobile ? context.w(15) : context.w(12);
+    final iconHeight = context.isMobile ? context.h(7.5) : context.h(5.5);
     final iconInnerSize =
-        context.isMobile ? context.icon(5.6) : context.icon(4.6);
-    final spacing = context.isMobile ? context.h(0.8) : context.h(0.5);
-    final fontSize = context.isMobile ? context.f(2.8) : context.f(2.5);
+        context.isMobile ? context.icon(7) : context.icon(5.5);
+    final spacing = context.isMobile ? context.h(1) : context.h(0.6);
+    final fontSize = context.isMobile ? context.f(3.2) : context.f(2.8);
     final padding = context.isMobile ? context.w(2) : context.w(1.5);
 
     return GestureDetector(
       onTap: () => context.push('/subject/${subject.id}'),
       child: Container(
         decoration: BoxDecoration(
-          color: AppColors.surface,
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(color: AppColors.border),
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(context.w(4)),
+          boxShadow: [
+            BoxShadow(
+              color: subject.color.withValues(alpha: 0.25),
+              blurRadius: 2,
+              spreadRadius: 0,
+              offset: const Offset(3, 3),
+            ),
+          ],
         ),
         child: Material(
           color: Colors.transparent,
           child: InkWell(
             onTap: () => context.push('/subject/${subject.id}'),
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(context.w(4)),
             child: Padding(
               padding: EdgeInsets.all(padding),
               child: Column(
@@ -50,8 +56,8 @@ class SubjectTile extends StatelessWidget {
                     width: iconSize,
                     height: iconHeight,
                     decoration: BoxDecoration(
-                      color: subject.color.withValues(alpha: 0.1),
-                      borderRadius: BorderRadius.circular(10),
+                      color: subject.color.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(context.w(2)),
                     ),
                     child: Center(
                       child: Icon(
@@ -68,7 +74,7 @@ class SubjectTile extends StatelessWidget {
                       style: TextStyle(
                         fontSize: fontSize,
                         fontWeight: FontWeight.w600,
-                        color: AppColors.textPrimary,
+                        color: const Color(0xFF1F2937),
                         height: 1.2,
                       ),
                       maxLines: 2,
