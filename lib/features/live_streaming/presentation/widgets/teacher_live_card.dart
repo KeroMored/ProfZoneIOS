@@ -64,8 +64,15 @@ class TeacherLiveCard extends StatelessWidget {
     }
   }
 
-  /// Arabic relative time, so the card never mixes Arabic with an English
-  /// "43 minutes ago".
+  /// Arabic relative time with proper Arabic counting, so the card never shows
+  /// "منذ 1 يوم" or the package's English "a day ago".
+  static String _arabicCount(int value, String one, String two, String few, String many) {
+    if (value == 1) return one;
+    if (value == 2) return two;
+    if (value >= 3 && value <= 10) return '$value $few';
+    return '$value $many';
+  }
+
   static String relativeAr(DateTime time) {
     final difference = DateTime.now().difference(time);
     final isFuture = difference.isNegative;
@@ -75,13 +82,13 @@ class TeacherLiveCard extends StatelessWidget {
     if (gap.inMinutes < 1) {
       return 'الآن';
     } else if (gap.inMinutes < 60) {
-      amount = '${gap.inMinutes} دقيقة';
+      amount = _arabicCount(gap.inMinutes, 'دقيقة', 'دقيقتين', 'دقائق', 'دقيقة');
     } else if (gap.inHours < 24) {
-      amount = '${gap.inHours} ساعة';
+      amount = _arabicCount(gap.inHours, 'ساعة', 'ساعتين', 'ساعات', 'ساعة');
     } else if (gap.inDays < 30) {
-      amount = '${gap.inDays} يوم';
+      amount = _arabicCount(gap.inDays, 'يوم', 'يومين', 'أيام', 'يوم');
     } else {
-      amount = '${(gap.inDays / 30).floor()} شهر';
+      amount = _arabicCount((gap.inDays / 30).floor(), 'شهر', 'شهرين', 'أشهر', 'شهر');
     }
 
     return isFuture ? 'بعد $amount' : 'منذ $amount';
@@ -174,7 +181,7 @@ class TeacherLiveCard extends StatelessWidget {
                 if (live.status == LiveStatus.scheduled)
                   Expanded(
                     child: TeacherButton(
-                      label: 'بدء الـ Live',
+                      label: 'بدء Live',
                       icon: Icons.play_arrow_rounded,
                       onPressed: onStart,
                     ),
