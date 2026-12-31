@@ -107,7 +107,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2: // Students
         // TODO: Load students
         break;
-      case 3: // Settings / More
+      case 4: // Settings / More
         // Load current user for settings
         break;
     }
@@ -117,6 +117,18 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     // تحميل حصص اليوم (Offline-First)
     _groupsCubit.loadTodayGroups(
       teacherId: widget.teacherId,
+    );
+  }
+
+  void _openNotifications() {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (context) => TeacherNotificationsScreen(
+          teacherId: widget.teacherId,
+          teacherName: widget.teacherName,
+        ),
+      ),
     );
   }
 
@@ -333,6 +345,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
             bottomNavigationBar: TeacherBottomNav(
               currentIndex: _currentIndex,
               onTap: _onNavTap,
+              teacherId: widget.teacherId,
+              onNotificationsTap: _openNotifications,
             ),
           ),
         ),
@@ -366,7 +380,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         return 'المجموعات';
       case 2:
         return 'الطلاب';
-      case 3:
+      case 4:
         return 'المزيد';
       default:
         return 'مرحباً ${widget.teacherName}';
@@ -381,7 +395,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         return _buildAllGroupsTab();
       case 2:
         return _buildStudentsTab();
-      case 3:
+      case 4:
         return _buildSettingsTab();
       default:
         return const SizedBox();
@@ -578,7 +592,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return TeacherStudentsScreen(teacherId: widget.teacherId);
   }
 
-  // Tab 3: Settings / More
+  // Tab 4: Settings / More
   Widget _buildSettingsTab() {
     // Use the user data that was passed when navigating to dashboard
     // Or get it directly from route
@@ -640,17 +654,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Widget _buildSettingsBody(UserModel user, SettingsCubit cubit) {
     return TeacherMorePage(
       name: user.name,
-      onNotifications: () {
-        Navigator.push(
-          context,
-          MaterialPageRoute(
-            builder: (context) => TeacherNotificationsScreen(
-              teacherId: widget.teacherId,
-              teacherName: widget.teacherName,
-            ),
-          ),
-        );
-      },
       onLives: () => context.push('/teacher-lives'),
       onExams: () {
         context.push(

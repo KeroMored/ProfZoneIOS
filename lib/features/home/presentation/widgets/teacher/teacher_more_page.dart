@@ -9,7 +9,6 @@ import '../../../../../shared/widgets/teacher/teacher_controls.dart';
 /// and the account section. Pure presentation; the dashboard owns navigation.
 class TeacherMorePage extends StatelessWidget {
   final String name;
-  final VoidCallback onNotifications;
   final VoidCallback onLives;
   final VoidCallback onExams;
   final VoidCallback onVideos;
@@ -20,7 +19,6 @@ class TeacherMorePage extends StatelessWidget {
   const TeacherMorePage({
     super.key,
     required this.name,
-    required this.onNotifications,
     required this.onLives,
     required this.onExams,
     required this.onVideos,
@@ -127,13 +125,6 @@ class TeacherMorePage extends StatelessWidget {
         ),
         SizedBox(height: context.h(2.4)),
         const TeacherSectionLabel('أدواتك'),
-        TeacherNavCard(
-          icon: Icons.notifications_active_rounded,
-          title: 'الإشعارات',
-          subtitle: 'ابعت إشعار لطلابك وتابع اللي وصلك',
-          tone: TeacherTone.accent,
-          onTap: onNotifications,
-        ),
         TeacherNavCard(
           icon: Icons.video_call_rounded,
           title: 'Live',

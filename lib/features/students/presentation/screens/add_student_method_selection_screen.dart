@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import 'add_single_student_screen.dart';
 import 'import_excel_students_screen.dart';
 import 'link_existing_student_screen.dart';
@@ -23,172 +26,113 @@ class AddStudentMethodSelectionScreen extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('إضافة طالب'),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'إضافة طالب',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
       ),
       body: SafeArea(
         child: SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.all(20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                // Header
-                const Text(
-                  'اختر طريقة الإضافة',
-                  style: TextStyle(
-                    fontSize: 24,
-                    fontWeight: FontWeight.bold,
+          padding: EdgeInsets.fromLTRB(
+            context.w(4.5),
+            context.h(2),
+            context.w(4.5),
+            context.h(2),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              const TeacherSectionLabel('اختر طريقة الإضافة'),
+              TeacherOptionTile(
+                icon: Icons.person_add_alt_1_rounded,
+                title: 'إضافة طالب جديد',
+                subtitle: 'إدخال بيانات طالب جديد كاملة',
+                tone: TeacherTone.brand,
+                onTap: () => _navigateToAddNewStudent(context),
+              ),
+              SizedBox(height: context.h(1.2)),
+              TeacherOptionTile(
+                icon: Icons.link_rounded,
+                title: 'ربط طالب موجود',
+                subtitle: 'أدخل كود الطالب (6 أرقام) لربطه',
+                tone: TeacherTone.accent,
+                onTap: () => _navigateToLinkExistingStudent(context),
+              ),
+              SizedBox(height: context.h(1.2)),
+              TeacherOptionTile(
+                icon: Icons.upload_file_rounded,
+                title: 'استيراد من Excel',
+                subtitle: 'رفع ملف Excel يحتوي على بيانات عدة طلاب',
+                tone: TeacherTone.warm,
+                onTap: () => _navigateToImportExcel(context),
+              ),
+              SizedBox(height: context.h(2)),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 14,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  color: AppColors.primary.withValues(alpha: 0.05),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: AppColors.primary.withValues(alpha: 0.12),
                   ),
-                  textAlign: TextAlign.center,
                 ),
-                const SizedBox(height: 8),
-                Text(
-                  'يمكنك إضافة طالب جديد أو ربط طالب موجود',
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
-                  textAlign: TextAlign.center,
-                ),
-                const SizedBox(height: 40),
-
-                // Option 1: إضافة طالب جديد
-                _buildOptionCard(
-                  context: context,
-                  icon: Icons.person_add,
-                  iconColor: Colors.blue,
-                  title: 'إضافة طالب جديد',
-                  subtitle: 'إدخال بيانات طالب جديد كاملة',
-                  onTap: () => _navigateToAddNewStudent(context),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Option 2: ربط طالب موجود
-                _buildOptionCard(
-                  context: context,
-                  icon: Icons.link,
-                  iconColor: Colors.green,
-                  title: 'ربط طالب موجود',
-                  subtitle: 'أدخل كود الطالب (6 أرقام) لربطه',
-                  onTap: () => _navigateToLinkExistingStudent(context),
-                ),
-
-                const SizedBox(height: 16),
-
-                // Option 3: استيراد من Excel
-                _buildOptionCard(
-                  context: context,
-                  icon: Icons.upload_file,
-                  iconColor: Colors.orange,
-                  title: 'استيراد من Excel',
-                  subtitle: 'رفع ملف Excel يحتوي على بيانات عدة طلاب',
-                  onTap: () => _navigateToImportExcel(context),
-                ),
-
-                const SizedBox(height: 24),
-
-                // Help text
-                Container(
-                  padding: const EdgeInsets.all(16),
-                  decoration: BoxDecoration(
-                    color: Colors.blue[50],
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(color: Colors.blue[100]!),
-                  ),
-                  child: Row(
-                    children: [
-                      Icon(Icons.info_outline, color: Colors.blue[700]),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Text(
-                          'الطالب الموجود يمكنه استخدام نفس الكود مع عدة مدرسين',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.blue[900],
-                          ),
+                child: Row(
+                  children: [
+                    SizedBox(
+                      width: 34,
+                      height: 34,
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                        gradient: TeacherUi.tint(AppColors.primary),
+                          borderRadius: BorderRadius.circular(11),
+                        ),
+                        child: const Icon(
+                          Icons.info_outline_rounded,
+                          color: AppColors.primary,
+                          size: 18,
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                const SizedBox(height: 20),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildOptionCard({
-    required BuildContext context,
-    required IconData icon,
-    required Color iconColor,
-    required String title,
-    required String subtitle,
-    required VoidCallback onTap,
-  }) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(16),
-      ),
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(16),
-        child: Padding(
-          padding: const EdgeInsets.all(20),
-          child: Row(
-            children: [
-              // Icon
-              Container(
-                width: 64,
-                height: 64,
-                decoration: BoxDecoration(
-                  color: iconColor.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(16),
-                ),
-                child: Icon(
-                  icon,
-                  size: 32,
-                  color: iconColor,
-                ),
-              ),
-              const SizedBox(width: 16),
-
-              // Text
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      title,
-                      style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.bold,
-                      ),
                     ),
-                    const SizedBox(height: 4),
-                    Text(
-                      subtitle,
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: Colors.grey[600],
+                    const SizedBox(width: 12),
+                    const Expanded(
+                      child: Text(
+                        'الطالب الموجود يمكنه استخدام نفس الكود مع عدة مدرسين',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          color: AppColors.textSecondary,
+                          fontWeight: FontWeight.w500,
+                          height: 1.35,
+                        ),
                       ),
                     ),
                   ],
                 ),
-              ),
-
-              // Arrow
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 20,
-                color: Colors.grey[400],
               ),
             ],
           ),
