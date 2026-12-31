@@ -214,7 +214,7 @@ class TeacherDetailView extends StatelessWidget {
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  toolbarHeight: 76,
+                  toolbarHeight: 84,
                   titleSpacing: 0,
                   leadingWidth: 60,
                   leading: Center(

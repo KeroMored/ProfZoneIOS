@@ -12,10 +12,15 @@ class TeacherProfileHeader extends StatelessWidget {
   final TeacherPublicProfileModel teacher;
   final VoidCallback? onPhotoTap;
 
+  /// Preview seam: a ready-made image for the photo slot (used to look at the
+  /// frame with a real picture). When null the teacher's own photo is used.
+  final Widget? photo;
+
   const TeacherProfileHeader({
     super.key,
     required this.teacher,
     this.onPhotoTap,
+    this.photo,
   });
 
   @override
@@ -27,32 +32,49 @@ class TeacherProfileHeader extends StatelessWidget {
         GestureDetector(
           onTap: hasPhoto ? onPhotoTap : null,
           child: Container(
-            width: 46,
-            height: 46,
-            clipBehavior: Clip.antiAlias,
+            // حلقة بيضا رفيعة حوالين الصورة، فالحواف تبان نضيفة على خلفية
+            // الصفحة، والصورة نفسها بتتقص من النص بالظبط.
+            width: 62,
+            height: 62,
+            padding: const EdgeInsets.all(2.5),
             decoration: BoxDecoration(
-              color: AppColors.primary.withValues(alpha: 0.06),
-              borderRadius: BorderRadius.circular(14),
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(19),
               border: Border.all(color: AppColors.border),
             ),
-            child: hasPhoto
-                ? CachedNetworkImage(
-                    imageUrl: teacher.photoUrl!,
-                    cacheKey: '${teacher.id}_profile',
-                    fit: BoxFit.cover,
-                    placeholder: (context, url) =>
-                        Container(color: AppColors.surface),
-                    errorWidget: (context, url, error) => const Icon(
-                      Icons.person_rounded,
-                      size: 22,
-                      color: AppColors.primaryLight,
-                    ),
-                  )
-                : const Icon(
-                    Icons.person_rounded,
-                    size: 22,
-                    color: AppColors.primaryLight,
-                  ),
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: photo ??
+                  (hasPhoto
+                      ? CachedNetworkImage(
+                      imageUrl: teacher.photoUrl!,
+                      cacheKey: '${teacher.id}_profile',
+                      fit: BoxFit.cover,
+                      alignment: Alignment(
+                        0,
+                        (teacher.photoAlignmentY ?? 0.0).clamp(-1.0, 1.0),
+                      ),
+                      placeholder: (context, url) => Container(
+                        color: AppColors.primary.withValues(alpha: 0.05),
+                      ),
+                      errorWidget: (context, url, error) => Container(
+                        color: AppColors.primary.withValues(alpha: 0.06),
+                        child: const Icon(
+                          Icons.person_rounded,
+                          size: 26,
+                          color: AppColors.primaryLight,
+                        ),
+                      ),
+                    )
+                      : Container(
+                          color: AppColors.primary.withValues(alpha: 0.06),
+                          child: const Icon(
+                            Icons.person_rounded,
+                            size: 24,
+                            color: AppColors.primaryLight,
+                          ),
+                        )),
+            ),
           ),
         ),
         const SizedBox(width: 10),
