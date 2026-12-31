@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import 'student_teacher_playlists_screen.dart';
 
 class StudentPlaylistsScreen extends StatefulWidget {
@@ -224,70 +225,100 @@ class _StudentPlaylistsScreenState extends State<StudentPlaylistsScreen> {
     print('📊 widget.studentGroupIds: ${widget.studentGroupIds}');
     
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        title: Text(
-          'الفيديوهات',
-          style: TextStyle(fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
-        ),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
+        scrolledUnderElevation: 0,
+        toolbarHeight: StudentPageHeader.height,
+        titleSpacing: 0,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
+        ),
+        title: const StudentPageHeader(
+          title: 'الفيديوهات',
+          subtitle: 'فيديوهات مدرسينك',
         ),
       ),
       body: _isLoading
           ? const Center(child: CircularProgressIndicator())
           : widget.studentGroupIds.isEmpty
-              ? Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Icon(Icons.video_library_outlined, size: 80, color: Colors.grey[400]),
-                      const SizedBox(height: 16),
-                      Text(
-                        'لست مشتركاً في أي مجموعات بعد',
-                        style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                      ),
-                    ],
-                  ),
+              ? _emptyState(
+                  icon: Icons.video_library_outlined,
+                  title: 'لسه مشترك في أي مجموعة',
+                  subtitle: 'لما تشترك في مجموعة هتلاقي فيديوهات مدرسينك هنا',
                 )
               : _teachers.isEmpty
-                  ? Center(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Icon(Icons.video_library_outlined, size: 80, color: Colors.grey[400]),
-                          const SizedBox(height: 16),
-                          Text(
-                            'لا توجد فيديوهات متاحة حالياً',
-                            style: TextStyle(fontSize: 18, color: Colors.grey[600]),
-                          ),
-                        ],
-                      ),
+                  ? _emptyState(
+                      icon: Icons.video_library_outlined,
+                      title: 'مفيش فيديوهات متاحة',
+                      subtitle: 'المدرس لسه مضايفش فيديوهات لمجموعتك',
                     )
                   : RefreshIndicator(
                       onRefresh: _loadTeachers,
                       child: ListView.builder(
-                        padding: const EdgeInsets.all(16),
+                        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
                         itemCount: _teachers.length,
                         itemBuilder: (context, index) {
                           final teacher = _teachers[index];
-                          return _buildTeacherCard(teacher);
+                          return TeacherStagger(
+                            index: index,
+                            child: _buildTeacherCard(teacher),
+                          );
                         },
                       ),
                     ),
     );
   }
 
-  Widget _buildTeacherCard(Map<String, dynamic> teacher) {
-    return Card(
-      margin: const EdgeInsets.only(bottom: 12),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
+  Widget _emptyState({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+  }) {
+    return Center(
+      child: Padding(
+        padding: const EdgeInsets.all(32),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 68,
+              height: 68,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.06),
+                shape: BoxShape.circle,
+              ),
+              child: Icon(icon, size: 30, color: AppColors.primaryLight),
+            ),
+            const SizedBox(height: 14),
+            Text(title, style: StudentUi.sectionTitle),
+            const SizedBox(height: 6),
+            Text(
+              subtitle,
+              textAlign: TextAlign.center,
+              style: StudentUi.meta,
+            ),
+          ],
+        ),
       ),
-      child: InkWell(
+    );
+  }
+
+  Widget _buildTeacherCard(Map<String, dynamic> teacher) {
+    final photoUrl = teacher['photoUrl'] as String?;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TeacherSurfaceCard(
         onTap: () {
           Navigator.push(
             context,
@@ -301,63 +332,66 @@ class _StudentPlaylistsScreenState extends State<StudentPlaylistsScreen> {
             ),
           );
         },
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: const EdgeInsets.all(16),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 30,
-                backgroundColor: AppColors.primary.withOpacity(0.1),
-                backgroundImage: teacher['photoUrl'] != null
-                    ? NetworkImage(teacher['photoUrl'])
-                    : null,
-                child: teacher['photoUrl'] == null
-                    ? Text(
-                        teacher['name'][0].toUpperCase(),
+        padding: const EdgeInsets.fromLTRB(14, 12, 10, 12),
+        child: Row(
+          children: [
+            Container(
+              width: 42,
+              height: 42,
+              clipBehavior: Clip.antiAlias,
+              decoration: BoxDecoration(
+                color: AppColors.primary.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: photoUrl != null && photoUrl.isNotEmpty
+                  ? Image.network(photoUrl, fit: BoxFit.cover)
+                  : Center(
+                      child: Text(
+                        teacher['name'].toString().isEmpty
+                            ? '؟'
+                            : teacher['name'][0],
                         style: const TextStyle(
-                          fontSize: 24,
-                          fontWeight: FontWeight.bold,
+                          fontSize: 17,
+                          fontWeight: FontWeight.w700,
                           color: AppColors.primary,
                         ),
-                      )
-                    : null,
-              ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      teacher['name'],
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
                       ),
                     ),
-                    if (teacher['subject'].isNotEmpty) ...[
-                      const SizedBox(height: 4),
-                      Text(
-                        teacher['subject'],
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[600],
-                        ),
-                      ),
-                    ],
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text(
+                    teacher['name'],
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: StudentUi.name,
+                  ),
+                  if (teacher['subject'].toString().isNotEmpty) ...[
+                    const SizedBox(height: 3),
+                    Text(
+                      teacher['subject'],
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: StudentUi.meta,
+                    ),
                   ],
-                ),
+                ],
               ),
-              Icon(
-                Icons.arrow_forward_ios,
-                size: 18,
-                color: Colors.grey[400],
-              ),
-            ],
-          ),
+            ),
+            const SizedBox(width: 6),
+            const Icon(
+              Icons.arrow_forward_ios_rounded,
+              size: 13,
+              color: AppColors.textDisabled,
+            ),
+          ],
         ),
       ),
     );
   }
 }
-

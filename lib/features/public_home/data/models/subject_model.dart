@@ -66,7 +66,7 @@ class SubjectModel extends Equatable {
     ),
     SubjectModel(
       id: 'english',
-      nameAr: 'E',
+      nameAr: 'إنجليزي',
       nameEn: 'English',
       icon: Icons.language,
       color: Color(0xFF3F51B5),
