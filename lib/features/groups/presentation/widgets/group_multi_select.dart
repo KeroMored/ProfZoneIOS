@@ -69,6 +69,23 @@ class _GroupMultiSelectState extends State<GroupMultiSelect> {
   bool _isSelected(GroupModel group) =>
       widget.selected.any((g) => g.id == group.id);
 
+  /// «الصف الثالث الثانوي - السبت - 4:30 م»
+  /// أسماء المجموعات عند المدرس بتتكرر (نفس الصف)، فاليوم والوقت هما اللي
+  /// بيفرّقوا بينها. لو الاسم أصلًا فيه اليوم مانكررهوش.
+  String _groupLabel(GroupModel group) {
+    final parts = <String>[group.name.trim()];
+    final day = group.dayOfWeek.trim();
+    final time = group.time.trim();
+
+    final nameHasDay =
+        day.isNotEmpty && parts.first.toLowerCase().contains(day.toLowerCase());
+
+    if (day.isNotEmpty && !nameHasDay) parts.add(day);
+    if (time.isNotEmpty) parts.add(time);
+
+    return parts.where((p) => p.isNotEmpty).join(' - ');
+  }
+
   void _toggle(GroupModel group) {
     final next = [...widget.selected];
     if (_isSelected(group)) {
@@ -162,7 +179,7 @@ class _GroupMultiSelectState extends State<GroupMultiSelect> {
                     controlAffinity: ListTileControlAffinity.leading,
                     activeColor: AppColors.primary,
                     title: Text(
-                      group.name,
+                      _groupLabel(group),
                       style: const TextStyle(
                         fontSize: 14,
                         fontWeight: FontWeight.w600,
