@@ -30,11 +30,6 @@ class _AddTeacherDialogState extends State<AddTeacherDialog> {
   final _passwordController = TextEditingController();
   final _bioController = TextEditingController();
   
-  // Payment numbers controllers (optional)
-  final _instapayController = TextEditingController();
-  final _orangeCashController = TextEditingController();
-  final _vodafoneCashController = TextEditingController();
-  
   File? _selectedImage;
   final _selectedSubjects = <String>{};
   final _selectedGrades = <String>{};
@@ -63,9 +58,6 @@ class _AddTeacherDialogState extends State<AddTeacherDialog> {
     _phoneController.dispose();
     _passwordController.dispose();
     _bioController.dispose();
-    _instapayController.dispose();
-    _orangeCashController.dispose();
-    _vodafoneCashController.dispose();
     super.dispose();
   }
 
@@ -135,9 +127,6 @@ class _AddTeacherDialogState extends State<AddTeacherDialog> {
       isFeatured: _isFeatured,
       imageFile: _selectedImage,
       createdByAdminId: adminId,
-      instapayNumber: _instapayController.text.trim().isEmpty ? null : _instapayController.text.trim(),
-      orangeCashNumber: _orangeCashController.text.trim().isEmpty ? null : _orangeCashController.text.trim(),
-      vodafoneCashNumber: _vodafoneCashController.text.trim().isEmpty ? null : _vodafoneCashController.text.trim(),
     );
   }
 
@@ -360,126 +349,6 @@ class _AddTeacherDialogState extends State<AddTeacherDialog> {
                     hint: 'مدرس رياضيات خبرة 10 سنوات...',
                     prefixIcon: Icons.description,
                     maxLines: 3,
-                  ),
-
-                  const SizedBox(height: AppSpacing.lg),
-
-                  // Payment Methods Section
-                  Container(
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: Colors.blue.withValues(alpha: 0.05),
-                      borderRadius: BorderRadius.circular(12),
-                      border: Border.all(
-                        color: Colors.blue.withValues(alpha: 0.2),
-                      ),
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Icon(Icons.payment, color: Colors.blue[700], size: 20),
-                            const SizedBox(width: 8),
-                            Text(
-                              'أرقام وسائل الدفع (اختياري)',
-                              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                                    fontWeight: FontWeight.bold,
-                                    color: Colors.blue[700],
-                                  ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 4),
-                        Text(
-                          'سيتم عرض الأرقام المتاحة فقط للطلاب عند طلب الاشتراك',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                          ),
-                        ),
-                        const SizedBox(height: 16),
-                        
-                        // InstaPay Number
-                        TextFormField(
-                          controller: _instapayController,
-                          keyboardType: TextInputType.phone,
-                          style: const TextStyle(fontSize: 16),
-                          decoration: InputDecoration(
-                            labelText: 'InstaPay',
-                            hintText: '01xxxxxxxxx',
-                            prefixIcon: Icon(Icons.account_balance_wallet, color: Colors.purple[600]),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.purple[600]!, width: 2),
-                            ),
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 12),
-                        
-                        // Orange Cash Number
-                        TextFormField(
-                          controller: _orangeCashController,
-                          keyboardType: TextInputType.phone,
-                          style: const TextStyle(fontSize: 16),
-                          decoration: InputDecoration(
-                            labelText: 'Orange Cash',
-                            hintText: '01xxxxxxxxx',
-                            prefixIcon: Icon(Icons.account_balance_wallet, color: Colors.orange[700]),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.orange[700]!, width: 2),
-                            ),
-                          ),
-                        ),
-                        
-                        const SizedBox(height: 12),
-                        
-                        // Vodafone Cash Number
-                        TextFormField(
-                          controller: _vodafoneCashController,
-                          keyboardType: TextInputType.phone,
-                          style: const TextStyle(fontSize: 16),
-                          decoration: InputDecoration(
-                            labelText: 'Vodafone Cash',
-                            hintText: '01xxxxxxxxx',
-                            prefixIcon: Icon(Icons.account_balance_wallet, color: Colors.red[700]),
-                            filled: true,
-                            fillColor: Colors.white,
-                            border: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            enabledBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.grey[300]!),
-                            ),
-                            focusedBorder: OutlineInputBorder(
-                              borderRadius: BorderRadius.circular(12),
-                              borderSide: BorderSide(color: Colors.red[700]!, width: 2),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
                   ),
 
                   const SizedBox(height: AppSpacing.lg),

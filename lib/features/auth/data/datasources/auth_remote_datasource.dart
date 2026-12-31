@@ -22,9 +22,6 @@ abstract class AuthRemoteDataSource {
     required String phoneNumber,
     required String password,
     required String createdByAdminId,
-    String? instapayNumber,
-    String? orangeCashNumber,
-    String? vodafoneCashNumber,
   });
   Future<void> signOut();
   Future<UserModel?> getCurrentUser();
@@ -341,9 +338,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
     required String phoneNumber,
     required String password,
     required String createdByAdminId,
-    String? instapayNumber,
-    String? orangeCashNumber,
-    String? vodafoneCashNumber,
   }) async {
     try {
       // Verify the creator is admin by checking the email directly
@@ -394,9 +388,6 @@ class AuthRemoteDataSourceImpl implements AuthRemoteDataSource {
         createdAt: now,
         updatedAt: now,
         isActive: true,
-        instapayNumber: instapayNumber,
-        orangeCashNumber: orangeCashNumber,
-        vodafoneCashNumber: vodafoneCashNumber,
       );
 
       await firestore

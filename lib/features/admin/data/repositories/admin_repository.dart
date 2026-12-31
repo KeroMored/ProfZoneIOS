@@ -40,9 +40,6 @@ abstract class AdminRepository {
     bool isFeatured,
     int? featuredOrder,
     required String createdByAdminId,
-    String? instapayNumber,
-    String? orangeCashNumber,
-    String? vodafoneCashNumber,
   });
 }
 
@@ -308,9 +305,6 @@ class AdminRepositoryImpl implements AdminRepository {
     bool isFeatured = false,
     int? featuredOrder,
     required String createdByAdminId,
-    String? instapayNumber,
-    String? orangeCashNumber,
-    String? vodafoneCashNumber,
   }) async {
     try {
       // First create Firebase Auth account with email/password
@@ -320,9 +314,6 @@ class AdminRepositoryImpl implements AdminRepository {
         phoneNumber: phoneNumber,
         password: password,
         createdByAdminId: createdByAdminId,
-        instapayNumber: instapayNumber,
-        orangeCashNumber: orangeCashNumber,
-        vodafoneCashNumber: vodafoneCashNumber,
       );
 
       final teacherId = teacherUser.id;

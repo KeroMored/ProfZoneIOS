@@ -148,9 +148,6 @@ class AdminCubit extends Cubit<AdminState> {
     bool isFeatured = false,
     File? imageFile,
     required String createdByAdminId,
-    String? instapayNumber,
-    String? orangeCashNumber,
-    String? vodafoneCashNumber,
   }) async {
     emit(AdminLoading());
 
@@ -175,9 +172,6 @@ class AdminCubit extends Cubit<AdminState> {
         isFeatured: isFeatured,
         featuredOrder: isFeatured ? await _getNextFeaturedOrder() : null,
         createdByAdminId: createdByAdminId,
-        instapayNumber: instapayNumber,
-        orangeCashNumber: orangeCashNumber,
-        vodafoneCashNumber: vodafoneCashNumber,
       );
 
       if (result.failure != null) {
