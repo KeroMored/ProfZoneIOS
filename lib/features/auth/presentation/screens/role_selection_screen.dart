@@ -94,7 +94,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
 
   @override
   Widget build(BuildContext context) {
-    final headerHeight = MediaQuery.of(context).size.height * 0.52;
+    final headerHeight = MediaQuery.of(context).size.height * 0.46;
 
     return Scaffold(
       backgroundColor: AppColors.background,
@@ -193,8 +193,8 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                             shape: BoxShape.circle,
                             gradient: RadialGradient(
                               colors: [
-                                AppColors.secondary.withValues(alpha: 0.5),
-                                AppColors.secondary.withValues(alpha: 0.0),
+                                AppColors.secondaryDeep.withValues(alpha: 0.42),
+                                AppColors.secondaryDeep.withValues(alpha: 0.0),
                               ],
                             ),
                           ),
@@ -211,11 +211,11 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                 child: FadeTransition(
                                   opacity: _fadeAnimation,
                                   child: Container(
-                                    width: 74,
-                                    height: 74,
+                                    width: 94,
+                                    height: 94,
                                     decoration: BoxDecoration(
                                       color: Colors.white,
-                                      borderRadius: BorderRadius.circular(23),
+                                      borderRadius: BorderRadius.circular(29),
                                       boxShadow: [
                                         BoxShadow(
                                           color: AppColors.primaryDark
@@ -225,7 +225,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                         ),
                                       ],
                                     ),
-                                    padding: const EdgeInsets.all(10),
+                                    padding: const EdgeInsets.all(13),
                                     child: Image.asset(
                                       'assets/images/Logo.png',
                                       fit: BoxFit.contain,
@@ -243,7 +243,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                       const Text(
                                         'ProfZone',
                                         style: TextStyle(
-                                          fontSize: 27,
+                                          fontSize: 31,
                                           fontWeight: FontWeight.w700,
                                           color: Colors.white,
                                           height: 1.2,
@@ -254,7 +254,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                       Text(
                                         'احلم… اسعى… انجح',
                                         style: TextStyle(
-                                          fontSize: 12.5,
+                                          fontSize: 16,
                                           fontWeight: FontWeight.w500,
                                           color: Colors.white
                                               .withValues(alpha: 0.85),
@@ -275,7 +275,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
               ),
               Expanded(
                 child: Transform.translate(
-                  offset: Offset(0, -context.h(3)),
+                  offset: Offset(0, -context.h(3.4)),
                   child: Padding(
                     padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
                     child: Container(
@@ -312,7 +312,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                                       width: 26,
                                       height: 3,
                                       decoration: BoxDecoration(
-                                        color: AppColors.secondary,
+                                        color: AppColors.secondaryDeep,
                                         borderRadius: BorderRadius.circular(2),
                                       ),
                                     ),

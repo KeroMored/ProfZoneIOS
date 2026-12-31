@@ -11,6 +11,8 @@ class AppColors {
 
   // Secondary: #ec8345 - Orange (برتقالي)
   static const Color secondary = Color(0xFFec8345);
+  /// Deeper, less saturated orange for accents on light brand headers.
+  static const Color secondaryDeep = Color(0xFFC46A34);
   static const Color secondaryLight = Color(0xFFf0a070);
   static const Color secondaryDark = Color(0xFFd96b2e);
 

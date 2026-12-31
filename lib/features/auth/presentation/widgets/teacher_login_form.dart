@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 
 import '../../../../config/theme/app_colors.dart';
@@ -163,10 +165,13 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
               return null;
             },
           ),
-          SizedBox(height: context.h(3.6)),
+          SizedBox(height: context.h(3.2)),
           TeacherButton(
             label: 'تسجيل الدخول',
             loading: isLoading,
+            loadingLabel: 'جاري الدخول...',
+            height: 60,
+            labelSize: 15.5,
             onPressed: isLoading ? null : _submit,
             radius: 14,
           ),
@@ -210,8 +215,23 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
 
   /// Brand header on the top half, with the form card overlapping it.
   Widget _buildHeaderLayout(BuildContext context, bool isLoading) {
-    final headerHeight = MediaQuery.of(context).size.height * 0.46;
+    final media = MediaQuery.of(context);
 
+    // The Scaffold already shrinks this body when the keyboard opens, so the
+    // header is measured against the room that is actually left. With the
+    // keyboard up the brand band gets smaller and the card scrolls.
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final headerHeight = math.max(
+          118.0,
+          math.min(media.size.height * 0.44, constraints.maxHeight * 0.52),
+        );
+        return _page(context, isLoading, headerHeight);
+      },
+    );
+  }
+
+  Widget _page(BuildContext context, bool isLoading, double headerHeight) {
     return Column(
       children: [
         Container(
@@ -241,8 +261,8 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
                     shape: BoxShape.circle,
                     gradient: RadialGradient(
                       colors: [
-                        AppColors.secondary.withValues(alpha: 0.5),
-                        AppColors.secondary.withValues(alpha: 0.0),
+                        AppColors.secondaryDeep.withValues(alpha: 0.42),
+                        AppColors.secondaryDeep.withValues(alpha: 0.0),
                       ],
                     ),
                   ),
@@ -254,25 +274,25 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
                   child: Column(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      _logoMark(size: 74, radius: 23),
-                      SizedBox(height: context.h(1.6)),
+                      _logoMark(size: 94, radius: 29),
+                      SizedBox(height: context.h(1.8)),
                       const Text(
                         'ProfZone',
                         style: TextStyle(
-                          fontSize: 27,
+                          fontSize: 31,
                           fontWeight: FontWeight.w700,
                           color: Colors.white,
                           height: 1.2,
                           letterSpacing: 0.3,
                         ),
                       ),
-                      const SizedBox(height: 6),
+                      const SizedBox(height: 8),
                       Text(
                         'لوحة المدرس',
                         style: TextStyle(
-                          fontSize: 13,
-                          fontWeight: FontWeight.w500,
-                          color: Colors.white.withValues(alpha: 0.85),
+                          fontSize: 16,
+                          fontWeight: FontWeight.w600,
+                          color: Colors.white.withValues(alpha: 0.88),
                           height: 1.3,
                         ),
                       ),
@@ -285,74 +305,90 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
         ),
         Expanded(
           child: Transform.translate(
-            offset: Offset(0, -context.h(3)),
+            offset: Offset(0, -context.h(3.4)),
             child: Padding(
               padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
-              child: Container(
-                padding: EdgeInsets.fromLTRB(
-                  context.w(4.5),
-                  context.h(2.6),
-                  context.w(4.5),
-                  context.h(2.2),
-                ),
-                decoration: BoxDecoration(
-                  color: AppColors.surface,
-                  borderRadius: BorderRadius.circular(22),
-                  border: Border.all(color: AppColors.border),
-                  boxShadow: [
-                    BoxShadow(
-                      color: AppColors.primaryDark.withValues(alpha: 0.10),
-                      blurRadius: 24,
-                      offset: const Offset(0, 10),
+              child: LayoutBuilder(
+                builder: (context, constraints) => SingleChildScrollView(
+                  padding: const EdgeInsets.only(bottom: 24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(
+                      minHeight: constraints.maxHeight,
                     ),
-                  ],
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Row(
-                            children: [
-                              Container(
-                                width: 26,
-                                height: 3,
-                                decoration: BoxDecoration(
-                                  color: AppColors.secondary,
-                                  borderRadius: BorderRadius.circular(2),
-                                ),
-                              ),
-                              const SizedBox(width: 8),
-                              const Text(
-                                'تسجيل دخول المدرس',
-                                style: TextStyle(
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  color: AppColors.textPrimary,
-                                  height: 1.25,
-                                ),
-                              ),
-                            ],
-                          ),
-                          const SizedBox(height: 6),
-                          const Text(
-                            'أدخل بياناتك للوصول إلى لوحة التحكم',
-                            style: TextStyle(
-                              fontSize: 13,
-                              color: AppColors.textSecondary,
-                              height: 1.4,
+                    child: IntrinsicHeight(
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(
+                          context.w(4.5),
+                          context.h(2.6),
+                          context.w(4.5),
+                          context.h(2.2),
+                        ),
+                        decoration: BoxDecoration(
+                          color: AppColors.surface,
+                          borderRadius: BorderRadius.circular(22),
+                          border: Border.all(color: AppColors.border),
+                          boxShadow: [
+                            BoxShadow(
+                              color:
+                                  AppColors.primaryDark.withValues(alpha: 0.10),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
                             ),
-                          ),
-                          SizedBox(height: context.h(3)),
-                          _fields(isLoading: isLoading),
-                        ],
+                          ],
+                        ),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Expanded(
+                              child: Column(
+                                mainAxisAlignment: MainAxisAlignment.center,
+                                crossAxisAlignment: CrossAxisAlignment.stretch,
+                                children: [
+                                  Row(
+                                    children: [
+                                      Container(
+                                        width: 26,
+                                        height: 3,
+                                        decoration: BoxDecoration(
+                                          color: AppColors.secondaryDeep,
+                                          borderRadius:
+                                              BorderRadius.circular(2),
+                                        ),
+                                      ),
+                                      const SizedBox(width: 8),
+                                      const Text(
+                                        'تسجيل دخول المدرس',
+                                        style: TextStyle(
+                                          fontSize: 20,
+                                          fontWeight: FontWeight.w700,
+                                          color: AppColors.textPrimary,
+                                          height: 1.25,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                  const SizedBox(height: 6),
+                                  const Text(
+                                    'أدخل بياناتك للوصول إلى لوحة التحكم',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: AppColors.textSecondary,
+                                      height: 1.4,
+                                    ),
+                                  ),
+                                  SizedBox(height: context.h(2.6)),
+                                  _fields(isLoading: isLoading),
+                                ],
+                              ),
+                            ),
+                            _note(),
+                          ],
+                        ),
                       ),
                     ),
-                    _note(),
-                  ],
+                  ),
                 ),
               ),
             ),

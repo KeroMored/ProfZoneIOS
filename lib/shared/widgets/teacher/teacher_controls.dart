@@ -19,6 +19,15 @@ class TeacherButton extends StatelessWidget {
   /// Corner radius. Defaults to the pill used across the teacher area.
   final double radius;
 
+  /// Overrides the standard button height, for forms that match field height.
+  final double? height;
+
+  /// Text shown beside the spinner while loading.
+  final String? loadingLabel;
+
+  /// Label size, for forms that sit next to taller fields.
+  final double? labelSize;
+
   const TeacherButton({
     super.key,
     required this.label,
@@ -28,11 +37,14 @@ class TeacherButton extends StatelessWidget {
     this.expanded = true,
     this.loading = false,
     this.radius = TeacherUi.radiusPill,
+    this.height,
+    this.loadingLabel,
+    this.labelSize,
   });
 
   @override
   Widget build(BuildContext context) {
-    final height = context.h(6.2).clamp(46.0, 56.0);
+    final height = this.height ?? context.h(6.2).clamp(46.0, 56.0);
     final enabled = onPressed != null && !loading;
 
     Color background;
@@ -60,13 +72,31 @@ class TeacherButton extends StatelessWidget {
     }
 
     final content = loading
-        ? SizedBox(
-            width: 18,
-            height: 18,
-            child: CircularProgressIndicator(
-              strokeWidth: 2,
-              valueColor: AlwaysStoppedAnimation<Color>(foreground),
-            ),
+        ? Row(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              SizedBox(
+                width: 18,
+                height: 18,
+                child: CircularProgressIndicator(
+                  strokeWidth: 2,
+                  valueColor: AlwaysStoppedAnimation<Color>(foreground),
+                ),
+              ),
+              if (loadingLabel != null) ...[
+                const SizedBox(width: 10),
+                Text(
+                  loadingLabel!,
+                  style: TextStyle(
+                    fontSize: labelSize ?? 14.5,
+                    fontWeight: FontWeight.w700,
+                    color: foreground,
+                    height: 1.2,
+                  ),
+                ),
+              ],
+            ],
           )
         : Row(
             mainAxisSize: MainAxisSize.min,
@@ -82,7 +112,7 @@ class TeacherButton extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 14.5,
+                    fontSize: labelSize ?? 14.5,
                     fontWeight: FontWeight.w700,
                     color: foreground,
                     height: 1.2,
@@ -92,8 +122,9 @@ class TeacherButton extends StatelessWidget {
             ],
           );
 
+    final dimmed = onPressed == null && !loading;
     final button = Material(
-      color: enabled ? background : background.withValues(alpha: 0.45),
+      color: dimmed ? background.withValues(alpha: 0.45) : background,
       borderRadius: BorderRadius.circular(radius),
       child: InkWell(
         onTap: enabled ? onPressed : null,
@@ -103,7 +134,9 @@ class TeacherButton extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(radius),
-            border: border == BorderSide.none ? null : Border.fromBorderSide(border),
+            border: border == BorderSide.none
+                ? null
+                : Border.fromBorderSide(border),
           ),
           alignment: Alignment.center,
           child: content,
