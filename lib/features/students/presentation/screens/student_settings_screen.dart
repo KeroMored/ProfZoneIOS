@@ -1,6 +1,8 @@
 // ignore_for_file: deprecated_member_use
 
 import 'package:flutter/material.dart';
+
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:go_router/go_router.dart';
@@ -56,10 +58,10 @@ class _StudentSettingsContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildProfileCard(context),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
           _buildSectionTitle('عام'),
           _buildAccountInfoCard(context),
-          const SizedBox(height: 24),
+          const SizedBox(height: 18),
 /*           _buildSectionTitle('معلومات'),
           _buildSettingsTile(
             context,
@@ -111,38 +113,28 @@ class _StudentSettingsContent extends StatelessWidget {
   }
 
   Widget _buildAccountInfoCard(BuildContext context) {
-    return Card(
-      elevation: 2,
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-      child: Padding(
-        padding: const EdgeInsets.all(16),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                Icon(Icons.account_circle, color: AppColors.primary, size: 24),
-                const SizedBox(width: 8),
-                const Text(
-                  'بيانات الحساب',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const Divider(height: 24),
-            _buildInfoRow(Icons.person, 'الاسم', user.name),
-            const SizedBox(height: 12),
-            if (user.studentCode != null)
-              _buildInfoRow(Icons.badge, 'كود الطالب', user.studentCode!),
-            if (user.studentCode != null) const SizedBox(height: 12),
-            _buildInfoRow(Icons.email, 'البريد الإلكتروني', user.email),
-            const SizedBox(height: 12),
-            _buildInfoRow(Icons.phone, 'رقم الهاتف', user.phoneNumber ?? 'غير متوفر'),
+    return Container(
+      decoration: StudentUi.card(),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const StudentSectionHeader('بيانات الحساب'),
+          const SizedBox(height: 10),
+          _buildInfoRow(Icons.person_rounded, 'الاسم', user.name),
+          const SizedBox(height: 10),
+          if (user.studentCode != null) ...[
+            _buildInfoRow(Icons.badge_rounded, 'كود الطالب', user.studentCode!),
+            const SizedBox(height: 10),
           ],
-        ),
+          _buildInfoRow(Icons.email_rounded, 'البريد الإلكتروني', user.email),
+          const SizedBox(height: 10),
+          _buildInfoRow(
+            Icons.phone_rounded,
+            'رقم الهاتف',
+            user.phoneNumber ?? 'غير متوفر',
+          ),
+        ],
       ),
     );
   }
@@ -150,25 +142,26 @@ class _StudentSettingsContent extends StatelessWidget {
   Widget _buildInfoRow(IconData icon, String label, String value) {
     return Row(
       children: [
-        Icon(icon, size: 20, color: Colors.grey[600]),
-        const SizedBox(width: 12),
+        Icon(icon, size: 15, color: AppColors.primaryLight),
+        const SizedBox(width: 10),
         Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 label,
-                style: TextStyle(
-                  fontSize: 12,
-                  color: Colors.grey[600],
-                ),
+                style: StudentUi.caption,
               ),
               const SizedBox(height: 2),
               Text(
                 value,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textPrimary,
+                  height: 1.25,
                 ),
               ),
             ],
@@ -181,111 +174,58 @@ class _StudentSettingsContent extends StatelessWidget {
   Widget _buildProfileCard(BuildContext context) {
     return Container(
       width: double.infinity,
-      padding: const EdgeInsets.all(24),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            AppColors.primary,
-            AppColors.primary.withValues(alpha: 0.7),
-          ],
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-        ),
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: AppColors.primary.withValues(alpha: 0.3),
-            blurRadius: 12,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+      decoration: StudentUi.card(),
       child: Row(
         children: [
           Container(
-            width: 64,
-            height: 64,
+            width: 54,
+            height: 54,
+            padding: const EdgeInsets.all(2),
             decoration: BoxDecoration(
-              color: Colors.white,
-              shape: BoxShape.circle,
-              image: user.profileImageUrl != null
-                  ? DecorationImage(
-                      image: NetworkImage(user.profileImageUrl!),
-                      fit: BoxFit.cover,
-                    )
-                  : null,
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: AppColors.border),
             ),
-            child: user.profileImageUrl == null
-                ? Center(
-                    child: Text(
-                      user.name[0].toUpperCase(),
-                      style: TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.primary,
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(14),
+              child: user.profileImageUrl != null
+                  ? Image.network(user.profileImageUrl!, fit: BoxFit.cover)
+                  : Container(
+                      color: AppColors.primary.withValues(alpha: 0.06),
+                      child: Center(
+                        child: Text(
+                          user.name.isEmpty ? '؟' : user.name[0],
+                          style: const TextStyle(
+                            fontSize: 20,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                          ),
+                        ),
                       ),
                     ),
-                  )
-                : null,
+            ),
           ),
-          const SizedBox(width: 16),
+          const SizedBox(width: 12),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  'مرحباً ${user.name}',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.bold,
-                    color: Colors.white,
-                  ),
+                  user.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: StudentUi.name,
                 ),
-                const SizedBox(height: 4),
-                if (user.studentCode != null)
+                if (user.studentCode != null) ...[
+                  const SizedBox(height: 3),
                   Text(
                     'كود الطالب: ${user.studentCode}',
-                    style: TextStyle(
-                      fontSize: 14,
-                      color: Colors.white.withValues(alpha: 0.9),
-                    ),
+                    style: StudentUi.meta,
                   ),
-                const SizedBox(height: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 12,
-                    vertical: 4,
-                  ),
-                  decoration: BoxDecoration(
-                    color: Colors.white.withValues(alpha: 0.2),
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                  child: const Text(
-                    'طالب',
-                    style: TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.white,
-                    ),
-                  ),
-                ),
+                ],
               ],
-            ),
-          ),
-          // QR Code Icon
-          GestureDetector(
-            onTap: () => _showQRCodeDialog(context),
-            child: Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.2),
-                borderRadius: BorderRadius.circular(12),
-              ),
-              child: const Icon(
-                Icons.qr_code_2,
-                color: Colors.white,
-                size: 32,
-              ),
             ),
           ),
         ],
@@ -295,15 +235,8 @@ class _StudentSettingsContent extends StatelessWidget {
 
   Widget _buildSectionTitle(String title) {
     return Padding(
-      padding: const EdgeInsets.only(left: 4, bottom: 8),
-      child: Text(
-        title,
-        style: TextStyle(
-          fontSize: 14,
-          fontWeight: FontWeight.bold,
-          color: Colors.grey[600],
-        ),
-      ),
+      padding: const EdgeInsets.only(bottom: 8),
+      child: StudentSectionHeader(title),
     );
   }
 

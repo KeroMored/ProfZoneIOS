@@ -1,6 +1,8 @@
 // ignore_for_file: unnecessary_brace_in_string_interps
 
 import 'package:flutter/material.dart';
+
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:flutter_staggered_animations/flutter_staggered_animations.dart';
@@ -82,42 +84,37 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        title: Text(
-          'الامتحانات',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
-            color: AppColors.textPrimary,
-            fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-            letterSpacing: 0,
+        scrolledUnderElevation: 0,
+        toolbarHeight: StudentPageHeader.height,
+        titleSpacing: 0,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
         ),
-        toolbarHeight: context.isMobile ? context.h(7) : context.h(6),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5), color: AppColors.textPrimary),
-          onPressed: () => Navigator.pop(context),
+        title: const StudentPageHeader(
+          title: 'الامتحانات',
+          subtitle: 'امتحاناتك وحلّك فيها',
         ),
-        bottom: TabBar(
-          controller: _tabController,
-          labelColor: AppColors.primary,
-          unselectedLabelColor: Colors.grey,
-          indicatorColor: AppColors.primary,
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-            letterSpacing: 0,
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(58),
+          child: TeacherSegmentedTabs(
+            controller: _tabController,
+            tabs: const [
+              TeacherTabItem(icon: Icons.bolt_rounded, label: 'متاحة الآن'),
+              TeacherTabItem(icon: Icons.schedule_rounded, label: 'قادمة'),
+              TeacherTabItem(icon: Icons.done_all_rounded, label: 'السابقة'),
+            ],
           ),
-          unselectedLabelStyle: TextStyle(
-            fontWeight: FontWeight.w500,
-            fontSize: context.isMobile ? context.f(3.5) : context.f(3),
-            letterSpacing: 0,
-          ),
-          tabs: const [
-            Tab(text: 'متاحة الآن'),
-            Tab(text: 'قادمة'),
-            Tab(text: 'السابقة'),
-          ],
         ),
       ),
       body: BlocBuilder<ExamsCubit, ExamsState>(
@@ -323,35 +320,17 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     final bool hasCompleted = submission != null;
     
     return Container(
-      margin: EdgeInsets.only(bottom: context.h(2)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: hasCompleted 
-              ? Colors.grey.withValues(alpha: 0.3) 
-              : Colors.green.withValues(alpha: 0.3), 
-          width: 2,
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: hasCompleted
-                ? Colors.grey.withValues(alpha: 0.1)
-                : Colors.green.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: StudentUi.card(),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
           onTap: hasCompleted 
               ? () => _showAlreadyCompletedDialog(context, exam, submission!)
               : () => _showExamConfirmationDialog(context, exam),
-          borderRadius: BorderRadius.circular(16),
+          borderRadius: BorderRadius.circular(StudentUi.radiusCard),
           child: Padding(
-            padding: EdgeInsets.all(context.isMobile ? context.w(4) : context.w(3)),
+            padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -390,11 +369,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
                 // Title
                 Text(
                   exam.title,
-                  style: const TextStyle(
-                    fontSize: 18,
-                    fontWeight: FontWeight.bold,
-                    letterSpacing: 0,
-                  ),
+                  style: StudentUi.sectionTitle,
                 ),
                 const SizedBox(height: 8),
 
@@ -504,21 +479,10 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     final startTime = exam.startTime;
 
     return Container(
-      margin: EdgeInsets.only(bottom: context.h(2)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: Colors.blue.withValues(alpha: 0.3)),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: StudentUi.card(),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -661,25 +625,10 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
     final isPassed = submission?.isPassed ?? false;
     
     return Container(
-      margin: EdgeInsets.only(bottom: context.h(2)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(
-          color: isPassed
-              ? Colors.green.withValues(alpha: 0.3)
-              : Colors.grey.withValues(alpha: 0.3),
-        ),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: StudentUi.card(),
       child: Padding(
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [

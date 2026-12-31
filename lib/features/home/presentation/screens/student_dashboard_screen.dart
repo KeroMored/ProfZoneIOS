@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Still needed for _loadParentPhone
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerSettingsCard;
@@ -183,47 +184,32 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             
             return Scaffold(
             backgroundColor: AppColors.background,
-            appBar: _currentIndex == 4 // Settings
+            appBar: (_currentIndex == 3 || _currentIndex == 4)
                 ? AppBar(
-                    backgroundColor: AppColors.surface,
+                    backgroundColor: AppColors.background,
+                    surfaceTintColor: Colors.transparent,
                     elevation: 0,
-                    toolbarHeight: context.isMobile ? context.h(7) : context.h(6),
-                    title: Text(
-                      'الإعدادات',
-                      style: TextStyle(
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                        fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-                      ),
-                    ),
-                  )
-                : _currentIndex == 3 // Attendance
-                    ? AppBar(
-                        backgroundColor: AppColors.surface,
-                        elevation: 0,
-                        toolbarHeight: context.isMobile ? context.h(7) : context.h(6),
-                        title: Text(
-                          'سجل الحضور',
-                          style: TextStyle(
-                            fontWeight: FontWeight.bold,
-                            color: AppColors.textPrimary,
-                            fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-                          ),
-                        ),
-                        actions: [
-                          IconButton(
-                            icon: Icon(
-                              Icons.qr_code_2,
-                              color: AppColors.primary,
-                              size: context.isMobile ? context.icon(6) : context.icon(5),
-                            ),
+                    scrolledUnderElevation: 0,
+                    toolbarHeight: StudentPageHeader.height,
+                    titleSpacing: 16,
+                    automaticallyImplyLeading: false,
+                    title: StudentPageHeader(
+                      title: _currentIndex == 4 ? 'الإعدادات' : 'سجل الحضور',
+                      subtitle: _currentIndex == 4
+                          ? 'حسابك وتفضيلاتك'
+                          : 'حضورك في كل حصة',
+                      actions: [
+                        if (_currentIndex == 3)
+                          TeacherIconAction(
+                            icon: Icons.qr_code_2_rounded,
+                            tooltip: 'كود الحضور',
                             onPressed: () => _showQRCodeDialog(context),
                           ),
-                          // 🔔 Notifications Bell Icon
-                          _buildNotificationBell(context),
-                        ],
-                      )
-                    : null, // Hide app bar for PublicHomeScreen (it has its own)
+                        _buildNotificationBell(context),
+                      ],
+                    ),
+                  )
+                : null, // Hide app bar for PublicHomeScreen (it has its own)
             body: IndexedStack(
               index: _currentIndex,
               children: [
