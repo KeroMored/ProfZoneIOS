@@ -12,14 +12,10 @@ class TeacherLoginForm extends StatefulWidget {
   final bool isLoading;
   final void Function(String email, String password) onSubmit;
 
-  /// Which of the three primary button treatments to use.
-  final TeacherButtonVariant buttonVariant;
-
   const TeacherLoginForm({
     super.key,
     required this.isLoading,
     required this.onSubmit,
-    this.buttonVariant = TeacherButtonVariant.plain,
   });
 
   @override
@@ -174,34 +170,23 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
             label: 'تسجيل الدخول',
             loading: isLoading,
             loadingLabel: 'جاري الدخول...',
-            height: switch (widget.buttonVariant) {
-              TeacherButtonVariant.accent => 56,
-              _ => 66,
-            },
-            radius: switch (widget.buttonVariant) {
-              TeacherButtonVariant.accent => 14,
-              _ => 18,
-            },
+            height: 56,
+            radius: 14,
             labelSize: 15.5,
-            variant: widget.buttonVariant,
-            trailingIcon: widget.buttonVariant == TeacherButtonVariant.accent
-                ? Icons.arrow_back_rounded
-                : null,
+            trailingIcon: Icons.arrow_forward_rounded,
             onPressed: isLoading ? null : _submit,
           ),
-          if (widget.buttonVariant == TeacherButtonVariant.accent) ...[
-            const SizedBox(height: 10),
-            Center(
-              child: Container(
-                width: 46,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: AppColors.secondaryDeep,
-                  borderRadius: BorderRadius.circular(1),
-                ),
+          const SizedBox(height: 10),
+          Center(
+            child: Container(
+              width: 46,
+              height: 2,
+              decoration: BoxDecoration(
+                color: AppColors.secondaryDeep,
+                borderRadius: BorderRadius.circular(1),
               ),
             ),
-          ],
+          ),
         ],
       ),
     );
@@ -218,14 +203,15 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
         ),
         const SizedBox(height: 14),
         Row(
-          mainAxisAlignment: MainAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.start,
           children: [
             Icon(Icons.info_outline_rounded, size: 16, color: color),
             const SizedBox(width: 8),
             Flexible(
               child: Text(
                 'فقط المدرسون المسجلون يمكنهم الدخول',
-                textAlign: TextAlign.center,
+                textAlign: TextAlign.right,
+                textDirection: TextDirection.rtl,
                 style: TextStyle(fontSize: 11.5, color: color, height: 1.3),
               ),
             ),
