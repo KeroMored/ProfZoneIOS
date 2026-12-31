@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../../../../config/theme/app_colors.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 
@@ -265,9 +267,41 @@ class _TeacherStudentsScreenState extends State<TeacherStudentsScreen> {
             showClear: _searchQuery.isNotEmpty,
           ),
         ),
+        if (_summaryLine != null)
+          Padding(
+            padding: EdgeInsets.fromLTRB(
+              context.w(5),
+              context.h(0.4),
+              context.w(5),
+              context.h(0.8),
+            ),
+            child: Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: Text(
+                _summaryLine!,
+                style: const TextStyle(
+                  fontSize: 12.5,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                  height: 1.3,
+                ),
+              ),
+            ),
+          ),
         Expanded(child: _buildStudentsList(context)),
       ],
     );
+  }
+
+  /// سطر صغير تحت البحث: كام طالب وكام مجموعة. بيختفي وقت البحث عشان
+  /// الأرقام تفضل حقيقية مش أرقام نتيجة البحث.
+  String? get _summaryLine {
+    if (_isLoading || _error != null || _searchQuery.isNotEmpty) return null;
+    final rows = _rows();
+    if (rows.isEmpty) return null;
+    final groups = <String>{for (final row in rows) ...row.groups};
+    if (groups.isEmpty) return TeacherFormat.students(rows.length);
+    return '${TeacherFormat.students(rows.length)} · ${TeacherFormat.groups(groups.length)}';
   }
 
   Widget _buildStudentsList(BuildContext context) {

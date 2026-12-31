@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'dart:io';
-import 'package:excel/excel.dart';
+import 'package:excel/excel.dart' hide Border;
 import 'package:path_provider/path_provider.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
@@ -282,58 +282,62 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     super.dispose();
   }
 
+  /// سطر صغير تحت اسم المجموعة: اليوم والساعة، وبيتكتب بس لو الاسم مش
+  /// مكتوب فيه أصلاً — المدرس بيكتب اسم المجموعة زي ما هو، فمفيش تكرار.
+  String get _groupSubtitle {
+    final name = widget.group.name;
+    final parts = <String>[];
+    final day = widget.group.dayOfWeek.trim();
+    final time = widget.group.time.trim();
+    if (day.isNotEmpty && !name.contains(day)) parts.add(day);
+    if (time.isNotEmpty && !name.contains(time)) parts.add(time);
+    return parts.join(' · ');
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.grey[50],
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: Text(
-          widget.group.name,
-          style: TextStyle(
-              fontSize: context.isMobile ? context.f(5) : context.f(4.5)),
-        ),
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
+        backgroundColor: AppColors.background,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back,
-              size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
+        scrolledUnderElevation: 0,
+        toolbarHeight: TeacherPageHeader.height,
+        titleSpacing: 0,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
+            ),
+          ),
         ),
-        actions: [
-          // Download button - only show in students tab
-          if (_tabController.index == 0)
-            IconButton(
-              icon: Icon(Icons.download,
-                  size: context.isMobile ? context.icon(6) : context.icon(5)),
-              tooltip: 'تحميل بيانات الطلاب',
-              onPressed: _showDownloadOptions,
-            ),
-        ],
-        bottom: TabBar(
-          controller: _tabController,
-          labelStyle: TextStyle(
-            fontSize: context.isMobile ? context.f(3.2) : context.f(2.8),
-            fontWeight: FontWeight.bold,
-          ),
-          unselectedLabelStyle: TextStyle(
-            fontSize: context.isMobile ? context.f(3) : context.f(2.6),
-          ),
-          isScrollable: false,
-          labelPadding: EdgeInsets.symmetric(horizontal: context.w(2)),
-          tabs: [
-            Tab(
-              icon: Icon(Icons.people,
-                  size: context.isMobile ? context.icon(5) : context.icon(4.5)),
-              text: 'الطلاب',
-              height: context.h(9),
-            ),
-            Tab(
-              icon: Icon(Icons.event_note,
-                  size: context.isMobile ? context.icon(5) : context.icon(4.5)),
-              text: 'الحصص',
-              height: context.h(9),
-            ),
+        title: TeacherPageHeader(
+          title: widget.group.name,
+          subtitle: _groupSubtitle,
+          actions: [
+            // Download button - only show in students tab
+            if (_tabController.index == 0)
+              TeacherIconAction(
+                icon: Icons.download_rounded,
+                tooltip: 'تحميل بيانات الطلاب',
+                onPressed: _showDownloadOptions,
+              ),
           ],
+        ),
+        bottom: PreferredSize(
+          preferredSize: const Size.fromHeight(58),
+          child: TeacherSegmentedTabs(
+            controller: _tabController,
+            tabs: const [
+              TeacherTabItem(icon: Icons.people_alt_rounded, label: 'الطلاب'),
+              TeacherTabItem(icon: Icons.event_note_rounded, label: 'الحصص'),
+            ],
+          ),
         ),
       ),
       body: TabBarView(
@@ -426,25 +430,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
   Widget _buildStudentsTab() {
     if (_studentsError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, size: 64, color: Colors.red[300]),
-              const SizedBox(height: 16),
-              Text(
-                'حدث خطأ في تحميل الطلاب',
-                style: TextStyle(fontSize: 16, color: Colors.grey[700]),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => _loadStudentsPage(reset: true),
-                child: const Text('إعادة المحاولة'),
-              ),
-            ],
-          ),
+      return TeacherEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'تعذر تحميل الطلاب',
+        subtitle: _studentsError!,
+        tone: TeacherTone.danger,
+        action: TeacherButton(
+          label: 'إعادة المحاولة',
+          icon: Icons.refresh_rounded,
+          expanded: false,
+          onPressed: () => _loadStudentsPage(reset: true),
         ),
       );
     }
@@ -465,7 +460,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       onRefresh: () => _loadStudentsPage(reset: true),
       child: ListView.builder(
         controller: _studentsScroll,
-        padding: EdgeInsets.all(context.w(4)),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         itemCount: _studentLinks.length + (_studentsHasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= _studentLinks.length) {
@@ -494,8 +489,8 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
                 studentData['profilePhotoUrl'] ?? data['studentPhotoUrl'];
           }
 
-          return Padding(
-            padding: EdgeInsets.only(bottom: context.h(1.5)),
+          return TeacherStagger(
+            index: index,
             child: _buildStudentCard(data),
           );
         },
@@ -505,35 +500,34 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
 
   Widget _buildStudentsShimmer() {
     return ListView.builder(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
       itemCount: 5,
       itemBuilder: (context, index) {
         return Padding(
-          padding: const EdgeInsets.only(bottom: 12),
-          child: Card(
-            elevation: 2,
-            shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(12),
+          padding: const EdgeInsets.only(bottom: 10),
+          child: Container(
+            padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
+            decoration: BoxDecoration(
+              color: AppColors.surface,
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: AppColors.border),
             ),
-            child: Padding(
-              padding: const EdgeInsets.all(16),
-              child: Row(
-                children: [
-                  ShimmerCard(width: 50, height: 50),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        ShimmerCard(width: double.infinity, height: 16),
-                        const SizedBox(height: 8),
-                        ShimmerCard(width: 120, height: 14),
-                      ],
-                    ),
+            child: Row(
+              children: [
+                const ShimmerCard(width: 40, height: 40),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: const [
+                      ShimmerCard(width: 140, height: 13),
+                      SizedBox(height: 8),
+                      ShimmerCard(width: 90, height: 11),
+                    ],
                   ),
-                  ShimmerCard(width: 24, height: 24),
-                ],
-              ),
+                ),
+                const ShimmerCard(width: 30, height: 30),
+              ],
             ),
           ),
         );
@@ -933,66 +927,47 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
 
     if (_sessionsError != null) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.error_outline, size: 64, color: Colors.grey[400]),
-              const SizedBox(height: 16),
-              Text(
-                'حدث خطأ في تحميل الحصص',
-                style: TextStyle(color: Colors.grey[600]),
-              ),
-              const SizedBox(height: 12),
-              TextButton(
-                onPressed: () => _loadSessionsPage(reset: true),
-                child: const Text('إعادة المحاولة'),
-              ),
-            ],
-          ),
+      return TeacherEmptyState(
+        icon: Icons.cloud_off_rounded,
+        title: 'تعذر تحميل الحصص',
+        subtitle: _sessionsError!,
+        tone: TeacherTone.danger,
+        action: TeacherButton(
+          label: 'إعادة المحاولة',
+          icon: Icons.refresh_rounded,
+          expanded: false,
+          onPressed: () => _loadSessionsPage(reset: true),
         ),
       );
     }
 
     if (_sessionsLoading) {
       return ListView.builder(
-        padding: const EdgeInsets.all(16),
-        itemCount: 3,
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
+        itemCount: 4,
         itemBuilder: (context, index) {
           return Padding(
-            padding: const EdgeInsets.only(bottom: 12),
-            child: Card(
-              elevation: 2,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(16, 14, 14, 12),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(color: AppColors.border),
               ),
-              child: Padding(
-                padding: const EdgeInsets.all(16),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        ShimmerCard(width: 40, height: 40),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              ShimmerCard(width: 120, height: 16),
-                              const SizedBox(height: 8),
-                              ShimmerCard(width: 80, height: 14),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    ShimmerCard(width: double.infinity, height: 14),
-                  ],
-                ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: const [
+                  ShimmerCard(width: 120, height: 14),
+                  SizedBox(height: 10),
+                  Row(
+                    children: [
+                      ShimmerCard(width: 70, height: 24),
+                      SizedBox(width: 8),
+                      ShimmerCard(width: 90, height: 24),
+                    ],
+                  ),
+                ],
               ),
             ),
           );
@@ -1001,30 +976,15 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
     }
 
     if (_sessions.isEmpty) {
-      return Center(
-        child: Padding(
-          padding: const EdgeInsets.all(32),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(Icons.event_busy, size: 80, color: Colors.grey[400]),
-              const SizedBox(height: 16),
-              Text(
-                'لا توجد حصص متزامنة',
-                style: TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  color: Colors.grey[600],
-                ),
-              ),
-              const SizedBox(height: 8),
-              Text(
-                'قم بإنشاء حصة جديدة ومزامنتها',
-                style: TextStyle(fontSize: 14, color: Colors.grey[500]),
-                textAlign: TextAlign.center,
-              ),
-            ],
-          ),
+      return TeacherEmptyState(
+        icon: Icons.event_available_rounded,
+        title: 'مفيش حصص لسه',
+        subtitle: 'ابدأ حصة جديدة وسجّل حضور الطلاب بالـ QR',
+        action: TeacherButton(
+          label: 'حصة جديدة',
+          icon: Icons.qr_code_scanner_rounded,
+          expanded: false,
+          onPressed: _startNewSession,
         ),
       );
     }
@@ -1033,7 +993,7 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
       onRefresh: () => _loadSessionsPage(reset: true),
       child: ListView.builder(
         controller: _sessionsScroll,
-        padding: const EdgeInsets.all(16),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 24),
         itemCount: _sessions.length + (_sessionsHasMore ? 1 : 0),
         itemBuilder: (context, index) {
           if (index >= _sessions.length) {
@@ -1050,7 +1010,10 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           }
           final data = Map<String, dynamic>.from(_sessions[index]);
           final sessionId = data['id'] as String? ?? '';
-          return _buildSessionCard(data, sessionId);
+          return TeacherStagger(
+            index: index,
+            child: _buildSessionCard(data, sessionId),
+          );
         },
       ),
     );

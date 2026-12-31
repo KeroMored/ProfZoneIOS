@@ -49,7 +49,7 @@ class GroupSessionCard extends StatelessWidget {
               children: [
                 Expanded(
                   child: Text(
-                    '${sessionDate.day}/${sessionDate.month}/${sessionDate.year}',
+                    TeacherFormat.dayAndDate(sessionDate),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -75,14 +75,15 @@ class GroupSessionCard extends StatelessWidget {
               children: [
                 TeacherInfoChip(
                   icon: Icons.access_time_rounded,
-                  label:
-                      '${sessionDate.hour}:${sessionDate.minute.toString().padLeft(2, '0')}',
+                  label: TeacherFormat.time(sessionDate),
                   tone: TeacherTone.brand,
                 ),
                 const SizedBox(width: 8),
                 TeacherInfoChip(
                   icon: Icons.people_alt_rounded,
-                  label: 'حضر $attendanceCount طالب',
+                  label: totalStudents > 0
+                      ? 'حضر $attendanceCount من $totalStudents'
+                      : 'حضر ${TeacherFormat.students(attendanceCount)}',
                   tone: TeacherTone.neutral,
                 ),
                 const Spacer(),
