@@ -57,10 +57,6 @@ class TeacherBottomNav extends StatelessWidget {
               label: 'الطلاب',
             ),
             BottomNavigationBarItem(
-              icon: Icon(Icons.quiz_rounded),
-              label: 'الامتحانات',
-            ),
-            BottomNavigationBarItem(
               icon: Icon(Icons.more_horiz_rounded),
               label: 'المزيد',
             ),

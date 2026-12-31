@@ -11,6 +11,7 @@ class TeacherMorePage extends StatelessWidget {
   final String name;
   final VoidCallback onNotifications;
   final VoidCallback onLives;
+  final VoidCallback onExams;
   final VoidCallback onVideos;
   final VoidCallback onSubscriptions;
   final VoidCallback onHome;
@@ -21,6 +22,7 @@ class TeacherMorePage extends StatelessWidget {
     required this.name,
     required this.onNotifications,
     required this.onLives,
+    required this.onExams,
     required this.onVideos,
     required this.onSubscriptions,
     required this.onHome,
@@ -134,7 +136,7 @@ class TeacherMorePage extends StatelessWidget {
         ),
         TeacherNavCard(
           icon: Icons.video_call_rounded,
-          title: 'اللايفز',
+          title: 'Live',
           subtitle: 'ابدأ بث مباشر أو راجع لايفاتك',
           tone: TeacherTone.brand,
           onTap: onLives,
@@ -152,6 +154,13 @@ class TeacherMorePage extends StatelessWidget {
           subtitle: 'مين مشترك وطلبات الاشتراك',
           tone: TeacherTone.warm,
           onTap: onSubscriptions,
+        ),
+        TeacherNavCard(
+          icon: Icons.quiz_rounded,
+          title: 'الامتحانات',
+          subtitle: 'اعمل امتحاناتك وتابع نتايج الطلاب',
+          tone: TeacherTone.accent,
+          onTap: onExams,
         ),
         TeacherNavCard(
           icon: Icons.home_rounded,

@@ -1,8 +1,12 @@
 import 'package:flutter/material.dart';
+
+import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../widgets/teacher_live_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:timeago/timeago.dart' as timeago;
-import '../../../../config/theme/app_colors.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
@@ -64,14 +68,42 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: AppColors.background,
       appBar: AppBar(
-        title: const Text('Lives'),
+        backgroundColor: AppColors.surface,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        centerTitle: false,
+        titleSpacing: 0,
+        leading: IconButton(
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
+          ),
+          onPressed: () => Navigator.pop(context),
+        ),
+        title: const Text(
+          'Live',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
+            color: AppColors.textPrimary,
+          ),
+        ),
         actions: [
           IconButton(
-            icon: const Icon(Icons.refresh),
+            icon: const Icon(
+              Icons.refresh_rounded,
+              color: AppColors.textSecondary,
+            ),
             onPressed: _loadLives,
           ),
         ],
+        bottom: const PreferredSize(
+          preferredSize: Size.fromHeight(1),
+          child: Divider(height: 1, thickness: 1, color: AppColors.divider),
+        ),
       ),
       body: BlocConsumer<LiveStreamingCubit, LiveStreamingState>(
         listener: (context, state) {
@@ -92,7 +124,16 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
         },
         builder: (context, state) {
           if (state.isLoading && state.liveSessions.isEmpty) {
-            return const Center(child: CircularProgressIndicator());
+            return ListView.builder(
+              padding: EdgeInsets.fromLTRB(
+                context.w(4),
+                context.h(1.5),
+                context.w(4),
+                context.h(2),
+              ),
+              itemCount: 4,
+              itemBuilder: (_, __) => const LiveCardSkeleton(),
+            );
           }
 
           if (state.liveSessions.isEmpty) {
@@ -135,258 +176,47 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
       ),
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _showCreateLiveDialog(context),
-        icon: const Icon(Icons.video_call),
-        label: const Text('إنشاء Live'),
         backgroundColor: AppColors.primary,
-      ),
-    );
-  }
-
-  Widget _buildEmptyState() {
-    return Center(
-      child: Column(
-        mainAxisAlignment: MainAxisAlignment.center,
-        children: [
-          Icon(
-            Icons.video_call_outlined,
-            size: context.w(20),
-            color: Colors.grey,
-          ),
-          SizedBox(height: context.h(2)),
-          Text(
-            'لا توجد Lives',
-            style: TextStyle(
-              fontSize: context.sp(18),
-              fontWeight: FontWeight.bold,
-              color: Colors.grey[700],
-            ),
-          ),
-          SizedBox(height: context.h(1)),
-          Text(
-            'ابدأ أول Live لك الآن!',
-            style: TextStyle(
-              fontSize: context.sp(14),
-              color: Colors.grey,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildLiveCard(BuildContext context, LiveSessionModel live) {
-    final statusColor = _getStatusColor(live.status);
-    final statusText = _getStatusText(live.status);
-
-    return Card(
-      margin: EdgeInsets.only(bottom: context.h(2)),
-      elevation: 2,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: InkWell(
-        onTap: () => _handleLiveTap(context, live),
-        onLongPress: () => _showLiveActions(context, live),
-        borderRadius: BorderRadius.circular(12),
-        child: Padding(
-          padding: EdgeInsets.all(context.w(4)),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // Header with status
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      live.title,
-                      style: TextStyle(
-                        fontSize: context.sp(16),
-                        fontWeight: FontWeight.bold,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    padding: EdgeInsets.symmetric(
-                      horizontal: context.w(3),
-                      vertical: context.h(0.5),
-                    ),
-                    decoration: BoxDecoration(
-                      color: statusColor.withOpacity(0.1),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: statusColor),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        if (live.status == LiveStatus.live)
-                          Container(
-                            width: 8,
-                            height: 8,
-                            margin: const EdgeInsets.only(left: 4),
-                            decoration: BoxDecoration(
-                              color: statusColor,
-                              shape: BoxShape.circle,
-                            ),
-                          ),
-                        Text(
-                          statusText,
-                          style: TextStyle(
-                            color: statusColor,
-                            fontSize: context.sp(12),
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-
-              if (live.description != null) ...[
-                SizedBox(height: context.h(1)),
-                Text(
-                  live.description!,
-                  style: TextStyle(
-                    fontSize: context.sp(14),
-                    color: Colors.grey[600],
-                  ),
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ],
-
-              SizedBox(height: context.h(2)),
-
-              // Info row
-              Row(
-                children: [
-                  Icon(
-                    Icons.calendar_today,
-                    size: context.sp(14),
-                    color: Colors.grey,
-                  ),
-                  SizedBox(width: context.w(1)),
-                  Text(
-                    _getTimeText(live),
-                    style: TextStyle(
-                      fontSize: context.sp(12),
-                      color: Colors.grey[600],
-                    ),
-                  ),
-                  if (live.status == LiveStatus.live) ...[
-                    SizedBox(width: context.w(4)),
-                    Icon(
-                      Icons.people,
-                      size: context.sp(14),
-                      color: Colors.grey,
-                    ),
-                    SizedBox(width: context.w(1)),
-                    Text(
-                      '${live.viewerCount} مشاهد',
-                      style: TextStyle(
-                        fontSize: context.sp(12),
-                        color: Colors.grey[600],
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-
-              // Actions
-              SizedBox(height: context.h(2)),
-              Row(
-                children: [
-                  if (live.status == LiveStatus.scheduled) ...[
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _startLive(context, live),
-                        icon: const Icon(Icons.play_arrow, size: 20),
-                        label: const Text('بدء الـ Live'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (live.status == LiveStatus.live) ...[
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _joinLive(context, live),
-                        icon: const Icon(Icons.videocam, size: 20),
-                        label: const Text('الانضمام'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.green,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                    SizedBox(width: context.w(2)),
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _endLive(context, live),
-                        icon: const Icon(Icons.stop, size: 20),
-                        label: const Text('إنهاء الـ Live'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: Colors.red,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                  if (live.status == LiveStatus.ended) ...[
-                    Expanded(
-                      child: ElevatedButton.icon(
-                        onPressed: () => _viewAttendance(context, live),
-                        icon: const Icon(Icons.people, size: 20),
-                        label: const Text('الحضور'),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: AppColors.primary,
-                          foregroundColor: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              ),
-            ],
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.video_call_rounded, color: Colors.white),
+        label: const Text(
+          'إنشاء Live',
+          maxLines: 1,
+          overflow: TextOverflow.visible,
+          softWrap: false,
+          style: TextStyle(
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
           ),
         ),
       ),
     );
   }
 
-  Color _getStatusColor(LiveStatus status) {
-    switch (status) {
-      case LiveStatus.scheduled:
-        return Colors.blue;
-      case LiveStatus.live:
-        return Colors.red;
-      case LiveStatus.ended:
-        return Colors.grey;
-    }
+  Widget _buildEmptyState() {
+    return TeacherEmptyState(
+      icon: Icons.video_call_rounded,
+      title: 'لا يوجد Live',
+      subtitle: 'ابدأ أول بث مباشر لطلابك',
+      action: TeacherButton(
+        label: 'إنشاء Live',
+        icon: Icons.video_call_rounded,
+        expanded: false,
+        onPressed: () => _showCreateLiveDialog(context),
+      ),
+    );
   }
 
-  String _getStatusText(LiveStatus status) {
-    switch (status) {
-      case LiveStatus.scheduled:
-        return 'مجدول';
-      case LiveStatus.live:
-        return 'مباشر';
-      case LiveStatus.ended:
-        return 'انتهى';
-    }
-  }
-
-  String _getTimeText(LiveSessionModel live) {
-    if (live.status == LiveStatus.live && live.startedAt != null) {
-      return 'بدأ ${timeago.format(live.startedAt!, locale: 'ar')}';
-    } else if (live.status == LiveStatus.ended && live.endedAt != null) {
-      return 'انتهى ${timeago.format(live.endedAt!, locale: 'ar')}';
-    } else if (live.scheduledAt != null) {
-      return 'مجدول ${timeago.format(live.scheduledAt!, locale: 'ar')}';
-    }
-    return 'تم الإنشاء ${timeago.format(live.createdAt, locale: 'ar')}';
+  Widget _buildLiveCard(BuildContext context, LiveSessionModel live) {
+    return TeacherLiveCard(
+      live: live,
+      onTap: () => _handleLiveTap(context, live),
+      onLongPress: () => _showLiveActions(context, live),
+      onStart: () => _startLive(context, live),
+      onJoin: () => _joinLive(context, live),
+      onEnd: () => _endLive(context, live),
+      onAttendance: () => _viewAttendance(context, live),
+    );
   }
 
   void _showCreateLiveDialog(BuildContext context) {

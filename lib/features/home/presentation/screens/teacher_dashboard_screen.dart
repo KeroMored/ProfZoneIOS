@@ -107,10 +107,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2: // Students
         // TODO: Load students
         break;
-      case 3: // Exams
-        // TODO: Load exams
-        break;
-      case 4: // Settings
+      case 3: // Settings / More
         // Load current user for settings
         break;
     }
@@ -370,8 +367,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2:
         return 'الطلاب';
       case 3:
-        return 'الامتحانات';
-      case 4:
         return 'المزيد';
       default:
         return 'مرحباً ${widget.teacherName}';
@@ -387,8 +382,6 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       case 2:
         return _buildStudentsTab();
       case 3:
-        return _buildExamsTab();
-      case 4:
         return _buildSettingsTab();
       default:
         return const SizedBox();
@@ -585,65 +578,7 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
     return TeacherStudentsScreen(teacherId: widget.teacherId);
   }
 
-  // Tab 3: Exams
-  Widget _buildExamsTab() {
-    // Navigate to exams list screen
-    return Container(
-      padding: EdgeInsets.all(context.w(4)),
-      child: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Icon(
-              Icons.quiz_rounded,
-              size: context.icon(20),
-              color: const Color(0xFF4ECDC4),
-            ),
-            SizedBox(height: context.h(2)),
-            Text(
-              'الامتحانات',
-              style: TextStyle(
-                fontSize: context.f(5),
-                fontWeight: FontWeight.bold,
-              ),
-            ),
-            SizedBox(height: context.h(1)),
-            Text(
-              'قم بإنشاء وإدارة امتحاناتك',
-              style: TextStyle(
-                fontSize: context.f(4),
-                color: Colors.grey,
-              ),
-              textAlign: TextAlign.center,
-            ),
-            SizedBox(height: context.h(3)),
-            ElevatedButton.icon(
-              onPressed: () {
-                context.push(
-                  '/exams-list',
-                  extra: {
-                    'teacherId': widget.teacherId,
-                    'teacherName': widget.teacherName,
-                  },
-                );
-              },
-              icon: const Icon(Icons.arrow_forward),
-              label: const Text('الذهاب إلى الامتحانات'),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: const Color(0xFF4ECDC4),
-                padding: EdgeInsets.symmetric(
-                  horizontal: context.w(6),
-                  vertical: context.h(1.5),
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  // Tab 4: Settings
+  // Tab 3: Settings / More
   Widget _buildSettingsTab() {
     // Use the user data that was passed when navigating to dashboard
     // Or get it directly from route
@@ -717,6 +652,15 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
         );
       },
       onLives: () => context.push('/teacher-lives'),
+      onExams: () {
+        context.push(
+          '/exams-list',
+          extra: {
+            'teacherId': widget.teacherId,
+            'teacherName': widget.teacherName,
+          },
+        );
+      },
       onVideos: () {
         Navigator.push(
           context,
