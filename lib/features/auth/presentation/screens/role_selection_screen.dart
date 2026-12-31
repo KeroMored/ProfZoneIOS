@@ -435,7 +435,7 @@ class _RoleSelectionScreenState extends State<RoleSelectionScreen>
                             child: Padding(
                               padding: const EdgeInsets.symmetric(vertical: 6),
                               child: Row(
-                                mainAxisAlignment: MainAxisAlignment.start,
+                                mainAxisAlignment: MainAxisAlignment.center,
                                 children: [
                                   Icon(
                                     Icons.person_outline_rounded,
