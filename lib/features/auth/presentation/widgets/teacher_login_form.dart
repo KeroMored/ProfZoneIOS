@@ -87,153 +87,216 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
   Widget build(BuildContext context) {
     final isLoading = widget.isLoading;
 
-    return SingleChildScrollView(
-      padding: EdgeInsets.fromLTRB(
-        context.w(4.5),
-        context.h(1),
-        context.w(4.5),
-        context.h(3),
-      ),
-      child: Form(
-        key: _formKey,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            TeacherSurfaceCard(
-              rail: false,
-              padding: EdgeInsets.fromLTRB(
-                context.w(4.5),
-                context.h(2.4),
-                context.w(4.5),
-                context.h(2.4),
-              ),
-              child: Column(
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        return SingleChildScrollView(
+          padding: EdgeInsets.zero,
+          child: ConstrainedBox(
+            constraints: BoxConstraints(minHeight: constraints.maxHeight),
+            child: Column(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Align(
-                    alignment: AlignmentDirectional.centerStart,
-                    child: Container(
-                      width: 48,
-                      height: 48,
-                      decoration: BoxDecoration(
-                        gradient: TeacherUi.tint(AppColors.primary),
-                        borderRadius: BorderRadius.circular(15),
-                        border: Border.all(
-                          color: AppColors.primary.withValues(alpha: 0.16),
+                  // Brand block on a soft brand wash.
+                  Container(
+                    padding: EdgeInsets.fromLTRB(
+                      context.w(4.5),
+                      context.h(3),
+                      context.w(4.5),
+                      context.h(3),
+                    ),
+                    decoration: BoxDecoration(
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [
+                          AppColors.primary.withValues(alpha: 0.07),
+                          AppColors.primary.withValues(alpha: 0.0),
+                        ],
+                      ),
+                    ),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 68,
+                          height: 68,
+                          decoration: BoxDecoration(
+                            gradient: TeacherUi.brandGradient,
+                            borderRadius: BorderRadius.circular(22),
+                            boxShadow: [
+                              BoxShadow(
+                                color: AppColors.primary.withValues(alpha: 0.24),
+                                blurRadius: 18,
+                                offset: const Offset(0, 8),
+                              ),
+                            ],
+                          ),
+                          child: const Icon(
+                            Icons.school_rounded,
+                            size: 32,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      child: const Icon(
-                        Icons.school_rounded,
-                        size: 24,
-                        color: AppColors.primary,
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: context.h(2)),
-                  const Text(
-                    'تسجيل دخول المدرس',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w700,
-                      color: AppColors.textPrimary,
-                      height: 1.25,
-                    ),
-                  ),
-                  const SizedBox(height: 4),
-                  const Text(
-                    'أدخل بياناتك للوصول إلى لوحة التحكم',
-                    style: TextStyle(
-                      fontSize: 13,
-                      color: AppColors.textSecondary,
-                      height: 1.4,
-                    ),
-                  ),
-                  SizedBox(height: context.h(2.6)),
-                  TextFormField(
-                    controller: _emailController,
-                    keyboardType: TextInputType.emailAddress,
-                    enabled: !isLoading,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: _field(
-                      label: 'البريد الإلكتروني',
-                      hint: 'example@email.com',
-                      icon: Icons.email_outlined,
-                    ),
-                    validator: (value) {
-                      if (value == null || value.trim().isEmpty) {
-                        return 'من فضلك أدخل البريد الإلكتروني';
-                      }
-                      if (!value.contains('@')) {
-                        return 'البريد الإلكتروني غير صحيح';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: context.h(1.6)),
-                  TextFormField(
-                    controller: _passwordController,
-                    obscureText: _obscurePassword,
-                    enabled: !isLoading,
-                    style: const TextStyle(fontSize: 15),
-                    decoration: _field(
-                      label: 'كلمة المرور',
-                      hint: '••••••••',
-                      icon: Icons.lock_outlined,
-                      suffix: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_outlined
-                              : Icons.visibility_off_outlined,
-                          size: 20,
-                          color: AppColors.textSecondary,
-                        ),
-                        onPressed: () {
-                          setState(() {
-                            _obscurePassword = !_obscurePassword;
-                          });
-                        },
-                      ),
-                    ),
-                    validator: (value) {
-                      if (value == null || value.isEmpty) {
-                        return 'من فضلك أدخل كلمة المرور';
-                      }
-                      return null;
-                    },
-                  ),
-                  SizedBox(height: context.h(2.6)),
-                  TeacherButton(
-                    label: 'تسجيل الدخول',
-                    loading: isLoading,
-                    onPressed: isLoading ? null : _submit,
-                  ),
-                  SizedBox(height: context.h(1.8)),
-                  const Row(
-                    children: [
-                      Icon(
-                        Icons.info_outline_rounded,
-                        size: 16,
-                        color: AppColors.textDisabled,
-                      ),
-                      SizedBox(width: 8),
-                      Expanded(
-                        child: Text(
-                          'فقط المدرسون المسجلون يمكنهم الدخول',
+                        SizedBox(height: context.h(1.8)),
+                        const Text(
+                          'ProfZone',
                           style: TextStyle(
-                            fontSize: 11.5,
+                            fontSize: 24,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.primary,
+                            height: 1.2,
+                            letterSpacing: 0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 4),
+                        const Text(
+                          'لوحة المدرس',
+                          style: TextStyle(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w500,
                             color: AppColors.textSecondary,
                             height: 1.3,
                           ),
                         ),
+                      ],
+                    ),
+                  ),
+
+                  // The form card.
+                  Padding(
+                    padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
+                    child: TeacherSurfaceCard(
+                      rail: false,
+                      padding: EdgeInsets.fromLTRB(
+                        context.w(4.5),
+                        context.h(2.6),
+                        context.w(4.5),
+                        context.h(2.6),
                       ),
-                    ],
+                      child: Form(
+                        key: _formKey,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            const Text(
+                              'تسجيل دخول المدرس',
+                              style: TextStyle(
+                                fontSize: 20,
+                                fontWeight: FontWeight.w700,
+                                color: AppColors.textPrimary,
+                                height: 1.25,
+                              ),
+                            ),
+                            const SizedBox(height: 4),
+                            const Text(
+                              'أدخل بياناتك للوصول إلى لوحة التحكم',
+                              style: TextStyle(
+                                fontSize: 13,
+                                color: AppColors.textSecondary,
+                                height: 1.4,
+                              ),
+                            ),
+                            SizedBox(height: context.h(2.6)),
+                            TextFormField(
+                              controller: _emailController,
+                              keyboardType: TextInputType.emailAddress,
+                              enabled: !isLoading,
+                              style: const TextStyle(fontSize: 15),
+                              decoration: _field(
+                                label: 'البريد الإلكتروني',
+                                hint: 'example@email.com',
+                                icon: Icons.email_outlined,
+                              ),
+                              validator: (value) {
+                                if (value == null || value.trim().isEmpty) {
+                                  return 'من فضلك أدخل البريد الإلكتروني';
+                                }
+                                if (!value.contains('@')) {
+                                  return 'البريد الإلكتروني غير صحيح';
+                                }
+                                return null;
+                              },
+                            ),
+                            SizedBox(height: context.h(1.6)),
+                            TextFormField(
+                              controller: _passwordController,
+                              obscureText: _obscurePassword,
+                              enabled: !isLoading,
+                              style: const TextStyle(fontSize: 15),
+                              decoration: _field(
+                                label: 'كلمة المرور',
+                                hint: '••••••••',
+                                icon: Icons.lock_outlined,
+                                suffix: IconButton(
+                                  icon: Icon(
+                                    _obscurePassword
+                                        ? Icons.visibility_outlined
+                                        : Icons.visibility_off_outlined,
+                                    size: 20,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                  onPressed: () {
+                                    setState(() {
+                                      _obscurePassword = !_obscurePassword;
+                                    });
+                                  },
+                                ),
+                              ),
+                              validator: (value) {
+                                if (value == null || value.isEmpty) {
+                                  return 'من فضلك أدخل كلمة المرور';
+                                }
+                                return null;
+                              },
+                            ),
+                            SizedBox(height: context.h(2.6)),
+                            TeacherButton(
+                              label: 'تسجيل الدخول',
+                              loading: isLoading,
+                              onPressed: isLoading ? null : _submit,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+
+                  // Note near the bottom, so the page balances.
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.w(6),
+                      context.h(2),
+                      context.w(6),
+                      context.h(3),
+                    ),
+                    child: Row(
+                      mainAxisAlignment: MainAxisAlignment.center,
+                      children: [
+                        const Icon(
+                          Icons.info_outline_rounded,
+                          size: 16,
+                          color: AppColors.textDisabled,
+                        ),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(
+                            'فقط المدرسون المسجلون يمكنهم الدخول',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 11.5,
+                              color: AppColors.textSecondary.withValues(alpha: 0.9),
+                              height: 1.3,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ],
               ),
-            ),
-          ],
-        ),
-      ),
+          ),
+        );
+      },
     );
   }
 }

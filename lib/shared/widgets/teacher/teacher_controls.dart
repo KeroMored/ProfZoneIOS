@@ -16,6 +16,9 @@ class TeacherButton extends StatelessWidget {
   final bool expanded;
   final bool loading;
 
+  /// Corner radius. Defaults to the pill used across the teacher area.
+  final double radius;
+
   const TeacherButton({
     super.key,
     required this.label,
@@ -24,6 +27,7 @@ class TeacherButton extends StatelessWidget {
     this.style = TeacherButtonStyle.primary,
     this.expanded = true,
     this.loading = false,
+    this.radius = TeacherUi.radiusPill,
   });
 
   @override
@@ -90,15 +94,15 @@ class TeacherButton extends StatelessWidget {
 
     final button = Material(
       color: enabled ? background : background.withValues(alpha: 0.45),
-      borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+      borderRadius: BorderRadius.circular(radius),
       child: InkWell(
         onTap: enabled ? onPressed : null,
-        borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+        borderRadius: BorderRadius.circular(radius),
         child: Container(
           height: height,
           padding: const EdgeInsets.symmetric(horizontal: 20),
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(TeacherUi.radiusPill),
+            borderRadius: BorderRadius.circular(radius),
             border: border == BorderSide.none ? null : Border.fromBorderSide(border),
           ),
           alignment: Alignment.center,
