@@ -9,6 +9,8 @@ import 'package:share_plus/share_plus.dart';
 import 'package:intl/intl.dart';
 
 import '../../data/models/group_model.dart';
+import '../../domain/session_attendance.dart';
+import '../../../attendance/domain/services/attendance_count_service.dart';
 import '../../../attendance/presentation/screens/offline_attendance_scanner_screen.dart';
 import '../../../students/presentation/screens/student_detail_screen.dart';
 import '../../../students/presentation/screens/add_single_student_screen.dart';
@@ -251,6 +253,16 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
           .map((doc) => <String, dynamic>{...doc.data(), 'id': doc.id})
           .toList();
 
+      // الحصص القديمة اللي ملهاش عدّاد: بنحسبه مرة واحدة من سجلات الحضور
+      // الحقيقية ونكتبه، فالرقم يبقى صح من غير ما نقرا السجلات كل مرة.
+      final needsRepair = docs
+          .where((data) => SessionAttendance.needsRepair(data))
+          .map((data) => data['id'] as String)
+          .toList();
+      if (needsRepair.isNotEmpty) {
+        _repairSessionCounters(needsRepair);
+      }
+
       if (!mounted) return;
       final seen = _sessions.map((session) => session['id']).toSet();
       setState(() {
@@ -269,6 +281,29 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         _sessionsLoaded = true;
         _sessionsError = e.toString();
       });
+    }
+  }
+
+  /// بيصلّح عدّاد الحصص القديمة من سجلاتها الحقيقية، ويحدّث اللي على الشاشة.
+  Future<void> _repairSessionCounters(List<String> sessionIds) async {
+    for (final sessionId in sessionIds) {
+      try {
+        final total = await AttendanceCountService()
+            .repairSession(sessionId: sessionId);
+        if (!mounted) return;
+        if (total <= 0) continue;
+        final index =
+            _sessions.indexWhere((session) => session['id'] == sessionId);
+        if (index == -1) continue;
+        setState(() {
+          _sessions[index] = {
+            ..._sessions[index],
+            'attendanceCount': total,
+          };
+        });
+      } catch (_) {
+        // حصة اتشالت أو الشبكة قطعت — مش مشكلة، هنحاول تاني في المرة الجاية.
+      }
     }
   }
 
@@ -1022,13 +1057,18 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
   Widget _buildSessionCard(Map<String, dynamic> data, String sessionId) {
     final sessionDate =
         (data['sessionDate'] as Timestamp?)?.toDate() ?? DateTime.now();
-    final attendanceCount = data['attendanceCount'] as int? ?? 0;
-    final totalStudents = data['totalStudents'] as int? ?? 0;
+    // الحاضرين من عدّاد الحصة نفسه، والإجمالي من الحصة أو عدد طلاب المجموعة.
+    // قبل كده كان بيقرا attendanceCount (كل السجلات اللي اتزامنت) كأنه
+    // الحاضرين، وكان بيطلع صفر لما الحصة ملهاش عدّاد.
+    final attendance = SessionAttendance.fromDoc(
+      data,
+      groupStudentCount: widget.group.studentCount,
+    );
 
     return GroupSessionCard(
       sessionDate: sessionDate,
-      attendanceCount: attendanceCount,
-      totalStudents: totalStudents,
+      attendanceCount: attendance.present,
+      totalStudents: attendance.total,
       onTap: () => _openSessionDetails(sessionId),
       onLongPress: () => _showSessionOptions(context, sessionId, sessionDate),
     );
