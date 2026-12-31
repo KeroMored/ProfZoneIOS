@@ -2,6 +2,7 @@
 
 import 'package:flutter/material.dart';
 
+import '../../../../shared/widgets/student/student_qr_card.dart';
 import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -58,6 +59,8 @@ class _StudentSettingsContent extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildProfileCard(context),
+          const SizedBox(height: 18),
+          _buildQrCard(context),
           const SizedBox(height: 18),
           _buildSectionTitle('عام'),
           _buildAccountInfoCard(context),
@@ -122,18 +125,10 @@ class _StudentSettingsContent extends StatelessWidget {
           const StudentSectionHeader('بيانات الحساب'),
           const SizedBox(height: 10),
           _buildInfoRow(Icons.person_rounded, 'الاسم', user.name),
-          const SizedBox(height: 10),
-          if (user.studentCode != null) ...[
-            _buildInfoRow(Icons.badge_rounded, 'كود الطالب', user.studentCode!),
+          if (user.phoneNumber != null && user.phoneNumber!.isNotEmpty) ...[
             const SizedBox(height: 10),
+            _buildInfoRow(Icons.phone_rounded, 'رقم الهاتف', user.phoneNumber!),
           ],
-          _buildInfoRow(Icons.email_rounded, 'البريد الإلكتروني', user.email),
-          const SizedBox(height: 10),
-          _buildInfoRow(
-            Icons.phone_rounded,
-            'رقم الهاتف',
-            user.phoneNumber ?? 'غير متوفر',
-          ),
         ],
       ),
     );
@@ -233,6 +228,22 @@ class _StudentSettingsContent extends StatelessWidget {
     );
   }
 
+  /// كارت الـ QR بتاع الطالب — نفس المولّد المستخدم في التطبيق.
+  Widget _buildQrCard(BuildContext context) {
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 14),
+      decoration: StudentUi.card(),
+      child: Column(
+        children: [
+          const StudentSectionHeader('كود الحضور'),
+          const SizedBox(height: 12),
+          StudentQrCard(studentCode: user.studentCode),
+        ],
+      ),
+    );
+  }
+
   Widget _buildSectionTitle(String title) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
@@ -294,22 +305,19 @@ class _StudentSettingsContent extends StatelessWidget {
     return ElevatedButton.icon(
       onPressed: () => _showLogoutDialog(context),
       style: ElevatedButton.styleFrom(
-        backgroundColor: Colors.red[50],
-        foregroundColor: Colors.red[700],
-        minimumSize: const Size(double.infinity, 56),
+        backgroundColor: AppColors.surface,
+        foregroundColor: AppColors.error,
+        minimumSize: const Size(double.infinity, 46),
         elevation: 0,
         shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(color: Colors.red[300]!),
+          borderRadius: BorderRadius.circular(14),
+          side: const BorderSide(color: AppColors.border),
         ),
       ),
-      icon: const Icon(Icons.logout),
+      icon: const Icon(Icons.logout_rounded, size: 17),
       label: const Text(
         'تسجيل الخروج',
-        style: TextStyle(
-          fontSize: 16,
-          fontWeight: FontWeight.bold,
-        ),
+        style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w700),
       ),
     );
   }

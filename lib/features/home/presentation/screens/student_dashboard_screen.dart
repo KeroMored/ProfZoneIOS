@@ -8,6 +8,7 @@ import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart'; // Still needed for _loadParentPhone
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_qr_card.dart';
 import '../../../../shared/widgets/student/student_ui.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
@@ -363,58 +364,9 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
             fontWeight: FontWeight.bold,
           ),
         ),
-        content: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Container(
-              padding: EdgeInsets.all(context.w(4)),
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(context.w(3)),
-                border: Border.all(color: Colors.grey[300]!, width: context.w(0.5)),
-              ),
-              child: _currentUser?.studentCode != null
-                  ? QrImageView(
-                      data: _currentUser!.studentCode!,
-                      version: QrVersions.auto,
-                      size: context.w(50),
-                      backgroundColor: Colors.white,
-                      errorCorrectionLevel: QrErrorCorrectLevel.H,
-                    )
-                  : Icon(
-                      Icons.qr_code_2,
-                      size: context.w(50),
-                      color: Colors.grey,
-                    ),
-            ),
-            SizedBox(height: context.h(2)),
-            if (_currentUser?.studentCode != null)
-              Container(
-                padding: EdgeInsets.symmetric(horizontal: context.w(4), vertical: context.h(1)),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(context.w(2)),
-                ),
-                child: Text(
-                  _currentUser!.studentCode!,
-                  style: TextStyle(
-                    fontSize: context.f(5),
-                    fontWeight: FontWeight.bold,
-                    color: AppColors.primary,
-                    letterSpacing: 2,
-                  ),
-                ),
-              ),
-            SizedBox(height: context.h(1.5)),
-            Text(
-              'استخدم هذا الرمز لتسجيل الحضور',
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: context.f(3.25),
-                color: Colors.grey[600],
-              ),
-            ),
-          ],
+        content: StudentQrCard(
+          studentCode: _currentUser?.studentCode,
+          size: context.w(50),
         ),
         actions: [
           TextButton(
