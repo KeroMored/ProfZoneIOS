@@ -354,14 +354,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         onPressed: _showAddStudentsDialog,
         heroTag: 'add_students',
         icon: Icon(Icons.person_add,
-            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+            size: context.isMobile ? context.icon(5) : context.icon(4.5),
+            color: Colors.white),
         label: Text(
           'إضافة طلاب',
           style: TextStyle(
-              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
+              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5),
+              color: Colors.white,
+              fontWeight: FontWeight.w700),
         ),
         foregroundColor: Colors.white,
-        backgroundColor: Theme.of(context).primaryColor,
+        backgroundColor: AppColors.primary,
       );
     } else {
       // Sessions tab - show new session FAB
@@ -369,14 +372,17 @@ class _GroupDetailScreenState extends State<GroupDetailScreen>
         onPressed: _startNewSession,
         heroTag: 'new_session',
         icon: Icon(Icons.qr_code_scanner,
-            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+            size: context.isMobile ? context.icon(5) : context.icon(4.5),
+            color: Colors.white),
         label: Text(
           'حصة جديدة',
           style: TextStyle(
-              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5)),
+              fontSize: context.isMobile ? context.f(3.8) : context.f(3.5),
+              color: Colors.white,
+              fontWeight: FontWeight.w700),
         ),
         foregroundColor: Colors.white,
-        backgroundColor: Theme.of(context).primaryColor,
+        backgroundColor: AppColors.primary,
       );
     }
   }

@@ -17,6 +17,14 @@ class AppTheme {
         surface: AppColors.background,
       ),
       scaffoldBackgroundColor: AppColors.background,
+      // Every floating action button uses the single primary navy, with a white
+      // label and icon, matching the «إنشاء Live» button on the Live page.
+      floatingActionButtonTheme: const FloatingActionButtonThemeData(
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
+        elevation: 4,
+        highlightElevation: 6,
+      ),
       // Global text theme with letterSpacing = 0
       textTheme: const TextTheme(
         displayLarge: TextStyle(letterSpacing: 0),

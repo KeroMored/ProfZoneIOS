@@ -359,12 +359,17 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
       // Students tab - show add student FAB
       return FloatingActionButton.extended(
         onPressed: _showAddStudentMethodDialog,
+        backgroundColor: AppColors.primary,
+        foregroundColor: Colors.white,
         icon: Icon(Icons.add,
-            size: context.isMobile ? context.icon(5) : context.icon(4.5)),
+            size: context.isMobile ? context.icon(5) : context.icon(4.5),
+            color: Colors.white),
         label: Text(
           'إضافة طالب',
           style: TextStyle(
             fontSize: context.isMobile ? context.f(4) : context.f(3.5),
+            color: Colors.white,
+            fontWeight: FontWeight.w700,
           ),
         ),
       );
