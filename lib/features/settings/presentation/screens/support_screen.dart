@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:url_launcher/url_launcher.dart';
 
@@ -62,7 +63,7 @@ class SupportScreen extends StatelessWidget {
               onTap: () => _launchPhone(),
             ),
             _buildContactTile(
-              icon: Icons.chat,
+              icon: FontAwesomeIcons.whatsapp.data,
               title: 'WhatsApp',
               subtitle: 'Chat with us',
               onTap: () => _launchWhatsApp(),

@@ -101,6 +101,7 @@ dependencies:
   
   # Device Preview للاختبار على أحجام شاشات مختلفة
   device_preview: ^1.2.0
+  font_awesome_flutter: ^11.0.0
 
 dev_dependencies:
   flutter_test:

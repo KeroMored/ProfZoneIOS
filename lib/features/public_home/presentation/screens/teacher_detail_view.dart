@@ -3,7 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter_svg/flutter_svg.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/student/student_ui.dart';
@@ -226,7 +226,24 @@ class TeacherDetailView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // معلومات التواصل: كارت مستقل زي كارت الصفوف.
+                        // نبذة عن المدرس: أول حاجة، هو مين قبل أي حاجة.
+                        if (teacher.bio != null && teacher.bio!.isNotEmpty) ...[
+                          StudentInfoCard(
+                            icon: Icons.info_outline,
+                            title: 'نبذة عن المدرس',
+                            child: Text(
+                              teacher.bio!,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                height: 1.6,
+                                color: AppColors.textSecondary,
+                              ),
+                            ),
+                          ),
+                          SizedBox(height: context.h(1.5)),
+                        ],
+
+                        // معلومات التواصل: بعد النبذة، إزاي توصله.
                         StudentInfoCard(
                           icon: Icons.call_outlined,
                           title: 'معلومات التواصل',
@@ -252,8 +269,7 @@ class TeacherDetailView extends StatelessWidget {
                                     const SizedBox(width: 10),
                                     Expanded(
                                       child: _ProfileAction(
-                                        icon: Icons.chat_bubble_outline_rounded,
-                                        iconAsset: 'assets/icons/whatsapp.svg',
+                                        icon: FontAwesomeIcons.whatsapp.data,
                                         label: 'واتساب',
                                         color: const Color(0xFF25D366),
                                         onPressed: () => _openWhatsApp(
@@ -267,7 +283,23 @@ class TeacherDetailView extends StatelessWidget {
                         ),
                         SizedBox(height: context.h(1.5)),
 
-                        // فيديوهات الشرح: كارت مستقل بنفس اللغة.
+                        // الصفوف الدراسية: بيدرّس إيه.
+                        StudentInfoCard(
+                          icon: Icons.school,
+                          title: 'الصفوف الدراسية',
+                          child: teacher.grades.isNotEmpty
+                              ? Wrap(
+                                  spacing: context.w(2),
+                                  runSpacing: context.h(1),
+                                  children: teacher.grades.map((grade) {
+                                    return _ModernGradeChip(grade: grade);
+                                  }).toList(),
+                                )
+                              : const Text('لا توجد صفوف'),
+                        ),
+                        SizedBox(height: context.h(1.5)),
+
+                        // فيديوهات الشرح: آخر حاجة، الزرار البرتقالي بيقفل الصفحة.
                         StudentInfoCard(
                           icon: Icons.video_library_outlined,
                           title: 'فيديوهات الشرح',
@@ -303,39 +335,6 @@ class TeacherDetailView extends StatelessWidget {
                               ),
                             ],
                           ),
-                        ),
-                        SizedBox(height: context.h(1.5)),
-
-                        // Bio Section
-                        if (teacher.bio != null && teacher.bio!.isNotEmpty) ...[
-                          StudentInfoCard(
-                            icon: Icons.info_outline,
-                            title: 'نبذة عن المدرس',
-                            child: Text(
-                              teacher.bio!,
-                              style: const TextStyle(
-                                fontSize: 12,
-                                height: 1.6,
-                                color: AppColors.textSecondary,
-                              ),
-                            ),
-                          ),
-                        ],
-                        SizedBox(height: context.h(2)),
-
-                
-                        StudentInfoCard(
-                          icon: Icons.school,
-                          title: 'الصفوف الدراسية',
-                          child: teacher.grades.isNotEmpty
-                              ? Wrap(
-                                  spacing: context.w(2),
-                                  runSpacing: context.h(1),
-                                  children: teacher.grades.map((grade) {
-                                    return _ModernGradeChip(grade: grade);
-                                  }).toList(),
-                                )
-                              : const Text('لا توجد صفوف'),
                         ),
 
                
@@ -465,9 +464,6 @@ class _ModernGradeChip extends StatelessWidget {
 /// زرار صغير جوه كارت: خلفية باهتة من لون الأيقونة، نفس لغة التطبيق.
 class _ProfileAction extends StatelessWidget {
   final IconData icon;
-
-  /// لما يتحدد، بيتعرض الأست الصغير ده بدل الأيقونة (زي علامة واتساب الحقيقية).
-  final String? iconAsset;
   final String label;
   final Color color;
   final VoidCallback onPressed;
@@ -475,7 +471,6 @@ class _ProfileAction extends StatelessWidget {
 
   const _ProfileAction({
     required this.icon,
-    this.iconAsset,
     required this.label,
     required this.color,
     required this.onPressed,
@@ -501,15 +496,7 @@ class _ProfileAction extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
             children: [
-              if (iconAsset != null)
-                SvgPicture.asset(
-                  iconAsset!,
-                  width: 16,
-                  height: 16,
-                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
-                )
-              else
-                Icon(icon, size: 16, color: color),
+              Icon(icon, size: 16, color: color),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(

@@ -1,6 +1,7 @@
 // ignore_for_file: avoid_print, use_super_parameters, deprecated_member_use, sort_child_properties_last
 
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -840,7 +841,7 @@ class _SubscriptionDetailsSheetState extends State<_SubscriptionDetailsSheet> {
                                     // WhatsApp Button
                                     IconButton(
                                       onPressed: () => _openWhatsApp(context, widget.subscription.subscriberPhone),
-                                      icon: const Icon(Icons.message, color: Colors.green, size: 20),
+                                      icon: Icon(FontAwesomeIcons.whatsapp.data, color: Colors.green, size: 20),
                                       tooltip: 'فتح واتساب',
                                       padding: EdgeInsets.zero,
                                       constraints: const BoxConstraints(),

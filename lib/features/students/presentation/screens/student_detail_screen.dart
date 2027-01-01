@@ -1,5 +1,6 @@
 ﻿import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:font_awesome_flutter/font_awesome_flutter.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import 'package:qr_flutter/qr_flutter.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -729,9 +730,9 @@ class _StudentDetailScreenState extends State<StudentDetailScreen> {
                 color: const Color(0xFF25D366).withValues(alpha: 0.3),
               ),
             ),
-            child: const Icon(
-              Icons.message,
-              color: Color(0xFF25D366),
+            child: Icon(
+              FontAwesomeIcons.whatsapp.data,
+              color: const Color(0xFF25D366),
               size: 20,
             ),
           ),
