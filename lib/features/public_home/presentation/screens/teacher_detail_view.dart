@@ -24,162 +24,120 @@ class TeacherDetailView extends StatelessWidget {
     return BlocProvider(
       create: (_) => getIt<PublicHomeCubit>()..loadTeacherProfile(teacherId),
       child: Scaffold(
-        backgroundColor: AppColors.background,
+        backgroundColor: AppColors.surface,
         body: BlocBuilder<PublicHomeCubit, PublicHomeState>(
           builder: (context, state) {
+            // The skeleton is the real page's shape: same bar, same centred
+            // photo, same buttons and cards in the same order, so the content
+            // lands without a jump.
             if (state is TeacherProfileLoading) {
+              Widget bar(double height, {double width = double.infinity}) {
+                return ProfessionalShimmer(
+                  child: Container(
+                    width: width,
+                    height: height,
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: AppColors.border),
+                    ),
+                  ),
+                );
+              }
+
               return CustomScrollView(
                 slivers: [
-                  // AppBar Shimmer
                   SliverAppBar(
-                    expandedHeight: context.isMobile ? context.h(40) : context.h(35),
-                    toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
                     pinned: true,
-                    backgroundColor: AppColors.primary,
-                    leading: IconButton(
-                      icon: Container(
-                        padding: EdgeInsets.all(context.w(2)),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          Icons.arrow_back,
-                          color: AppColors.primary,
-                          size: context.isMobile ? context.icon(5) : context.icon(4),
+                    backgroundColor: AppColors.surface,
+                    surfaceTintColor: Colors.transparent,
+                    elevation: 0,
+                    scrolledUnderElevation: 0,
+                    toolbarHeight: 60,
+                    titleSpacing: 0,
+                    leadingWidth: 60,
+                    leading: Center(
+                      child: Padding(
+                        padding: const EdgeInsetsDirectional.only(start: 16),
+                        child: TeacherIconAction(
+                          icon: Icons.arrow_forward_rounded,
+                          tooltip: 'رجوع',
+                          onPressed: () => Navigator.pop(context),
                         ),
                       ),
-                      onPressed: () => Navigator.pop(context),
                     ),
-                    flexibleSpace: FlexibleSpaceBar(
-                      background: Stack(
-                        fit: StackFit.expand,
+                    title: const SizedBox.shrink(),
+                  ),
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(
+                        context.w(5),
+                        context.h(0.5),
+                        context.w(5),
+                        context.h(1.5),
+                      ),
+                      child: Column(
                         children: [
-                          // Background Gradient
-                          Container(
-                            decoration: BoxDecoration(
-                              gradient: LinearGradient(
-                                colors: [
-                                  AppColors.primary,
-                                  AppColors.primaryLight,
-                                ],
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
+                          ProfessionalShimmer(
+                            child: Container(
+                              width: 96,
+                              height: 96,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(30),
+                                border: Border.all(color: AppColors.border),
                               ),
                             ),
                           ),
-                          // Content Shimmer
-                          SafeArea(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.end,
-                              children: [
-                                // Profile Photo Shimmer
-                                ProfessionalShimmer(
-                                  child: Container(
-                                    width: context.isMobile ? context.w(35) : context.w(28),
-                                    height: context.isMobile ? context.w(35) : context.w(28),
-                                    decoration: BoxDecoration(
-                                      shape: BoxShape.circle,
-                                      color: Colors.white,
-                                      border: Border.all(
-                                        color: Colors.white,
-                                        width: context.w(1.25),
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: context.h(2)),
-                                // Name Shimmer
-                                ProfessionalShimmer(
-                                  child: Container(
-                                    width: context.w(45),
-                                    height: context.h(3.5),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(context.w(5)),
-                                    ),
-                                  ),
-                                ),
-                                SizedBox(height: context.h(3)),
-                              ],
+                          const SizedBox(height: 16),
+                          ProfessionalShimmer(
+                            child: Container(
+                              width: 168,
+                              height: 15,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 9),
+                          ProfessionalShimmer(
+                            child: Container(
+                              width: 96,
+                              height: 11,
+                              decoration: BoxDecoration(
+                                color: Colors.white,
+                                borderRadius: BorderRadius.circular(6),
+                              ),
                             ),
                           ),
                         ],
                       ),
                     ),
                   ),
-                  // Content Shimmer
                   SliverToBoxAdapter(
                     child: Padding(
-                      padding: EdgeInsets.all(context.w(5)),
+                      padding: EdgeInsets.fromLTRB(
+                        context.w(5),
+                        context.h(1.5),
+                        context.w(5),
+                        context.h(3),
+                      ),
                       child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          // Action Buttons Shimmer
                           Row(
                             children: [
-                              Expanded(
-                                child: ProfessionalShimmer(
-                                  child: Container(
-                                    height: context.h(7),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(context.w(4)),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              Expanded(child: bar(46)),
                               SizedBox(width: context.w(3)),
-                              Expanded(
-                                child: ProfessionalShimmer(
-                                  child: Container(
-                                    height: context.h(7),
-                                    decoration: BoxDecoration(
-                                      color: Colors.white,
-                                      borderRadius: BorderRadius.circular(context.w(4)),
-                                    ),
-                                  ),
-                                ),
-                              ),
+                              Expanded(child: bar(46)),
                             ],
                           ),
+                          SizedBox(height: context.h(1.5)),
+                          bar(46),
                           SizedBox(height: context.h(3)),
-                          // Bio Card Shimmer
-                          ProfessionalShimmer(
-                            child: Container(
-                              width: double.infinity,
-                              height: context.h(18.75),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(context.w(5)),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: context.h(2)),
-                          // Subjects Card Shimmer
-                          ProfessionalShimmer(
-                            child: Container(
-                              width: double.infinity,
-                              height: context.h(22.5),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(context.w(5)),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: context.h(2)),
-                          // Grades Card Shimmer
-                          ProfessionalShimmer(
-                            child: Container(
-                              width: double.infinity,
-                              height: context.h(18.75),
-                              decoration: BoxDecoration(
-                                color: Colors.white,
-                                borderRadius: BorderRadius.circular(context.w(5)),
-                              ),
-                            ),
-                          ),
-                          SizedBox(height: context.h(4)),
+                          bar(112),
+                          SizedBox(height: context.h(1.5)),
+                          bar(96),
                         ],
                       ),
                     ),
@@ -210,7 +168,7 @@ class TeacherDetailView extends StatelessWidget {
                 // rest of the app. The photo still opens full screen on tap.
                 SliverAppBar(
                   pinned: true,
-                  backgroundColor: AppColors.background,
+                  backgroundColor: AppColors.surface,
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,

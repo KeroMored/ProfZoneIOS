@@ -28,90 +28,92 @@ class TeacherProfileHeader extends StatelessWidget {
     final hasPhoto = teacher.photoUrl != null && teacher.photoUrl!.isNotEmpty;
     final grade = teacher.grades.isNotEmpty ? teacher.grades.first : null;
 
-    // The photo sits at the top of the page under the app bar, and the name,
-    // the thin orange rule and the grade read under it — not beside the bar.
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        GestureDetector(
-          onTap: hasPhoto ? onPhotoTap : null,
-          child: Container(
-            // حلقة بيضا رفيعة حوالين الصورة، فالحواف تبان نضيفة على خلفية
-            // الصفحة، والصورة نفسها بتتقص من النص بالظبط.
-            width: 78,
-            height: 78,
-            padding: const EdgeInsets.all(2.5),
-            decoration: BoxDecoration(
-              color: AppColors.surface,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: AppColors.border),
-            ),
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(21),
-              child: photo ??
-                  (hasPhoto
-                      ? CachedNetworkImage(
-                          imageUrl: teacher.photoUrl!,
-                          cacheKey: '${teacher.id}_profile',
-                          fit: BoxFit.cover,
-                          alignment: Alignment(
-                            0,
-                            (teacher.photoAlignmentY ?? 0.0).clamp(-1.0, 1.0),
-                          ),
-                          placeholder: (context, url) => Container(
-                            color: AppColors.primary.withValues(alpha: 0.05),
-                          ),
-                          errorWidget: (context, url, error) => Container(
+    // The photo opens the page under the app bar, centred, with the name, the
+    // thin orange rule and the grade reading under it.
+    return SizedBox(
+      width: double.infinity,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          GestureDetector(
+            onTap: hasPhoto ? onPhotoTap : null,
+            child: Container(
+              // حلقة بيضا رفيعة حوالين الصورة، فالحواف تبان نضيفة على خلفية
+              // الصفحة، والصورة نفسها بتتقص من النص بالظبط.
+              width: 96,
+              height: 96,
+              padding: const EdgeInsets.all(3),
+              decoration: BoxDecoration(
+                color: AppColors.surface,
+                borderRadius: BorderRadius.circular(30),
+                border: Border.all(color: AppColors.border),
+              ),
+              child: ClipRRect(
+                borderRadius: BorderRadius.circular(27),
+                child: photo ??
+                    (hasPhoto
+                        ? CachedNetworkImage(
+                            imageUrl: teacher.photoUrl!,
+                            cacheKey: '${teacher.id}_profile',
+                            fit: BoxFit.cover,
+                            alignment: Alignment(
+                              0,
+                              (teacher.photoAlignmentY ?? 0.0).clamp(-1.0, 1.0),
+                            ),
+                            placeholder: (context, url) => Container(
+                              color: AppColors.primary.withValues(alpha: 0.05),
+                            ),
+                            errorWidget: (context, url, error) => Container(
+                              color: AppColors.primary.withValues(alpha: 0.06),
+                              child: const Icon(
+                                Icons.person_rounded,
+                                size: 38,
+                                color: AppColors.primaryLight,
+                              ),
+                            ),
+                          )
+                        : Container(
                             color: AppColors.primary.withValues(alpha: 0.06),
                             child: const Icon(
                               Icons.person_rounded,
-                              size: 30,
+                              size: 38,
                               color: AppColors.primaryLight,
                             ),
-                          ),
-                        )
-                      : Container(
-                          color: AppColors.primary.withValues(alpha: 0.06),
-                          child: const Icon(
-                            Icons.person_rounded,
-                            size: 30,
-                            color: AppColors.primaryLight,
-                          ),
-                        )),
+                          )),
+              ),
             ),
           ),
-        ),
-        const SizedBox(height: 12),
-        Row(
-          children: [
-            Container(
-              width: 20,
-              height: 3,
-              decoration: BoxDecoration(
-                color: AppColors.secondaryDeep,
-                borderRadius: BorderRadius.circular(2),
+          const SizedBox(height: 14),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Container(
+                width: 20,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryDeep,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-            ),
-            const SizedBox(width: 7),
-            Flexible(
-              child: Text(
-                teacher.name,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: StudentUi.title,
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  teacher.name,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                  style: StudentUi.title,
+                ),
               ),
-            ),
+            ],
+          ),
+          if (grade != null) ...[
+            const SizedBox(height: 4),
+            Text(grade, textAlign: TextAlign.center, style: StudentUi.meta),
           ],
-        ),
-        if (grade != null) ...[
-          const SizedBox(height: 3),
-          Padding(
-            padding: const EdgeInsetsDirectional.only(start: 27),
-            child: Text(grade, style: StudentUi.meta),
-          ),
         ],
-      ],
+      ),
     );
   }
 }

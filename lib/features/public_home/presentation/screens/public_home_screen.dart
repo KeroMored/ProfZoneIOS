@@ -274,7 +274,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
       children: [
         // Custom App Bar
         Container(
-          color: AppColors.background,
+          color: AppColors.surface,
           padding: EdgeInsets.fromLTRB(
             context.spacing.md,
             context.spacing.xs,
@@ -496,7 +496,14 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                         ),
                       ),
                     ),
+                    // The container draws the only border; without these the
+                    // theme paints a second one inside it.
+                    filled: false,
                     border: InputBorder.none,
+                    enabledBorder: InputBorder.none,
+                    focusedBorder: InputBorder.none,
+                    errorBorder: InputBorder.none,
+                    focusedErrorBorder: InputBorder.none,
                     contentPadding: EdgeInsets.symmetric(
                       horizontal: context.w(4),
                       vertical: context.h(1.5),
