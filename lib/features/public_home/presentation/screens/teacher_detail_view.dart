@@ -214,7 +214,7 @@ class TeacherDetailView extends StatelessWidget {
                   surfaceTintColor: Colors.transparent,
                   elevation: 0,
                   scrolledUnderElevation: 0,
-                  toolbarHeight: 84,
+                  toolbarHeight: 60,
                   titleSpacing: 0,
                   leadingWidth: 60,
                   leading: Center(
@@ -227,22 +227,36 @@ class TeacherDetailView extends StatelessWidget {
                       ),
                     ),
                   ),
-                  title: TeacherProfileHeader(
-                    teacher: teacher,
-                    onPhotoTap: () {
-                      if (teacher.photoUrl != null &&
-                          teacher.photoUrl!.isNotEmpty) {
-                        Navigator.push(
-                          context,
-                          MaterialPageRoute(
-                            builder: (context) => _FullScreenImageViewer(
-                              imageUrl: teacher.photoUrl!,
-                              heroTag: 'teacher-$teacherId',
+                  title: const SizedBox.shrink(),
+                ),
+
+                // The photo opens the page, under the bar, with the name and
+                // the grade under it.
+                SliverToBoxAdapter(
+                  child: Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.w(5),
+                      context.h(0.5),
+                      context.w(5),
+                      context.h(1.5),
+                    ),
+                    child: TeacherProfileHeader(
+                      teacher: teacher,
+                      onPhotoTap: () {
+                        if (teacher.photoUrl != null &&
+                            teacher.photoUrl!.isNotEmpty) {
+                          Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (context) => _FullScreenImageViewer(
+                                imageUrl: teacher.photoUrl!,
+                                heroTag: 'teacher-$teacherId',
+                              ),
                             ),
-                          ),
-                        );
-                      }
-                    },
+                          );
+                        }
+                      },
+                    ),
                   ),
                 ),
 

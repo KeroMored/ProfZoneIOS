@@ -87,7 +87,13 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
       body: SafeArea(
         child: BlocBuilder<PublicHomeCubit, PublicHomeState>(
           builder: (context, state) {
-            if (state is PublicHomeLoading) {
+            // Any state that is still waiting on data shows the loading
+            // shimmer, so the home never opens as an empty white page.
+            if (state is PublicHomeLoading ||
+                state is PublicHomeInitial ||
+                state is PublicHomeSearching ||
+                state is TeacherProfileLoading ||
+                state is SubjectTeachersLoading) {
               return Column(
                 children: [
                   // Shimmer for Header
@@ -247,7 +253,16 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
               return _buildMainContent(context, state);
             }
 
-            return const SizedBox.shrink();
+            // Anything else still gets something on screen: a clear Arabic
+            // message with a retry, never a blank page.
+            return PremiumErrorState(
+              title: 'تعذر تحميل البيانات',
+              message: 'حصلت مشكلة وإحنا بنجيب الصفحة الرئيسية. جرّب تاني.',
+              retryLabel: 'إعادة المحاولة',
+              onRetry: () {
+                context.read<PublicHomeCubit>().loadHomeData(isManualRetry: true);
+              },
+            );
           },
         ),
       ),
@@ -529,12 +544,10 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                     context.w(4),
                     context.h(2),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      const StudentSectionHeader('المواد'),
-                    ],
-                  ),
+                  // The section header brings its own row; wrapping it in
+                  // another Row gave it an unbounded width and the home page
+                  // failed to lay out.
+                  child: const StudentSectionHeader('المواد'),
                 ),
               ),
 
