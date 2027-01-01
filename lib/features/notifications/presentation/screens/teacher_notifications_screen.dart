@@ -104,6 +104,9 @@ class _TeacherNotificationsScreenState extends State<TeacherNotificationsScreen>
           ),
         ],
       ),
+      // زرار «إشعار جديد» على اليمين (بداية القراءة في RTL)، مش على الشمال،
+      // وبعيد عن عنوان الصفحة والتابات فوق.
+      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _navigateToSendScreen(context),
         backgroundColor: AppColors.primary,
