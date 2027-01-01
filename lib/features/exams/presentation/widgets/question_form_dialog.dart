@@ -110,7 +110,9 @@ class _QuestionFormDialogState extends State<QuestionFormDialog> {
                   // Question Text
                   TextFormField(
                     controller: _questionController,
-                    maxLines: 3,
+                    minLines: 3,
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
                     decoration: InputDecoration(
                       labelText: 'نص السؤال *',
                       hintText: 'اكتب السؤال هنا...',
@@ -269,6 +271,9 @@ class _QuestionFormDialogState extends State<QuestionFormDialog> {
             Expanded(
               child: TextFormField(
                 controller: _optionControllers[index],
+                minLines: 1,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
                 decoration: InputDecoration(
                   hintText: 'الخيار ${labels[index]}',
                   border: InputBorder.none,

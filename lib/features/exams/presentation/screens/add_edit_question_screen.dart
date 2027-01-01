@@ -304,7 +304,9 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
               children: [
                 TextFormField(
                   controller: _questionController,
-                  maxLines: 3,
+                  minLines: 3,
+                  maxLines: null,
+                  keyboardType: TextInputType.multiline,
                   decoration: InputDecoration(
                     hintText: 'اكتب نص السؤال هنا... (اختياري إذا أضفت صورة)',
                     border: OutlineInputBorder(
@@ -646,6 +648,9 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
         Expanded(
           child: TextFormField(
             controller: _optionControllers[index],
+            minLines: 1,
+            maxLines: null,
+            keyboardType: TextInputType.multiline,
             decoration: InputDecoration(
               labelText: 'الخيار $optionLabel',
               hintText: 'اكتب الخيار هنا...',

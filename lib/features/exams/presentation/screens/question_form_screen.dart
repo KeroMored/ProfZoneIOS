@@ -148,7 +148,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _questionController,
-                    maxLines: 4,
+                    minLines: 4,
+                    maxLines: null,
+                    keyboardType: TextInputType.multiline,
                     style: const TextStyle(fontSize: 16, letterSpacing: 0),
                     decoration: InputDecoration(
                       hintText: 'اكتب السؤال هنا...',
@@ -471,6 +473,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             Expanded(
               child: TextFormField(
                 controller: _optionControllers[index],
+                minLines: 1,
+                maxLines: null,
+                keyboardType: TextInputType.multiline,
                 decoration: InputDecoration(
                   hintText: 'الخيار ${labels[index]} (اختياري)',
                   hintStyle: TextStyle(color: Colors.grey[400]),

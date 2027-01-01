@@ -42,34 +42,43 @@ class _ExamsListScreenState extends State<ExamsListScreen>
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
+      backgroundColor: Colors.white,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
         elevation: 0,
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        title: Text(
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
+        toolbarHeight: context.h(7.5),
+        title: const Text(
           'الامتحانات',
           style: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: context.isMobile ? context.f(5) : context.f(4.5),
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
           ),
         ),
         leading: IconButton(
-          icon: Icon(
-            Icons.arrow_back,
-            size: context.isMobile ? context.icon(6) : context.icon(5),
+          icon: const Icon(
+            Icons.arrow_back_rounded,
+            color: AppColors.textPrimary,
           ),
           onPressed: () => Navigator.pop(context),
         ),
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
-          unselectedLabelColor: Colors.grey,
+          unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,
-          labelStyle: TextStyle(
-            fontWeight: FontWeight.bold,
-            fontSize: context.isMobile ? context.f(3.5) : context.f(3.2),
+          indicatorWeight: 2.5,
+          indicatorSize: TabBarIndicatorSize.label,
+          labelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w700,
+          ),
+          unselectedLabelStyle: const TextStyle(
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
           ),
           tabs: const [
             Tab(text: 'المنشورة'),
