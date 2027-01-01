@@ -64,6 +64,7 @@ class SupportScreen extends StatelessWidget {
             ),
             _buildContactTile(
               icon: FontAwesomeIcons.whatsapp.data,
+              iconColor: const Color(0xFF25D366),
               title: 'WhatsApp',
               subtitle: 'Chat with us',
               onTap: () => _launchWhatsApp(),
@@ -112,6 +113,7 @@ class SupportScreen extends StatelessWidget {
 
   Widget _buildContactTile({
     required IconData icon,
+    Color? iconColor,
     required String title,
     required String subtitle,
     required VoidCallback onTap,
@@ -120,7 +122,7 @@ class SupportScreen extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 8),
       child: ListTile(
         onTap: onTap,
-        leading: Icon(icon, color: Colors.blue),
+        leading: Icon(icon, color: iconColor ?? Colors.blue),
         title: Text(title),
         subtitle: Text(subtitle),
         trailing: const Icon(Icons.arrow_forward_ios, size: 16),

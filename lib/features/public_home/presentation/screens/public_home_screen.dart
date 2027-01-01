@@ -659,7 +659,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
             child: Row(
               children: [
                 TeacherIconAction(
-                  icon: Icons.arrow_forward_rounded,
+                  icon: Icons.arrow_back_rounded,
                   tooltip: 'رجوع',
                   onPressed: () {
                     _searchController.clear();

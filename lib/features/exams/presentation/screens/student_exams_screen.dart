@@ -95,7 +95,7 @@ class _StudentExamsScreenState extends State<StudentExamsScreen>
           child: Padding(
             padding: const EdgeInsetsDirectional.only(start: 16),
             child: TeacherIconAction(
-              icon: Icons.arrow_forward_rounded,
+              icon: Icons.arrow_back_rounded,
               tooltip: 'رجوع',
               onPressed: () => Navigator.pop(context),
             ),
