@@ -319,6 +319,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           TextSpan(
                             text: 'Prof',
                             style: TextStyle(
+                              fontFamily: 'Zain',
                               fontSize: context.f(4.6),
                               fontWeight: FontWeight.w700,
                               color: AppColors.primary,
@@ -327,6 +328,7 @@ class _PublicHomeViewState extends State<_PublicHomeView> {
                           TextSpan(
                             text: 'Zone',
                             style: TextStyle(
+                              fontFamily: 'Zain',
                               fontSize: context.f(4.6),
                               fontWeight: FontWeight.w700,
                               color: AppColors.secondaryDeep,
