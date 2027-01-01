@@ -41,16 +41,16 @@ class TeacherProfileHeader extends StatelessWidget {
             child: Container(
               // حلقة بيضا رفيعة حوالين الصورة، فالحواف تبان نضيفة على خلفية
               // الصفحة، والصورة نفسها بتتقص من النص بالظبط.
-              width: 96,
-              height: 96,
+              width: 124,
+              height: 144,
               padding: const EdgeInsets.all(3),
               decoration: BoxDecoration(
                 color: AppColors.surface,
-                borderRadius: BorderRadius.circular(30),
+                borderRadius: BorderRadius.circular(34),
                 border: Border.all(color: AppColors.border),
               ),
               child: ClipRRect(
-                borderRadius: BorderRadius.circular(27),
+                borderRadius: BorderRadius.circular(31),
                 child: photo ??
                     (hasPhoto
                         ? CachedNetworkImage(
@@ -68,7 +68,7 @@ class TeacherProfileHeader extends StatelessWidget {
                               color: AppColors.primary.withValues(alpha: 0.06),
                               child: const Icon(
                                 Icons.person_rounded,
-                                size: 38,
+                                size: 48,
                                 color: AppColors.primaryLight,
                               ),
                             ),
@@ -77,7 +77,7 @@ class TeacherProfileHeader extends StatelessWidget {
                             color: AppColors.primary.withValues(alpha: 0.06),
                             child: const Icon(
                               Icons.person_rounded,
-                              size: 38,
+                              size: 48,
                               color: AppColors.primaryLight,
                             ),
                           )),

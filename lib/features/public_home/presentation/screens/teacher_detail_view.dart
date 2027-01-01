@@ -80,11 +80,11 @@ class TeacherDetailView extends StatelessWidget {
                         children: [
                           ProfessionalShimmer(
                             child: Container(
-                              width: 96,
-                              height: 96,
+                              width: 124,
+                              height: 144,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(30),
+                                borderRadius: BorderRadius.circular(34),
                                 border: Border.all(color: AppColors.border),
                               ),
                             ),
