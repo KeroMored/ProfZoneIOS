@@ -60,7 +60,7 @@ class TeacherDetailView extends StatelessWidget {
                       child: Padding(
                         padding: const EdgeInsetsDirectional.only(start: 16),
                         child: TeacherIconAction(
-                          icon: Icons.arrow_forward_rounded,
+                          icon: Icons.arrow_back_rounded,
                           tooltip: 'رجوع',
                           onPressed: () => Navigator.pop(context),
                         ),
@@ -179,7 +179,7 @@ class TeacherDetailView extends StatelessWidget {
                     child: Padding(
                       padding: const EdgeInsetsDirectional.only(start: 16),
                       child: TeacherIconAction(
-                        icon: Icons.arrow_forward_rounded,
+                        icon: Icons.arrow_back_rounded,
                         tooltip: 'رجوع',
                         onPressed: () => Navigator.pop(context),
                       ),
@@ -225,50 +225,84 @@ class TeacherDetailView extends StatelessWidget {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Quick Actions (Call, WhatsApp & Videos)
-                        if (teacher.phoneNumber != null) ...[
-                          Row(
+                        // معلومات التواصل: كارت مستقل زي كارت الصفوف.
+                        StudentInfoCard(
+                          icon: Icons.call_outlined,
+                          title: 'معلومات التواصل',
+                          child: teacher.phoneNumber == null
+                              ? const Text(
+                                  'مفيش رقم متاح للتواصل',
+                                  style: TextStyle(
+                                    fontSize: 12,
+                                    color: AppColors.textSecondary,
+                                  ),
+                                )
+                              : Row(
+                                  children: [
+                                    Expanded(
+                                      child: _ProfileAction(
+                                        icon: Icons.phone_rounded,
+                                        label: 'اتصال',
+                                        color: AppColors.accent,
+                                        onPressed: () =>
+                                            _makeCall(teacher.phoneNumber!),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: _ProfileAction(
+                                        icon: Icons.chat_bubble_outline_rounded,
+                                        label: 'واتساب',
+                                        color: const Color(0xFF25D366),
+                                        onPressed: () => _openWhatsApp(
+                                          context,
+                                          teacher.phoneNumber!,
+                                        ),
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                        ),
+                        SizedBox(height: context.h(1.5)),
+
+                        // فيديوهات الشرح: كارت مستقل بنفس اللغة.
+                        StudentInfoCard(
+                          icon: Icons.video_library_outlined,
+                          title: 'فيديوهات الشرح',
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: StudentActionButton(
-                                  icon: Icons.phone_rounded,
-                                  label: 'اتصال',
-                                  color: AppColors.accent,
-                                  onPressed: () => _makeCall(teacher.phoneNumber!),
+                              const Text(
+                                'كل الفيديوهات المسجلة للمدرس، مرتبة في قوائم.',
+                                style: TextStyle(
+                                  fontSize: 12,
+                                  height: 1.6,
+                                  color: AppColors.textSecondary,
                                 ),
                               ),
-                              SizedBox(width: context.w(3)),
-                              Expanded(
-                                child: StudentActionButton(
-                                  icon: Icons.chat_bubble_outline_rounded,
-                                  label: 'واتساب',
-                                  color: const Color(0xFF25D366),
-                                  onPressed: () => _openWhatsApp(context, teacher.phoneNumber!),
-                                ),
+                              const SizedBox(height: 10),
+                              _ProfileAction(
+                                icon: Icons.play_circle_outline_rounded,
+                                label: 'افتح الفيديوهات',
+                                color: AppColors.secondaryDeep,
+                                fullWidth: true,
+                                onPressed: () {
+                                  Navigator.push(
+                                    context,
+                                    MaterialPageRoute(
+                                      builder: (context) =>
+                                          TeacherPlaylistsForStudentScreen(
+                                        teacherId: teacher.id,
+                                        teacherName: teacher.name,
+                                      ),
+                                    ),
+                                  );
+                                },
                               ),
                             ],
                           ),
-                          SizedBox(height: context.h(1.5)),
-                          // Videos Button - Full Width
-                          StudentActionButton(
-                            icon: Icons.video_library,
-                            label: 'فيديوهات الشرح',
-                            color: Colors.red,
-                            onPressed: () {
-                              // Navigate to playlists directly (for everyone - students and guests)
-                              Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                  builder: (context) => TeacherPlaylistsForStudentScreen(
-                                    teacherId: teacher.id,
-                                    teacherName: teacher.name,
-                                  ),
-                                ),
-                              );
-                            },
-                          ),
-                          SizedBox(height: context.h(3)),
-                        ],
+                        ),
+                        SizedBox(height: context.h(1.5)),
 
                         // Bio Section
                         if (teacher.bio != null && teacher.bio!.isNotEmpty) ...[
@@ -421,6 +455,63 @@ class _ModernGradeChip extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// زرار صغير جوه كارت: خلفية باهتة من لون الأيقونة، نفس لغة التطبيق.
+class _ProfileAction extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  final Color color;
+  final VoidCallback onPressed;
+  final bool fullWidth;
+
+  const _ProfileAction({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.onPressed,
+    this.fullWidth = false,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(12),
+        child: Container(
+          height: 42,
+          width: fullWidth ? double.infinity : null,
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          decoration: BoxDecoration(
+            color: color.withValues(alpha: 0.07),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
+            children: [
+              Icon(icon, size: 16, color: color),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.w600,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
       ),
     );
   }
