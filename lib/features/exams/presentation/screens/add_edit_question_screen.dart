@@ -312,16 +312,16 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(
-                      'صورة السؤال (اختياري)',
+                    const Text(
+                      'أو أضف صورة للسؤال بدل النص',
                       style: TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.grey[700],
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w500,
+                        color: AppColors.textSecondary,
                         letterSpacing: 0,
                       ),
                     ),
-                    const SizedBox(height: 12),
+                    const SizedBox(height: 10),
                     if (_selectedImage == null && _uploadedImageUrl == null) ...[
                       Row(
                         children: [
@@ -454,24 +454,26 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
 
             const SizedBox(height: 16),
 
-            // Number of Options
+            const SizedBox(height: 16),
+
+            // Options
             _buildSectionCard(
-              title: 'عدد الخيارات',
-              icon: Icons.format_list_numbered_rounded,
+              title: 'الخيارات',
+              icon: Icons.checklist_rounded,
               children: [
                 Row(
                   children: [
-                    Expanded(
-                      child: Text(
-                        'اختر عدد الخيارات (2-4)',
-                        style: TextStyle(
-                          fontSize: 14,
-                          color: Colors.grey[700],
-                          letterSpacing: 0,
-                        ),
+                    const Text(
+                      'عدد الخيارات',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: AppColors.textSecondary,
+                        letterSpacing: 0,
                       ),
                     ),
-                    SegmentedButton<int>(
+                    const Spacer(),
+SegmentedButton<int>(
                       segments: const [
                         ButtonSegment(value: 2, label: Text('2')),
                         ButtonSegment(value: 3, label: Text('3')),
@@ -509,16 +511,7 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                     ),
                   ],
                 ),
-              ],
-            ),
-
-            const SizedBox(height: 16),
-
-            // Options
-            _buildSectionCard(
-              title: 'الخيارات',
-              icon: Icons.checklist_rounded,
-              children: [
+                const SizedBox(height: 12),
                 for (int i = 0; i < _numberOfOptions; i++) ...[
                   if (i > 0) const SizedBox(height: 12),
                   _buildOptionField(i),

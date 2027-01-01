@@ -226,13 +226,11 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
 
   Widget _buildScheduleSwitch() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.2),
-        ),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(StudentUi.radiusControl),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [

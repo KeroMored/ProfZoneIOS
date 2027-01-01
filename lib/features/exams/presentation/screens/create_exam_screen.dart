@@ -207,13 +207,13 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                     children: [
                       _buildTitleField(),
                       const SizedBox(height: 16),
+                      _buildGroupsSelector(),
+                      const SizedBox(height: 16),
                       _buildScheduleSwitch(),
                       if (_hasSchedule) ...[
-                        const SizedBox(height: 16),
+                        const SizedBox(height: 12),
                         _buildScheduleFields(),
                       ],
-                      const SizedBox(height: 16),
-                      _buildGroupsSelector(),
                     ],
                   ),
 
@@ -224,13 +224,12 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                     title: 'الأسئلة (${_questions.length})',
                     icon: Icons.help_outline_rounded,
                     children: [
-                      // ✅ زرار إضافة سؤال جديد في الأول (فوق)
-                      _buildAddQuestionButton(),
-                      const SizedBox(height: 16),
                       if (_questions.isEmpty)
                         _buildEmptyQuestionsState()
                       else
                         _buildQuestionsList(),
+                      const SizedBox(height: 12),
+                      _buildAddQuestionButton(),
                     ],
                   ),
 
@@ -589,12 +588,7 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
 
   Widget _buildEmptyQuestionsState() {
     return Container(
-      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
-      decoration: BoxDecoration(
-        color: AppColors.background,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: AppColors.border, width: 1),
-      ),
+      padding: const EdgeInsets.symmetric(vertical: 20, horizontal: 16),
       child: Column(
         children: [
           Container(
