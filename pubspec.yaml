@@ -89,9 +89,6 @@ dependencies:
   carousel_slider: ^5.0.0
   timeago: ^3.7.0
   
-  # OCR for text extraction - Compatible version
-  google_mlkit_text_recognition: ^0.13.1
-  
   # LiveKit for live streaming
   livekit_client: ^2.3.0
   wakelock_plus: ^1.2.0
