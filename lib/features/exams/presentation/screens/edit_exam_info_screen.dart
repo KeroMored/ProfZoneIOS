@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../widgets/exam_section_card.dart';
 import '../../../groups/data/models/group_model.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
 import '../../../groups/presentation/cubit/groups_state.dart';
@@ -120,20 +121,22 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        backgroundColor: Colors.white,
+        toolbarHeight: context.h(7.5),        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
         elevation: 0,
         title: Text(
           'تعديل معلومات الامتحان',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
-            fontSize: context.isMobile ? context.f(3.5) : context.f(3),
+            fontSize: 17,
             letterSpacing: 0,
           ),
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -214,48 +217,7 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          ...children,
-        ],
-      ),
-    );
+    return ExamSectionCard(title: title, icon: icon, children: children);
   }
 
   Widget _buildTitleField() {
@@ -512,7 +474,17 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                       label: const Text('اختيار الكل'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        side: BorderSide(color: AppColors.primary),
+                        backgroundColor: AppColors.surface,
+                        side: const BorderSide(color: AppColors.border),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Zain',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -528,8 +500,18 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                       icon: const Icon(Icons.cancel_outlined, size: 18),
                       label: const Text('إلغاء الكل'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.grey[700],
-                        side: BorderSide(color: Colors.grey[400]!),
+                        foregroundColor: AppColors.textSecondary,
+                        backgroundColor: AppColors.surface,
+                        side: const BorderSide(color: AppColors.border),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Zain',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -555,14 +537,27 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                         }
                       });
                     },
-                    selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                    checkmarkColor: AppColors.primary,
+                    showCheckmark: false,
+                    backgroundColor: AppColors.surface,
+                    selectedColor: AppColors.primary.withValues(alpha: 0.07),
+                    side: BorderSide(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: 0.35)
+                          : AppColors.border,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     labelStyle: TextStyle(
-                      color: isSelected ? AppColors.primary : Colors.white,
+                      fontSize: 13,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
                       fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                       letterSpacing: 0,
                     ),
+                    visualDensity: VisualDensity.compact,
                   );
                 }).toList(),
               ),

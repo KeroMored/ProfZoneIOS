@@ -70,22 +70,25 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        elevation: 0,
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        elevation: 0,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
+        toolbarHeight: context.h(7.5),
         leading: IconButton(
           onPressed: () => Navigator.pop(context),
-          icon: Icon(Icons.close, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: const Icon(Icons.close_rounded, color: AppColors.textPrimary, size: 22),
         ),
         title: Text(
           widget.existingQuestion != null
               ? 'تعديل السؤال ${widget.questionNumber}'
               : 'سؤال ${widget.questionNumber}',
-          style: TextStyle(
-            fontSize: context.isMobile ? context.f(5) : context.f(4.5),
-            fontWeight: FontWeight.bold,
+          style: const TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w700,
             letterSpacing: 0,
-            color: const Color(0xFF1F2937),
+            color: AppColors.textPrimary,
           ),
         ),
         actions: [
@@ -112,9 +115,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             // Question Text
             Container(
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
+                border: Border.all(color: AppColors.border),
               ),
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -187,9 +190,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             // Image Section
             Container(
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
+                border: Border.all(color: AppColors.border),
               ),
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -340,9 +343,9 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
             // Options Section
             Container(
               decoration: BoxDecoration(
-                color: Colors.grey[50],
+                color: AppColors.surface,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: Colors.grey[200]!),
+                border: Border.all(color: AppColors.border),
               ),
               padding: const EdgeInsets.all(16),
               child: Column(
@@ -415,14 +418,14 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
       decoration: BoxDecoration(
         border: Border.all(
           color: isCorrect
-              ? Colors.green.withValues(alpha: 0.5)
-              : Colors.grey[300]!,
-          width: isCorrect ? 2 : 1,
+              ? const Color(0xFF10B981).withValues(alpha: 0.55)
+              : AppColors.border,
+          width: 1,
         ),
         borderRadius: BorderRadius.circular(12),
         color: isCorrect
-            ? Colors.green.withValues(alpha: 0.05)
-            : Colors.white,
+            ? const Color(0xFF10B981).withValues(alpha: 0.05)
+            : AppColors.surface,
       ),
       child: IntrinsicHeight(
         child: Row(
@@ -433,22 +436,15 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               borderRadius: const BorderRadius.horizontal(
                 right: Radius.circular(12),
               ),
-              child: Container(
-                width: 56,
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                decoration: BoxDecoration(
-                  color: isCorrect
-                      ? Colors.green.withValues(alpha: 0.1)
-                      : Colors.transparent,
-                  borderRadius: const BorderRadius.horizontal(
-                    right: Radius.circular(12),
-                  ),
-                ),
+              child: SizedBox(
+                width: 44,
                 child: Center(
                   child: Icon(
-                    isCorrect ? Icons.check_circle : Icons.circle_outlined,
-                    color: isCorrect ? Colors.green : Colors.grey[400],
-                    size: 24,
+                    isCorrect ? Icons.check_circle_rounded : Icons.circle_outlined,
+                    color: isCorrect
+                        ? const Color(0xFF10B981)
+                        : AppColors.border,
+                    size: 21,
                   ),
                 ),
               ),
@@ -461,9 +457,11 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Text(
                 labels[index],
                 style: TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  color: isCorrect ? Colors.green : Colors.grey[700],
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w700,
+                  color: isCorrect
+                      ? const Color(0xFF10B981)
+                      : AppColors.textSecondary,
                   letterSpacing: 0,
                 ),
               ),
@@ -479,10 +477,16 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                 decoration: InputDecoration(
                   hintText: 'الخيار ${labels[index]} (اختياري)',
                   hintStyle: TextStyle(color: Colors.grey[400]),
+                  filled: false,
                   border: InputBorder.none,
+                  enabledBorder: InputBorder.none,
+                  focusedBorder: InputBorder.none,
+                  errorBorder: InputBorder.none,
+                  focusedErrorBorder: InputBorder.none,
+                  isDense: true,
                   contentPadding: const EdgeInsets.symmetric(
-                    horizontal: 16,
-                    vertical: 16,
+                    horizontal: 12,
+                    vertical: 13,
                   ),
                 ),
                 validator: (value) {

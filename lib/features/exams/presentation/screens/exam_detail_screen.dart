@@ -42,18 +42,20 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
       backgroundColor: AppColors.background,
       appBar: AppBar(
         backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
         elevation: 0,
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+        toolbarHeight: context.h(7.5),        leading: IconButton(
+          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
           onPressed: () => Navigator.pop(context),
         ),
         title: Text(
           'تفاصيل الامتحان',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
-            fontSize: context.isMobile ? context.f(4.5) : context.f(4),
+            fontSize: 17,
             letterSpacing: 0,
           ),
         ),
@@ -155,17 +157,11 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
 
   Widget _buildExamInfoCard() {
     return Container(
-      padding: const EdgeInsets.all(20),
+      padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: AppColors.surface,
         borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -174,15 +170,17 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
           Row(
             children: [
               Container(
-                padding: const EdgeInsets.all(12),
+                width: 38,
+                height: 38,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(12),
+                  color: AppColors.primary.withValues(alpha: 0.07),
+                  borderRadius: BorderRadius.circular(11),
                 ),
                 child: const Icon(
                   Icons.quiz_rounded,
                   color: AppColors.primary,
-                  size: 28,
+                  size: 20,
                 ),
               ),
               const SizedBox(width: 16),
@@ -441,17 +439,11 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     final questionNumber = index + 1;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(12),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 8,
-            offset: const Offset(0, 2),
-          ),
-        ],
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -460,21 +452,20 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
           Row(
             children: [
               Container(
-                width: 32,
-                height: 32,
+                width: 28,
+                height: 28,
+                alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: AppColors.primary,
+                  color: AppColors.primary.withValues(alpha: 0.07),
                   borderRadius: BorderRadius.circular(8),
                 ),
-                child: Center(
-                  child: Text(
-                    '$questionNumber',
-                    style: const TextStyle(
-                      color: Colors.white,
-                      fontWeight: FontWeight.bold,
-                      fontSize: 14,
-                      letterSpacing: 0,
-                    ),
+                child: Text(
+                  '$questionNumber',
+                  style: const TextStyle(
+                    color: AppColors.primary,
+                    fontWeight: FontWeight.w700,
+                    fontSize: 13,
+                    letterSpacing: 0,
                   ),
                 ),
               ),
@@ -562,39 +553,46 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
             final isCorrect = optIndex == question.correctAnswerIndex;
 
             return Container(
-              margin: const EdgeInsets.only(top: 8),
-              padding: const EdgeInsets.all(12),
+              margin: const EdgeInsets.only(top: 6),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
                 color: isCorrect
-                    ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                    : Colors.grey[100],
-                borderRadius: BorderRadius.circular(8),
+                    ? const Color(0xFF10B981).withValues(alpha: 0.06)
+                    : AppColors.surface,
+                borderRadius: BorderRadius.circular(10),
                 border: Border.all(
                   color: isCorrect
-                      ? const Color(0xFF10B981)
-                      : Colors.grey.shade300,
-                  width: isCorrect ? 2 : 1,
+                      ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                      : AppColors.border,
+                  width: 1,
                 ),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 24,
-                    height: 24,
+                    width: 22,
+                    height: 22,
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
-                      color:
-                          isCorrect ? const Color(0xFF10B981) : Colors.grey[300],
+                      color: isCorrect
+                          ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                          : AppColors.background,
+                      border: Border.all(
+                        color: isCorrect
+                            ? const Color(0xFF10B981).withValues(alpha: 0.5)
+                            : AppColors.border,
+                      ),
                     ),
-                    child: Center(
-                      child: Text(
-                        getOptionLabel(optIndex),
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.bold,
-                          color: isCorrect ? Colors.white : Colors.grey[700],
-                          letterSpacing: 0,
-                        ),
+                    child: Text(
+                      getOptionLabel(optIndex),
+                      style: TextStyle(
+                        fontSize: 11.5,
+                        fontWeight: FontWeight.w700,
+                        color: isCorrect
+                            ? const Color(0xFF10B981)
+                            : AppColors.textSecondary,
+                        letterSpacing: 0,
                       ),
                     ),
                   ),
@@ -603,10 +601,10 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                     child: Text(
                       option,
                       style: TextStyle(
-                        fontSize: 14,
+                        fontSize: 13.5,
                         color: isCorrect
-                            ? const Color(0xFF10B981)
-                            : Colors.grey[800],
+                            ? const Color(0xFF0E9F6E)
+                            : AppColors.textPrimary,
                         letterSpacing: 0,
                       ),
                     ),

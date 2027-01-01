@@ -9,6 +9,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../widgets/exam_section_card.dart';
 import '../../data/models/exam_question_model.dart';
 
 class AddEditQuestionScreen extends StatefulWidget {
@@ -254,20 +255,22 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        toolbarHeight: context.isMobile ? context.h(8) : context.h(7),
-        backgroundColor: Colors.white,
+        toolbarHeight: context.h(7.5),        backgroundColor: Colors.white,
+        surfaceTintColor: Colors.transparent,
+        scrolledUnderElevation: 0,
+        titleSpacing: 0,
         elevation: 0,
         title: Text(
           isEditing ? 'تعديل سؤال ${widget.questionNumber}' : 'إضافة سؤال ${widget.questionNumber}',
-          style: TextStyle(
-            fontWeight: FontWeight.bold,
+          style: const TextStyle(
+            fontWeight: FontWeight.w700,
             color: AppColors.textPrimary,
-            fontSize: context.isMobile ? context.f(4.5) : context.f(4),
+            fontSize: 17,
             letterSpacing: 0,
           ),
         ),
         leading: IconButton(
-          icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
           onPressed: () => Navigator.pop(context),
         ),
         actions: [
@@ -338,12 +341,22 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: _pickImageFromGallery,
-                              icon: const Icon(Icons.photo_library_rounded),
+                              icon: const Icon(Icons.photo_library_rounded, size: 18),
                               label: const Text('من المعرض'),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                side: BorderSide(color: AppColors.primary),
+                                backgroundColor: AppColors.surface,
+                                side: const BorderSide(color: AppColors.border),
                                 foregroundColor: AppColors.primary,
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Zain',
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
@@ -351,12 +364,22 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                           Expanded(
                             child: OutlinedButton.icon(
                               onPressed: _pickImageFromCamera,
-                              icon: const Icon(Icons.camera_alt_rounded),
+                              icon: const Icon(Icons.camera_alt_rounded, size: 18),
                               label: const Text('الكاميرا'),
                               style: OutlinedButton.styleFrom(
                                 padding: const EdgeInsets.symmetric(vertical: 12),
-                                side: BorderSide(color: AppColors.primary),
+                                backgroundColor: AppColors.surface,
+                                side: const BorderSide(color: AppColors.border),
                                 foregroundColor: AppColors.primary,
+                                textStyle: const TextStyle(
+                                  fontFamily: 'Zain',
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w600,
+                                  letterSpacing: 0,
+                                ),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
                               ),
                             ),
                           ),
@@ -407,12 +430,6 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.2),
-                                        blurRadius: 4,
-                                      ),
-                                    ],
                                   ),
                                   child: IconButton(
                                     icon: const Icon(Icons.edit, color: Colors.blue),
@@ -454,12 +471,6 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                                   decoration: BoxDecoration(
                                     color: Colors.white,
                                     shape: BoxShape.circle,
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Colors.black.withValues(alpha: 0.2),
-                                        blurRadius: 4,
-                                      ),
-                                    ],
                                   ),
                                   child: IconButton(
                                     icon: const Icon(Icons.delete, color: Colors.red),
@@ -504,9 +515,34 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                         ButtonSegment(value: 4, label: Text('4')),
                       ],
                       selected: {_numberOfOptions},
+                      showSelectedIcon: false,
                       onSelectionChanged: (Set<int> newSelection) {
                         _updateNumberOfOptions(newSelection.first);
                       },
+                      style: ButtonStyle(
+                        visualDensity: VisualDensity.compact,
+                        side: const WidgetStatePropertyAll(
+                          BorderSide(color: AppColors.border),
+                        ),
+                        foregroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? AppColors.primary
+                              : AppColors.textSecondary,
+                        ),
+                        backgroundColor: WidgetStateProperty.resolveWith(
+                          (states) => states.contains(WidgetState.selected)
+                              ? AppColors.primary.withValues(alpha: 0.07)
+                              : AppColors.surface,
+                        ),
+                        textStyle: const WidgetStatePropertyAll(
+                          TextStyle(
+                            fontFamily: 'Zain',
+                            fontSize: 13,
+                            fontWeight: FontWeight.w600,
+                            letterSpacing: 0,
+                          ),
+                        ),
+                      ),
                     ),
                   ],
                 ),
@@ -568,48 +604,7 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 22),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          ...children,
-        ],
-      ),
-    );
+    return ExamSectionCard(title: title, icon: icon, children: children);
   }
 
   Widget _buildOptionField(int index) {
@@ -619,31 +614,36 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
     return Row(
       children: [
         // Correct Answer Radio Button
-        Container(
-          decoration: BoxDecoration(
-            color: isCorrect
-                ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                : Colors.grey.withValues(alpha: 0.1),
-            shape: BoxShape.circle,
-            border: Border.all(
-              color: isCorrect ? const Color(0xFF10B981) : Colors.grey,
-              width: 2,
+        GestureDetector(
+          onTap: () {
+            setState(() {
+              _correctAnswerIndex = index;
+            });
+          },
+          child: Container(
+            width: 32,
+            height: 32,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: isCorrect
+                  ? const Color(0xFF10B981).withValues(alpha: 0.10)
+                  : Colors.transparent,
+              shape: BoxShape.circle,
+              border: Border.all(
+                color: isCorrect
+                    ? const Color(0xFF10B981)
+                    : AppColors.border,
+                width: isCorrect ? 1.5 : 1,
+              ),
             ),
-          ),
-          child: IconButton(
-            icon: Icon(
-              isCorrect ? Icons.check_circle : Icons.circle_outlined,
-              color: isCorrect ? const Color(0xFF10B981) : Colors.grey,
+            child: Icon(
+              isCorrect ? Icons.check_rounded : null,
+              color: const Color(0xFF10B981),
+              size: 18,
             ),
-            onPressed: () {
-              setState(() {
-                _correctAnswerIndex = index;
-              });
-            },
-            tooltip: 'اختر كإجابة صحيحة',
           ),
         ),
-        const SizedBox(width: 12),
+        const SizedBox(width: 10),
         // Option Field
         Expanded(
           child: TextFormField(
@@ -654,20 +654,23 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
             decoration: InputDecoration(
               labelText: 'الخيار $optionLabel',
               hintText: 'اكتب الخيار هنا...',
+              isDense: true,
+              contentPadding:
+                  const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
               border: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
               ),
               filled: true,
               fillColor: isCorrect
-                  ? const Color(0xFF10B981).withValues(alpha: 0.05)
+                  ? const Color(0xFF10B981).withValues(alpha: 0.04)
                   : null,
               enabledBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(12),
                 borderSide: BorderSide(
                   color: isCorrect
-                      ? const Color(0xFF10B981)
-                      : Colors.grey.shade300,
-                  width: isCorrect ? 2 : 1,
+                      ? const Color(0xFF10B981).withValues(alpha: 0.6)
+                      : AppColors.border,
+                  width: 1,
                 ),
               ),
               focusedBorder: OutlineInputBorder(
@@ -676,7 +679,7 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                   color: isCorrect
                       ? const Color(0xFF10B981)
                       : AppColors.primary,
-                  width: 2,
+                  width: 1.5,
                 ),
               ),
             ),

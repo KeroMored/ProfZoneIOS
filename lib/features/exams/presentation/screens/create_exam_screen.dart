@@ -9,6 +9,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../widgets/exam_section_card.dart';
 import '../../../groups/data/models/group_model.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
 import '../../../groups/presentation/cubit/groups_state.dart';
@@ -125,10 +126,12 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
         backgroundColor: AppColors.background,
         appBar: AppBar(
           backgroundColor: Colors.white,
+          surfaceTintColor: Colors.transparent,
+          scrolledUnderElevation: 0,
+          titleSpacing: 0,
           elevation: 0,
-          toolbarHeight: context.isMobile ? context.h(9) : context.h(8),
-          leading: IconButton(
-            icon: Icon(Icons.arrow_back, size: context.isMobile ? context.icon(6) : context.icon(5)),
+          toolbarHeight: context.h(7.5),          leading: IconButton(
+            icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
             onPressed: () async {
               final shouldPop = await _showExitConfirmation();
               if (shouldPop == true && context.mounted) {
@@ -141,10 +144,10 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
             children: [
               Text(
                 'إنشاء امتحان جديد',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
+                style: const TextStyle(
+                  fontWeight: FontWeight.w700,
                   color: AppColors.textPrimary,
-                  fontSize: context.isMobile ? context.f(4.5) : context.f(4),
+                  fontSize: 17,
                   letterSpacing: 0,
                 ),
               ),
@@ -269,48 +272,7 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
     required IconData icon,
     required List<Widget> children,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(20),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.05),
-            blurRadius: 10,
-            offset: const Offset(0, 2),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                padding: const EdgeInsets.all(8),
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.1),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Icon(icon, color: AppColors.primary, size: 24),
-              ),
-              const SizedBox(width: 12),
-              Text(
-                title,
-                style: const TextStyle(
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 20),
-          ...children,
-        ],
-      ),
-    );
+    return ExamSectionCard(title: title, icon: icon, children: children);
   }
 
   Widget _buildTitleField() {
@@ -572,7 +534,17 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                       label: const Text('اختيار الكل'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        side: BorderSide(color: AppColors.primary),
+                        backgroundColor: AppColors.surface,
+                        side: const BorderSide(color: AppColors.border),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Zain',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -588,8 +560,18 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                       icon: const Icon(Icons.cancel_outlined, size: 18),
                       label: const Text('إلغاء الكل'),
                       style: OutlinedButton.styleFrom(
-                        foregroundColor: Colors.grey[700],
-                        side: BorderSide(color: Colors.grey[400]!),
+                        foregroundColor: AppColors.textSecondary,
+                        backgroundColor: AppColors.surface,
+                        side: const BorderSide(color: AppColors.border),
+                        textStyle: const TextStyle(
+                          fontFamily: 'Zain',
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 0,
+                        ),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                        ),
                       ),
                     ),
                   ),
@@ -615,13 +597,27 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                         }
                       });
                     },
-                    selectedColor: AppColors.primary.withValues(alpha: 0.2),
-                    checkmarkColor: AppColors.primary,
+                    showCheckmark: false,
+                    backgroundColor: AppColors.surface,
+                    selectedColor: AppColors.primary.withValues(alpha: 0.07),
+                    side: BorderSide(
+                      color: isSelected
+                          ? AppColors.primary.withValues(alpha: 0.35)
+                          : AppColors.border,
+                    ),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(10),
+                    ),
                     labelStyle: TextStyle(
-                      color: isSelected ? AppColors.primary : Colors.white,
-                      fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+                      fontSize: 13,
+                      color: isSelected
+                          ? AppColors.primary
+                          : AppColors.textSecondary,
+                      fontWeight:
+                          isSelected ? FontWeight.w700 : FontWeight.w500,
                       letterSpacing: 0,
                     ),
+                    visualDensity: VisualDensity.compact,
                   );
                 }).toList(),
               ),
@@ -636,17 +632,27 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
 
   Widget _buildEmptyQuestionsState() {
     return Container(
-      padding: const EdgeInsets.all(32),
+      padding: const EdgeInsets.symmetric(vertical: 28, horizontal: 20),
       decoration: BoxDecoration(
-        color: Colors.grey[100],
+        color: AppColors.background,
         borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: AppColors.border, width: 1),
       ),
       child: Column(
         children: [
-          Icon(
-            Icons.quiz_outlined,
-            size: 60,
-            color: Colors.grey[400],
+          Container(
+            width: 48,
+            height: 48,
+            alignment: Alignment.center,
+            decoration: BoxDecoration(
+              color: AppColors.primary.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(14),
+            ),
+            child: const Icon(
+              Icons.quiz_outlined,
+              size: 24,
+              color: AppColors.primary,
+            ),
           ),
           const SizedBox(height: 16),
           Text(
@@ -719,13 +725,6 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.1),
-            blurRadius: 10,
-            offset: const Offset(0, -2),
-          ),
-        ],
       ),
       child: Row(
         children: [
