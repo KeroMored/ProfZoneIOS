@@ -287,7 +287,7 @@ class _QRLoginScreenState extends State<QRLoginScreen> with WidgetsBindingObserv
                     )
                   : MobileScanner(
                       controller: _controller!,
-                      errorBuilder: (context, error, child) {
+                      errorBuilder: (context, error) {
                         String errorMessage = 'خطأ في الكاميرا';
                         String errorDetails = 'تأكد من منح التطبيق إذن الوصول للكاميرا من إعدادات الهاتف';
                         
