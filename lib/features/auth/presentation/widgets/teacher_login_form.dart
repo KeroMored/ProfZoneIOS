@@ -226,194 +226,182 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
     return _buildHeaderLayout(context, widget.isLoading);
   }
 
-  /// Brand header on the top half, with the form card overlapping it.
+  /// Brand band on top, with the form card overlapping it.
+  ///
+  /// The whole page is one scroll view: the band, then the card pulled up over
+  /// it. Nothing is clipped at the top when the card is taller than the body
+  /// (keyboard up, small screens) because the card is never pushed outside a
+  /// fixed viewport, and it keeps its own internal padding at every height.
   Widget _buildHeaderLayout(BuildContext context, bool isLoading) {
     final media = MediaQuery.of(context);
-
-    // The Scaffold already shrinks this body when the keyboard opens, so the
-    // header is measured against the room that is actually left. With the
-    // keyboard up the brand band gets smaller and the card scrolls.
     return LayoutBuilder(
       builder: (context, constraints) {
-        final headerHeight = math.max(
-          118.0,
-          math.min(media.size.height * 0.44, constraints.maxHeight * 0.52),
+        final bandHeight = math.max(
+          150.0,
+          math.min(media.size.height * 0.42, constraints.maxHeight * 0.45),
         );
-        return _page(context, isLoading, headerHeight);
+        return _page(context, isLoading, bandHeight);
       },
     );
   }
 
-  Widget _page(BuildContext context, bool isLoading, double headerHeight) {
-    return Column(
-      children: [
-        Container(
-          height: headerHeight,
-          width: double.infinity,
-          decoration: const BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topRight,
-              end: Alignment.bottomLeft,
-              colors: [
-                AppColors.primaryDark,
-                AppColors.primary,
-                AppColors.accent,
-              ],
-              stops: [0.0, 0.6, 1.0],
+  Widget _page(BuildContext context, bool isLoading, double bandHeight) {
+    final overlap = context.h(3.4);
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Column(
+        children: [
+          _brandBand(context, bandHeight),
+          Transform.translate(
+            offset: Offset(0, -overlap),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
+              child: _card(context, isLoading),
             ),
           ),
-          child: Stack(
-            children: [
-              Positioned(
-                bottom: -MediaQuery.of(context).size.width * 0.22,
-                right: -MediaQuery.of(context).size.width * 0.18,
-                child: Container(
-                  width: MediaQuery.of(context).size.width * 0.62,
-                  height: MediaQuery.of(context).size.width * 0.62,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    gradient: RadialGradient(
-                      colors: [
-                        AppColors.secondaryDeep.withValues(alpha: 0.42),
-                        AppColors.secondaryDeep.withValues(alpha: 0.0),
-                      ],
-                    ),
-                  ),
+          const SizedBox(height: 24),
+        ],
+      ),
+    );
+  }
+
+  Widget _brandBand(BuildContext context, double bandHeight) {
+    return Container(
+      height: bandHeight,
+      width: double.infinity,
+      decoration: const BoxDecoration(
+        gradient: LinearGradient(
+          begin: Alignment.topRight,
+          end: Alignment.bottomLeft,
+          colors: [
+            AppColors.primaryDark,
+            AppColors.primary,
+            AppColors.accent,
+          ],
+          stops: [0.0, 0.6, 1.0],
+        ),
+      ),
+      child: Stack(
+        children: [
+          Positioned(
+            bottom: -MediaQuery.of(context).size.width * 0.22,
+            right: -MediaQuery.of(context).size.width * 0.18,
+            child: Container(
+              width: MediaQuery.of(context).size.width * 0.62,
+              height: MediaQuery.of(context).size.width * 0.62,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                gradient: RadialGradient(
+                  colors: [
+                    AppColors.secondaryDeep.withValues(alpha: 0.42),
+                    AppColors.secondaryDeep.withValues(alpha: 0.0),
+                  ],
                 ),
               ),
-              SafeArea(
-                bottom: false,
-                child: Center(
-                  // The brand block is laid out at its natural size and scaled
-                  // down when the band is short (small screens, keyboard up),
-                  // so it can never overflow the gradient.
-                  child: FittedBox(
-                    fit: BoxFit.scaleDown,
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        _logoMark(size: 94, radius: 29),
-                        SizedBox(height: context.h(1.8)),
-                        const Text(
-                          'ProfZone',
-                          style: TextStyle(
-                            fontSize: 31,
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white,
-                            height: 1.2,
-                            letterSpacing: 0.3,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        Text(
-                          'لوحة المدرس',
-                          style: TextStyle(
-                            fontSize: 16,
-                            fontWeight: FontWeight.w600,
-                            color: Colors.white.withValues(alpha: 0.88),
-                            height: 1.3,
-                          ),
-                        ),
-                      ],
+            ),
+          ),
+          SafeArea(
+            bottom: false,
+            child: Center(
+              // Natural size, scaled down when the band is short.
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    _logoMark(size: 94, radius: 29),
+                    SizedBox(height: context.h(1.8)),
+                    const Text(
+                      'ProfZone',
+                      style: TextStyle(
+                        fontSize: 31,
+                        fontWeight: FontWeight.w700,
+                        color: Colors.white,
+                        height: 1.2,
+                        letterSpacing: 0.3,
+                      ),
                     ),
-                  ),
+                    const SizedBox(height: 8),
+                    Text(
+                      'لوحة المدرس',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: Colors.white.withValues(alpha: 0.88),
+                        height: 1.3,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _card(BuildContext context, bool isLoading) {
+    return Container(
+      padding: EdgeInsets.fromLTRB(
+        context.w(4.5),
+        context.h(2.6),
+        context.w(4.5),
+        context.h(2.2),
+      ),
+      decoration: BoxDecoration(
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(22),
+        border: Border.all(color: AppColors.border),
+        boxShadow: [
+          BoxShadow(
+            color: AppColors.primaryDark.withValues(alpha: 0.10),
+            blurRadius: 24,
+            offset: const Offset(0, 10),
+          ),
+        ],
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 26,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryDeep,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
+              const SizedBox(width: 8),
+              const Text(
+                'تسجيل دخول المدرس',
+                style: TextStyle(
+                  fontSize: 20,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.25,
                 ),
               ),
             ],
           ),
-        ),
-        Expanded(
-          child: Transform.translate(
-            offset: Offset(0, -context.h(3.4)),
-            child: Padding(
-              padding: EdgeInsets.symmetric(horizontal: context.w(4.5)),
-              child: LayoutBuilder(
-                builder: (context, constraints) => SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 24),
-                  keyboardDismissBehavior:
-                      ScrollViewKeyboardDismissBehavior.onDrag,
-                  // minHeight (not a fixed height, and no IntrinsicHeight):
-                  // the card fills the room that is left when it can, and grows
-                  // with its content when the keyboard leaves it less room.
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minHeight: constraints.maxHeight,
-                    ),
-                    child: Container(
-                        padding: EdgeInsets.fromLTRB(
-                          context.w(4.5),
-                          context.h(2.6),
-                          context.w(4.5),
-                          context.h(2.2),
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.surface,
-                          borderRadius: BorderRadius.circular(22),
-                          border: Border.all(color: AppColors.border),
-                          boxShadow: [
-                            BoxShadow(
-                              color:
-                                  AppColors.primaryDark.withValues(alpha: 0.10),
-                              blurRadius: 24,
-                              offset: const Offset(0, 10),
-                            ),
-                          ],
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                          children: [
-                            Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.stretch,
-                              children: [
-                                  Row(
-                                    children: [
-                                      Container(
-                                        width: 26,
-                                        height: 3,
-                                        decoration: BoxDecoration(
-                                          color: AppColors.secondaryDeep,
-                                          borderRadius:
-                                              BorderRadius.circular(2),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 8),
-                                      const Text(
-                                        'تسجيل دخول المدرس',
-                                        style: TextStyle(
-                                          fontSize: 20,
-                                          fontWeight: FontWeight.w700,
-                                          color: AppColors.textPrimary,
-                                          height: 1.25,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 6),
-                                  const Text(
-                                    'أدخل بياناتك للوصول إلى لوحة التحكم',
-                                    style: TextStyle(
-                                      fontSize: 13,
-                                      color: AppColors.textSecondary,
-                                      height: 1.4,
-                                    ),
-                                  ),
-                                  SizedBox(height: context.h(2.6)),
-                                  _fields(isLoading: isLoading),
-                                ],
-                              ),
-                            _note(),
-                          ],
-                        ),
-                      ),
-                  ),
-                ),
-              ),
+          const SizedBox(height: 6),
+          const Text(
+            'أدخل بياناتك للوصول إلى لوحة التحكم',
+            style: TextStyle(
+              fontSize: 13,
+              color: AppColors.textSecondary,
+              height: 1.4,
             ),
           ),
-        ),
-      ],
+          SizedBox(height: context.h(2.6)),
+          _fields(isLoading: isLoading),
+          SizedBox(height: context.h(2)),
+          _note(),
+        ],
+      ),
     );
   }
 }
