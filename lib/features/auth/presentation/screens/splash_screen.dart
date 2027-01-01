@@ -80,85 +80,139 @@ class _SplashScreenState extends State<SplashScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: Colors.white,
-      body: Center(
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            // Logo
-            Container(
-              width: 150,
-              height: 150,
-              decoration: BoxDecoration(
-                color: Colors.white,
-                borderRadius: BorderRadius.circular(30),
-                boxShadow: [
-                  BoxShadow(
-                    color: AppColors.primary.withValues(alpha: 0.1),
-                    blurRadius: 30,
-                    offset: const Offset(0, 10),
-                  ),
-                ],
-              ),
-              child: ClipRRect(
-                borderRadius: BorderRadius.circular(30),
+      backgroundColor: AppColors.surface,
+      body: SafeArea(
+        child: Center(
+          child: Column(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              // اللوجو في إطار نضيف بحافة رفيعة بدل الظل التقيل.
+              Container(
+                width: 128,
+                height: 128,
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: AppColors.surface,
+                  borderRadius: BorderRadius.circular(34),
+                  border: Border.all(color: AppColors.border),
+                ),
                 child: Image.asset(
                   'assets/images/Logo.png',
                   fit: BoxFit.contain,
                 ),
               ),
-            ),
 
-            const SizedBox(height: 40),
+              const SizedBox(height: 26),
 
-            // App Name
-            RichText(
-              text: const TextSpan(
-                children: [
-                  TextSpan(
-                    text: 'Prof',
-                    style: TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF193a62),
-                      fontFamily: 'Cairo',
+              // اسم التطبيق بخط التطبيق ولوني البراند.
+              Text.rich(
+                TextSpan(
+                  children: [
+                    TextSpan(
+                      text: 'Prof',
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.primary,
+                      ),
                     ),
-                  ),
-                  TextSpan(
-                    text: 'Zone',
-                    style: TextStyle(
-                      fontSize: 36,
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFFec8345),
-                      fontFamily: 'Cairo',
+                    TextSpan(
+                      text: 'Zone',
+                      style: TextStyle(
+                        fontSize: 34,
+                        fontWeight: FontWeight.w700,
+                        color: AppColors.secondaryDeep,
+                      ),
                     ),
-                  ),
-                ],
+                  ],
+                ),
               ),
-            ),
 
-            const SizedBox(height: 16),
+              const SizedBox(height: 10),
 
-            // Slogan
-            const Text(
-              'احلم 💡... اسعى 💪... انجح 🏆',
-              style: TextStyle(
-                fontSize: 16,
-                color: Color(0xFF6B7280),
-                fontFamily: 'Cairo',
+              // الشرطة البرتقالية: توقيع التصميم.
+              Container(
+                width: 28,
+                height: 3,
+                decoration: BoxDecoration(
+                  color: AppColors.secondaryDeep,
+                  borderRadius: BorderRadius.circular(2),
+                ),
               ),
-              textAlign: TextAlign.center,
-            ),
 
-            const SizedBox(height: 60),
+              const SizedBox(height: 14),
 
-            // Loading indicator
-            CircularProgressIndicator(
-              valueColor: AlwaysStoppedAnimation<Color>(AppColors.primary),
-            ),
-          ],
+              const Text(
+                'احلم 💡... اسعى 💪... انجح 🏆',
+                style: TextStyle(
+                  fontSize: 13,
+                  color: AppColors.textSecondary,
+                  height: 1.4,
+                ),
+                textAlign: TextAlign.center,
+              ),
+
+              const SizedBox(height: 46),
+
+              const _SplashDots(),
+            ],
+          ),
         ),
       ),
+    );
+  }
+}
+
+/// تحميل هادي: تلات نقط بيكبروا ويبهتوا بالتبادل بدل السبينر الدايري.
+class _SplashDots extends StatefulWidget {
+  const _SplashDots();
+
+  @override
+  State<_SplashDots> createState() => _SplashDotsState();
+}
+
+class _SplashDotsState extends State<_SplashDots>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _controller = AnimationController(
+    duration: const Duration(milliseconds: 1200),
+    vsync: this,
+  )..repeat();
+
+  @override
+  void dispose() {
+    _controller.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedBuilder(
+      animation: _controller,
+      builder: (context, _) {
+        return Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) {
+            // كل نقطة بتاخد نفس المنحنى بس متأخرة عن اللي قبلها.
+            final t = (_controller.value - i * 0.18) % 1.0;
+            final pulse = t < 0.5 ? t * 2 : (1 - t) * 2;
+            final eased = Curves.easeInOut.transform(pulse.clamp(0.0, 1.0));
+            return Padding(
+              padding: EdgeInsetsDirectional.only(start: i == 0 ? 0 : 9),
+              child: Opacity(
+                opacity: 0.3 + 0.7 * eased,
+                child: Container(
+                  width: 8 + 3 * eased,
+                  height: 8 + 3 * eased,
+                  decoration: BoxDecoration(
+                    color: AppColors.primary,
+                    shape: BoxShape.circle,
+                  ),
+                ),
+              ),
+            );
+          }),
+        );
+      },
     );
   }
 }
