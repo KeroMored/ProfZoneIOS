@@ -5,6 +5,9 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
+import '../widgets/exam_kit.dart';
 import '../widgets/exam_section_card.dart';
 import '../../../groups/data/models/group_model.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
@@ -119,35 +122,19 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: AppColors.background,
-      appBar: AppBar(
-        toolbarHeight: context.h(7.5),        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        elevation: 0,
-        title: Text(
-          'تعديل معلومات الامتحان',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-            fontSize: 17,
-            letterSpacing: 0,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
-        ),
+      backgroundColor: AppColors.surface,
+      appBar: ExamKit.appBar(
+        context,
+        title: 'معلومات الامتحان',
+        subtitle: 'عدّل البيانات ثم احفظ',
         actions: [
-          TextButton.icon(
+          TeacherButton(
+            label: 'حفظ',
+            icon: Icons.check_rounded,
             onPressed: _saveChanges,
-            icon: Icon(Icons.check_rounded, size: context.isMobile ? context.icon(5.5) : context.icon(5)),
-            label: Text('حفظ', style: TextStyle(fontSize: context.isMobile ? context.f(4) : context.f(3.5))),
-            style: TextButton.styleFrom(
-              foregroundColor: AppColors.primary,
-              padding: EdgeInsets.symmetric(horizontal: context.w(4)),
-            ),
+            expanded: false,
+            height: 38,
+            labelSize: 12.5,
           ),
         ],
       ),
@@ -227,9 +214,6 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
         labelText: 'اسم الامتحان *',
         hintText: 'مثال: امتحان الفصل الأول - فيزياء',
         prefixIcon: const Icon(Icons.title_rounded),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -265,8 +249,9 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                 const Text(
                   'تحديد موعد محدد',
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -274,9 +259,9 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                   _hasSchedule
                       ? 'الامتحان سيظهر في الوقت المحدد فقط'
                       : 'الامتحان سيكون متاحاً دائماً',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -304,12 +289,13 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey[300]!),
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, color: AppColors.primary),
+                Icon(Icons.calendar_today_rounded,
+                    color: AppColors.primary, size: 18),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -345,7 +331,7 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(color: AppColors.border),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -378,7 +364,7 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(color: AppColors.border),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -429,13 +415,11 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
               const SizedBox(height: 12),
               if (_selectedGroupIds.isEmpty)
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.1),
+                    color: AppColors.secondaryDeep.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.orange.withValues(alpha: 0.3),
-                    ),
                   ),
                   child: Row(
                     children: [
@@ -474,16 +458,18 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                       label: const Text('اختيار الكل'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.border),
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.06),
+                        side: BorderSide.none,
+                        minimumSize: const Size(0, 42),
                         textStyle: const TextStyle(
                           fontFamily: 'Zain',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -502,15 +488,16 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textSecondary,
                         backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide.none,
+                        minimumSize: const Size(0, 42),
                         textStyle: const TextStyle(
                           fontFamily: 'Zain',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -523,41 +510,20 @@ class _EditExamInfoScreenState extends State<EditExamInfoScreen> {
                 runSpacing: 8,
                 children: groups.map((group) {
                   final isSelected = _selectedGroupIds.contains(group.id);
-                  return FilterChip(
-                    label: Text(group.name),
+                  return ExamChoice(
+                    label: group.name,
                     selected: isSelected,
-                    onSelected: (selected) {
+                    onTap: () {
                       setState(() {
-                        if (selected) {
-                          _selectedGroupIds.add(group.id);
-                          _selectedGroupNames.add(group.name);
-                        } else {
+                        if (isSelected) {
                           _selectedGroupIds.remove(group.id);
                           _selectedGroupNames.remove(group.name);
+                        } else {
+                          _selectedGroupIds.add(group.id);
+                          _selectedGroupNames.add(group.name);
                         }
                       });
                     },
-                    showCheckmark: false,
-                    backgroundColor: AppColors.surface,
-                    selectedColor: AppColors.primary.withValues(alpha: 0.07),
-                    side: BorderSide(
-                      color: isSelected
-                          ? AppColors.primary.withValues(alpha: 0.35)
-                          : AppColors.border,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    labelStyle: TextStyle(
-                      fontSize: 13,
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: 0,
-                    ),
-                    visualDensity: VisualDensity.compact,
                   );
                 }).toList(),
               ),

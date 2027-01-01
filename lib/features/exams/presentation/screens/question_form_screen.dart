@@ -8,6 +8,10 @@ import 'package:firebase_storage/firebase_storage.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
+import '../widgets/exam_kit.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../data/models/exam_question_model.dart';
 
 class QuestionFormScreen extends StatefulWidget {
@@ -69,42 +73,22 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        toolbarHeight: context.h(7.5),
-        leading: IconButton(
-          onPressed: () => Navigator.pop(context),
-          icon: const Icon(Icons.close_rounded, color: AppColors.textPrimary, size: 22),
-        ),
-        title: Text(
-          widget.existingQuestion != null
-              ? 'تعديل السؤال ${widget.questionNumber}'
-              : 'سؤال ${widget.questionNumber}',
-          style: const TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            letterSpacing: 0,
-            color: AppColors.textPrimary,
-          ),
-        ),
+      appBar: ExamKit.appBar(
+        context,
+        title: widget.existingQuestion != null
+            ? 'السؤال ${widget.questionNumber}'
+            : 'سؤال ${widget.questionNumber}',
+        subtitle: 'نص السؤال والإجابات',
+        leadingIcon: Icons.close_rounded,
         actions: [
-          TextButton(
+          TeacherButton(
+            label: widget.existingQuestion != null ? 'حفظ' : 'إضافة',
+            icon: Icons.check_rounded,
             onPressed: _saveQuestion,
-            child: Text(
-              widget.existingQuestion != null ? 'حفظ' : 'إضافة',
-              style: TextStyle(
-                fontSize: context.isMobile ? context.f(4) : context.f(3.5),
-                fontWeight: FontWeight.bold,
-                color: AppColors.primary,
-                letterSpacing: 0,
-              ),
-            ),
+            expanded: false,
+            height: 38,
+            labelSize: 12.5,
           ),
-          const SizedBox(width: 8),
         ],
       ),
       body: Form(
@@ -123,31 +107,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Icon(
-                          Icons.help_outline_rounded,
-                          color: AppColors.primary,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Text(
-                        'نص السؤال',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          letterSpacing: 0,
-                        ),
-                      ),
-                    ],
-                  ),
+                  StudentSectionHeader('نص السؤال'),
                   const SizedBox(height: 12),
                   TextFormField(
                     controller: _questionController,
@@ -160,18 +120,6 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                       hintStyle: TextStyle(color: Colors.grey[400]),
                       filled: true,
                       fillColor: Colors.white,
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.grey[300]!),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: Colors.grey[300]!),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: BorderSide(color: AppColors.primary, width: 2),
-                      ),
                       contentPadding: const EdgeInsets.all(16),
                     ),
                     validator: (value) {
@@ -198,46 +146,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.blue.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.image_outlined,
-                          color: Colors.blue,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'صورة السؤال (اختياري)',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                            Text(
-                              'يمكنك إضافة صورة للسؤال',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  StudentSectionHeader('صورة السؤال'),
                   const SizedBox(height: 16),
                   
                   if (_selectedImage != null || _imageUrl != null) ...[
@@ -313,26 +222,13 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
                   
                   // Pick image button
                   if (_selectedImage == null && _imageUrl == null)
-                    OutlinedButton.icon(
+                    TeacherButton(
+                      label: _isUploadingImage ? 'جاري التحميل...' : 'إضافة صورة',
+                      icon: Icons.add_photo_alternate_outlined,
                       onPressed: _isUploadingImage ? null : _pickImage,
-                      icon: _isUploadingImage
-                          ? const SizedBox(
-                              width: 16,
-                              height: 16,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.add_photo_alternate),
-                      label: Text(
-                        _isUploadingImage ? 'جاري التحميل...' : 'إضافة صورة',
-                        style: const TextStyle(letterSpacing: 0),
-                      ),
-                      style: OutlinedButton.styleFrom(
-                        minimumSize: const Size(double.infinity, 48),
-                        side: BorderSide(color: Colors.blue.withValues(alpha: 0.5)),
-                        shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                      ),
+                      style: TeacherButtonStyle.tonal,
+                      height: 46,
+                      labelSize: 13,
                     ),
                 ],
               ),
@@ -351,46 +247,7 @@ class _QuestionFormScreenState extends State<QuestionFormScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: Colors.green.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: const Icon(
-                          Icons.checklist_rounded,
-                          color: Colors.green,
-                          size: 20,
-                        ),
-                      ),
-                      const SizedBox(width: 12),
-                      const Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              'الخيارات',
-                              style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.bold,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                            Text(
-                              'اختر الإجابة الصحيحة • اترك الخيارات فارغة إذا لم تكن بحاجة إليها',
-                              style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.grey,
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ],
-                  ),
+                  StudentSectionHeader('الخيارات'),
                   const SizedBox(height: 16),
                   
                   ...List.generate(4, (index) {

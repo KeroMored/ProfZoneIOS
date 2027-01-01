@@ -5,6 +5,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
+import '../widgets/exam_kit.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../data/models/exam_model.dart';
 import '../../data/models/exam_question_model.dart';
 import '../cubit/exams_cubit.dart';
@@ -40,43 +44,20 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        elevation: 0,
-        toolbarHeight: context.h(7.5),        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
-        ),
-        title: Text(
-          'تفاصيل الامتحان',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-            fontSize: 17,
-            letterSpacing: 0,
-          ),
-        ),
+      appBar: ExamKit.appBar(
+        context,
+        title: 'الامتحان',
+        subtitle: _exam.title,
         actions: [
-          IconButton(
-            icon: Icon(
-              Icons.edit_rounded,
-              color: AppColors.primary,
-              size: context.isMobile ? context.icon(6) : context.icon(5),
-            ),
-            onPressed: _editExamInfo,
+          TeacherIconAction(
+            icon: Icons.edit_rounded,
             tooltip: 'تعديل معلومات الامتحان',
+            onPressed: _editExamInfo,
           ),
-          IconButton(
-            icon: Icon(
-              Icons.delete_rounded,
-              color: Colors.red,
-              size: context.isMobile ? context.icon(6) : context.icon(5),
-            ),
-            onPressed: _deleteExam,
+          TeacherIconAction(
+            icon: Icons.delete_outline_rounded,
             tooltip: 'حذف الامتحان',
+            onPressed: _deleteExam,
           ),
         ],
       ),
@@ -156,167 +137,115 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
   }
 
   Widget _buildExamInfoCard() {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border, width: 1),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          // Header
-          Row(
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        // Identity: title + status + the two counts, in the same card language
+        // as the teacher profile header.
+        Container(
+          width: double.infinity,
+          padding: const EdgeInsets.fromLTRB(14, 14, 14, 14),
+          decoration: StudentUi.card(),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Container(
-                width: 38,
-                height: 38,
-                alignment: Alignment.center,
-                decoration: BoxDecoration(
-                  color: AppColors.primary.withValues(alpha: 0.07),
-                  borderRadius: BorderRadius.circular(11),
-                ),
-                child: const Icon(
-                  Icons.quiz_rounded,
-                  color: AppColors.primary,
-                  size: 20,
+              Text(
+                _exam.title,
+                style: const TextStyle(
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                  height: 1.3,
                 ),
               ),
-              const SizedBox(width: 16),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      _exam.title,
-                      style: const TextStyle(
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
-                        color: AppColors.textPrimary,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                    const SizedBox(height: 4),
-                    Text(
-                      _getStatusText(_exam.status),
-                      style: TextStyle(
-                        fontSize: 14,
-                        color: _getStatusColor(_exam.status),
-                        fontWeight: FontWeight.w600,
-                        letterSpacing: 0,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-
-          const SizedBox(height: 20),
-          const Divider(),
-          const SizedBox(height: 20),
-
-          // Stats
-          Wrap(
-            spacing: 24,
-            runSpacing: 16,
-            children: [
-              _buildInfoItem(
-                Icons.help_outline_rounded,
-                'عدد الأسئلة',
-                '${_exam.totalQuestions} سؤال',
-              ),
-              _buildInfoItem(
-                Icons.groups_rounded,
-                'المجموعات',
-                '${_exam.targetGroupIds.length} مجموعة',
-              ),
-            ],
-          ),
-
-          // Target Groups
-          if (_exam.targetGroupNames.isNotEmpty) ...[
-            const SizedBox(height: 20),
-            const Divider(),
-            const SizedBox(height: 20),
-            Text(
-              'المجموعات المستهدفة:',
-              style: TextStyle(
-                fontSize: 14,
-                fontWeight: FontWeight.bold,
-                color: Colors.grey[700],
-                letterSpacing: 0,
-              ),
-            ),
-            const SizedBox(height: 12),
-            Wrap(
-              spacing: 8,
-              runSpacing: 8,
-              children: _exam.targetGroupNames
-                  .map((name) => Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 12,
-                          vertical: 6,
-                        ),
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.1),
-                          borderRadius: BorderRadius.circular(8),
-                        ),
-                        child: Text(
-                          name,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                            color: AppColors.primary,
-                            letterSpacing: 0,
-                          ),
-                        ),
-                      ))
-                  .toList(),
-            ),
-          ],
-
-          // Schedule Info
-          if (_exam.hasSchedule) ...[
-            const SizedBox(height: 20),
-            const Divider(),
-            const SizedBox(height: 20),
-            Container(
-              padding: const EdgeInsets.all(12),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF59E0B).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: const Color(0xFFF59E0B).withValues(alpha: 0.3),
-                ),
-              ),
-              child: Row(
+              const SizedBox(height: 8),
+              Wrap(
+                spacing: 6,
+                runSpacing: 6,
                 children: [
-                  const Icon(
-                    Icons.schedule_rounded,
-                    size: 20,
-                    color: Color(0xFFF59E0B),
+                  TeacherStatusPill(
+                    label: _getStatusText(_exam.status),
+                    tone: _statusTone(_exam.status),
+                    icon: _statusIcon(_exam.status),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      _getScheduleText(),
-                      style: const TextStyle(
-                        fontSize: 14,
-                        fontWeight: FontWeight.w600,
-                        color: Color(0xFFF59E0B),
-                        letterSpacing: 0,
-                      ),
-                    ),
+                  TeacherInfoChip(
+                    icon: Icons.help_outline_rounded,
+                    label: '${_exam.totalQuestions} سؤال',
+                  ),
+                  TeacherInfoChip(
+                    icon: Icons.groups_rounded,
+                    label: '${_exam.targetGroupIds.length} مجموعة',
+                    tone: TeacherTone.accent,
                   ),
                 ],
               ),
+            ],
+          ),
+        ),
+        if (_exam.targetGroupNames.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          StudentInfoCard(
+            icon: Icons.groups_rounded,
+            title: 'المجموعات المستهدفة',
+            child: Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: _exam.targetGroupNames
+                  .map((name) => TeacherInfoChip(
+                        icon: Icons.school_outlined,
+                        label: name,
+                        tone: TeacherTone.neutral,
+                      ))
+                  .toList(),
             ),
-          ],
+          ),
         ],
-      ),
+        if (_exam.hasSchedule) ...[
+          const SizedBox(height: 10),
+          StudentInfoCard(
+            icon: Icons.schedule_rounded,
+            title: 'موعد الامتحان',
+            child: Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    _getScheduleText(),
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textPrimary,
+                      height: 1.3,
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
+  }
+
+  TeacherTone _statusTone(ExamStatus status) {
+    switch (status) {
+      case ExamStatus.published:
+        return TeacherTone.accent;
+      case ExamStatus.draft:
+        return TeacherTone.neutral;
+      case ExamStatus.archived:
+        return TeacherTone.neutral;
+    }
+  }
+
+  IconData _statusIcon(ExamStatus status) {
+    switch (status) {
+      case ExamStatus.published:
+        return Icons.check_circle_rounded;
+      case ExamStatus.draft:
+        return Icons.drafts_rounded;
+      case ExamStatus.archived:
+        return Icons.archive_rounded;
+    }
   }
 
   Widget _buildInfoItem(IconData icon, String label, String value) {
@@ -355,29 +284,14 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Row(
-          mainAxisAlignment: MainAxisAlignment.spaceBetween,
-          children: [
-            const Text(
-              'الأسئلة',
-              style: TextStyle(
-                fontSize: 18,
-                fontWeight: FontWeight.bold,
-                color: AppColors.textPrimary,
-                letterSpacing: 0,
-              ),
-            ),
-            Text(
-              '${_exam.questions.length} سؤال',
-              style: TextStyle(
-                fontSize: 14,
-                color: Colors.grey[600],
-                letterSpacing: 0,
-              ),
-            ),
-          ],
+        StudentSectionHeader(
+          'الأسئلة',
+          trailing: TeacherInfoChip(
+            icon: Icons.help_outline_rounded,
+            label: '${_exam.questions.length} سؤال',
+          ),
         ),
-        const SizedBox(height: 16),
+        const SizedBox(height: 10),
         if (_exam.questions.isEmpty)
           _buildEmptyQuestionsState()
         else
@@ -482,8 +396,8 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
                 ),
               ),
               IconButton(
-                icon: const Icon(Icons.edit_rounded, size: 20),
-                color: Colors.blue,
+                icon: const Icon(Icons.edit_rounded, size: 18),
+                color: AppColors.textSecondary,
                 onPressed: () => _editQuestion(index),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),
@@ -491,8 +405,8 @@ class _ExamDetailScreenState extends State<ExamDetailScreen> {
               ),
               const SizedBox(width: 8),
               IconButton(
-                icon: const Icon(Icons.delete_rounded, size: 20),
-                color: Colors.red,
+                icon: const Icon(Icons.delete_outline_rounded, size: 18),
+                color: AppColors.error,
                 onPressed: () => _deleteQuestion(index),
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(),

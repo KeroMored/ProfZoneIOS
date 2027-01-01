@@ -5,6 +5,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:go_router/go_router.dart';
 import '../../../../config/theme/app_colors.dart';
+import '../widgets/exam_kit.dart';
 import '../../data/models/exam_model.dart';
 import '../widgets/exam_card.dart';
 
@@ -43,41 +44,26 @@ class _ExamsListScreenState extends State<ExamsListScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      appBar: AppBar(
-        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        elevation: 0,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        toolbarHeight: context.h(7.5),
-        title: const Text(
-          'الامتحانات',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
-        ),
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: AppColors.textPrimary,
-          ),
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: ExamKit.appBar(
+        context,
+        title: 'الامتحانات',
+        subtitle: 'امتحاناتك ومتابعة النتائج',
         bottom: TabBar(
           controller: _tabController,
           labelColor: AppColors.primary,
           unselectedLabelColor: AppColors.textSecondary,
           indicatorColor: AppColors.primary,
-          indicatorWeight: 2.5,
+          indicatorWeight: 2,
           indicatorSize: TabBarIndicatorSize.label,
+          dividerColor: AppColors.border,
           labelStyle: const TextStyle(
-            fontSize: 14,
+            fontFamily: 'Zain',
+            fontSize: 13.5,
             fontWeight: FontWeight.w700,
           ),
           unselectedLabelStyle: const TextStyle(
-            fontSize: 14,
+            fontFamily: 'Zain',
+            fontSize: 13.5,
             fontWeight: FontWeight.w500,
           ),
           tabs: const [

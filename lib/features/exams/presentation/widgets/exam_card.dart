@@ -2,8 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../../data/models/exam_model.dart';
 
+/// Exam row on the exams list: the shared surface card with its thin brand
+/// rail, brand-only chips and a quiet status pill.
 class ExamCard extends StatelessWidget {
   final ExamModel exam;
   final VoidCallback onTap;
@@ -22,360 +25,181 @@ class ExamCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      margin: const EdgeInsets.only(bottom: 10),
-      decoration: BoxDecoration(
-        color: AppColors.surface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: AppColors.border),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(16),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.all(14),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Header: Icon + Title + Menu
-                  Row(
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 10),
+      child: TeacherSurfaceCard(
+        onTap: onTap,
+        padding: const EdgeInsets.fromLTRB(16, 14, 12, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      // Tinted icon, نفس لغة باقي الكروت.
-                      Container(
-                        width: 40,
-                        height: 40,
-                        decoration: BoxDecoration(
-                          color: AppColors.primary.withValues(alpha: 0.07),
-                          borderRadius: BorderRadius.circular(12),
-                        ),
-                        child: const Icon(
-                          Icons.quiz_outlined,
-                          size: 20,
-                          color: AppColors.primary,
-                        ),
+                      Text(
+                        exam.title,
+                        style: TeacherUi.name,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
                       ),
-                      const SizedBox(width: 12),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(
-                              exam.title,
-                              style: const TextStyle(
-                                fontSize: 14.5,
-                                fontWeight: FontWeight.w700,
-                                color: AppColors.textPrimary,
-                                height: 1.3,
+                      const SizedBox(height: 6),
+                      Row(
+                        children: [
+                          _buildStatusPill(),
+                          if (exam.hasSchedule) ...[
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: TeacherInfoChip(
+                                icon: Icons.schedule_rounded,
+                                label: _getScheduleText(),
+                                tone: TeacherTone.warm,
                               ),
-                              maxLines: 2,
-                              overflow: TextOverflow.ellipsis,
                             ),
-                            const SizedBox(height: 6),
-                            _buildStatusBadge(),
+                          ],
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 4),
+                PopupMenuButton<String>(
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(
+                    Icons.more_vert_rounded,
+                    size: 20,
+                    color: AppColors.textSecondary,
+                  ),
+                  onSelected: (value) {
+                    switch (value) {
+                      case 'delete':
+                        onDelete();
+                        break;
+                      case 'publish':
+                        onPublish?.call();
+                        break;
+                      case 'archive':
+                        onArchive?.call();
+                        break;
+                    }
+                  },
+                  itemBuilder: (context) => [
+                    if (onPublish != null)
+                      const PopupMenuItem(
+                        value: 'publish',
+                        child: Row(
+                          children: [
+                            Icon(Icons.publish_rounded, size: 19),
+                            SizedBox(width: 12),
+                            Text('نشر'),
                           ],
                         ),
                       ),
-                      const SizedBox(width: 8),
-                      PopupMenuButton<String>(
-                        onSelected: (value) {
-                          switch (value) {
-                            case 'delete':
-                              onDelete();
-                              break;
-                            case 'publish':
-                              onPublish?.call();
-                              break;
-                            case 'archive':
-                              onArchive?.call();
-                              break;
-                          }
-                        },
-                        itemBuilder: (context) => [
-                          if (onPublish != null)
-                            const PopupMenuItem(
-                              value: 'publish',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.publish, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('نشر'),
-                                ],
-                              ),
-                            ),
-                          if (onArchive != null)
-                            const PopupMenuItem(
-                              value: 'archive',
-                              child: Row(
-                                children: [
-                                  Icon(Icons.archive, size: 20),
-                                  SizedBox(width: 12),
-                                  Text('أرشفة'),
-                                ],
-                              ),
-                            ),
-                          const PopupMenuItem(
-                            value: 'delete',
-                            child: Row(
-                              children: [
-                                Icon(Icons.delete, size: 20, color: Colors.red),
-                                SizedBox(width: 12),
-                                Text('حذف', style: TextStyle(color: Colors.red)),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-
-                  const SizedBox(height: 12),
-
-                  // Info Chips Row
-                  Row(
-                    children: [
-                      _buildInfoChip(
-                        icon: Icons.help_outline_rounded,
-                        label: '${exam.totalQuestions} سؤال',
-                        color: const Color(0xFF3B82F6),
-                      ),
-                      const SizedBox(width: 12),
-                      _buildInfoChip(
-                        icon: Icons.groups_rounded,
-                        label: '${exam.targetGroupIds.length} مجموعة',
-                        color: const Color(0xFF10B981),
-                      ),
-                    ],
-                  ),
-
-                  // Target Groups
-                  if (exam.targetGroupNames.isNotEmpty) ...[
-                    const SizedBox(height: 16),
-                    Wrap(
-                      spacing: 8,
-                      runSpacing: 8,
-                      children: exam.targetGroupNames
-                          .take(3)
-                          .map((name) => _buildGroupChip(name))
-                          .toList(),
-                    ),
-                    if (exam.targetGroupNames.length > 3)
-                      Padding(
-                        padding: const EdgeInsets.only(top: 8),
-                        child: Text(
-                          '+ ${exam.targetGroupNames.length - 3} مجموعات أخرى',
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey[600],
-                            letterSpacing: 0,
-                          ),
+                    if (onArchive != null)
+                      const PopupMenuItem(
+                        value: 'archive',
+                        child: Row(
+                          children: [
+                            Icon(Icons.archive_rounded, size: 19),
+                            SizedBox(width: 12),
+                            Text('أرشفة'),
+                          ],
                         ),
                       ),
-                  ],
-
-                  // Schedule Info
-                  if (exam.hasSchedule) ...[
-                    const SizedBox(height: 16),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 8,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF59E0B).withValues(alpha: 0.07),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
+                    const PopupMenuItem(
+                      value: 'delete',
                       child: Row(
                         children: [
-                          const Icon(
-                            Icons.schedule_rounded,
-                            size: 18,
-                            color: Color(0xFFF59E0B),
-                          ),
-                          const SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              _getScheduleText(),
-                              style: const TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w600,
-                                color: Color(0xFFF59E0B),
-                                letterSpacing: 0,
-                              ),
-                            ),
-                          ),
+                          Icon(Icons.delete_outline_rounded,
+                              size: 19, color: AppColors.error),
+                          SizedBox(width: 12),
+                          Text('حذف',
+                              style: TextStyle(color: AppColors.error)),
                         ],
                       ),
                     ),
                   ],
-
-                  // Statistics (if published)
-                  if (exam.status == ExamStatus.published &&
-                      exam.totalSubmissions > 0) ...[
-                    const SizedBox(height: 16),
-                    Row(
-                      children: [
-                        _buildStatChip(
-                          icon: Icons.people_rounded,
-                          label: '${exam.totalSubmissions} مشارك',
-                          color: AppColors.primary,
-                        ),
-                        const SizedBox(width: 12),
-                        _buildStatChip(
-                          icon: Icons.star_rounded,
-                          label: '${exam.averageScore.toStringAsFixed(1)}%',
-                          color: const Color(0xFFF59E0B),
-                        ),
-                      ],
-                    ),
-                  ],
-                ],
-              ),
+                ),
+              ],
             ),
-          ),
+            const SizedBox(height: 10),
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              children: [
+                TeacherInfoChip(
+                  icon: Icons.help_outline_rounded,
+                  label: '${exam.totalQuestions} سؤال',
+                ),
+                TeacherInfoChip(
+                  icon: Icons.groups_rounded,
+                  label: '${exam.targetGroupIds.length} مجموعة',
+                  tone: TeacherTone.accent,
+                ),
+                if (exam.status == ExamStatus.published &&
+                    exam.totalSubmissions > 0) ...[
+                  TeacherInfoChip(
+                    icon: Icons.people_rounded,
+                    label: '${exam.totalSubmissions} مشارك',
+                    tone: TeacherTone.neutral,
+                  ),
+                  TeacherInfoChip(
+                    icon: Icons.star_rounded,
+                    label: '${exam.averageScore.toStringAsFixed(1)}%',
+                    tone: TeacherTone.warm,
+                  ),
+                ],
+              ],
+            ),
+            if (exam.targetGroupNames.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              Text(
+                exam.targetGroupNames.take(2).join(' • ') +
+                    (exam.targetGroupNames.length > 2
+                        ? '  +${exam.targetGroupNames.length - 2}'
+                        : ''),
+                style: TeacherUi.optionSubtitle,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ],
+          ],
         ),
       ),
     );
   }
 
-  Widget _buildStatusBadge() {
-    Color color;
-    String text;
-    IconData icon;
-
+  Widget _buildStatusPill() {
     switch (exam.status) {
       case ExamStatus.draft:
-        color = Colors.grey;
-        text = 'مسودة';
-        icon = Icons.drafts_rounded;
-        break;
+        return const TeacherStatusPill(
+          label: 'مسودة',
+          tone: TeacherTone.neutral,
+          icon: Icons.drafts_rounded,
+        );
+      case ExamStatus.archived:
+        return const TeacherStatusPill(
+          label: 'مؤرشف',
+          tone: TeacherTone.neutral,
+          icon: Icons.archive_rounded,
+        );
       case ExamStatus.published:
         if (exam.isAvailableNow) {
-          color = const Color(0xFF10B981);
-          text = 'متاح الآن';
-          icon = Icons.check_circle_rounded;
-        } else {
-          color = const Color(0xFF3B82F6);
-          text = exam.statusMessage;
-          icon = Icons.schedule_rounded;
+          return const TeacherStatusPill(
+            label: 'متاح الآن',
+            tone: TeacherTone.accent,
+            icon: Icons.check_circle_rounded,
+          );
         }
-        break;
-      case ExamStatus.archived:
-        color = Colors.grey;
-        text = 'مؤرشف';
-        icon = Icons.archive_rounded;
-        break;
+        return TeacherStatusPill(
+          label: exam.statusMessage,
+          tone: TeacherTone.brand,
+          icon: Icons.schedule_rounded,
+        );
     }
-
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.15),
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: color.withValues(alpha: 0.4),
-          width: 1.5,
-        ),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 14, color: color),
-          const SizedBox(width: 4),
-          Text(
-            text,
-            style: TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.bold,
-              color: color,
-              letterSpacing: 0,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildInfoChip({
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: color,
-              height: 1.2,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildGroupChip(String name) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Text(
-        name,
-        style: const TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w600,
-          color: AppColors.textSecondary,
-          height: 1.2,
-        ),
-      ),
-    );
-  }
-
-  Widget _buildStatChip({
-    required IconData icon,
-    required String label,
-    required Color color,
-  }) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
-      decoration: BoxDecoration(
-        color: color.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(8),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Icon(icon, size: 12, color: color),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: TextStyle(
-              fontSize: 11.5,
-              fontWeight: FontWeight.w600,
-              color: color,
-              height: 1.2,
-            ),
-          ),
-        ],
-      ),
-    );
   }
 
   String _getScheduleText() {
@@ -397,4 +221,3 @@ class ExamCard extends StatelessWidget {
     return text.isEmpty ? 'موعد محدد' : text;
   }
 }
-

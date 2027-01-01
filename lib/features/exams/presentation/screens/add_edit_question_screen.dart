@@ -9,6 +9,8 @@ import 'package:image_picker/image_picker.dart';
 import 'package:firebase_storage/firebase_storage.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../widgets/exam_kit.dart';
 import '../widgets/exam_section_card.dart';
 import '../../data/models/exam_question_model.dart';
 
@@ -254,44 +256,32 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: AppColors.background,
-      appBar: AppBar(
-        toolbarHeight: context.h(7.5),        backgroundColor: Colors.white,
-        surfaceTintColor: Colors.transparent,
-        scrolledUnderElevation: 0,
-        titleSpacing: 0,
-        elevation: 0,
-        title: Text(
-          isEditing ? 'تعديل سؤال ${widget.questionNumber}' : 'إضافة سؤال ${widget.questionNumber}',
-          style: const TextStyle(
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-            fontSize: 17,
-            letterSpacing: 0,
-          ),
-        ),
-        leading: IconButton(
-          icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
-          onPressed: () => Navigator.pop(context),
-        ),
+      appBar: ExamKit.appBar(
+        context,
+        title: isEditing
+            ? 'السؤال ${widget.questionNumber}'
+            : 'سؤال جديد ${widget.questionNumber}',
+        subtitle: 'نص السؤال والإجابات',
         actions: [
           if (_isUploadingImage)
             const Padding(
-              padding: EdgeInsets.all(16),
-              child: SizedBox(
-                width: 24,
-                height: 24,
-                child: CircularProgressIndicator(strokeWidth: 2),
+              padding: EdgeInsets.symmetric(horizontal: 12),
+              child: Center(
+                child: SizedBox(
+                  width: 20,
+                  height: 20,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                ),
               ),
             )
           else
-            TextButton.icon(
+            TeacherButton(
+              label: isEditing ? 'حفظ' : 'إضافة',
+              icon: Icons.check_rounded,
               onPressed: _saveQuestion,
-              icon: const Icon(Icons.check_rounded),
-              label: Text(isEditing ? 'حفظ' : 'إضافة'),
-              style: TextButton.styleFrom(
-                foregroundColor: AppColors.primary,
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-              ),
+              expanded: false,
+              height: 38,
+              labelSize: 12.5,
             ),
         ],
       ),
@@ -312,9 +302,6 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                   keyboardType: TextInputType.multiline,
                   decoration: InputDecoration(
                     hintText: 'اكتب نص السؤال هنا... (اختياري إذا أضفت صورة)',
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                    ),
                     helperText: 'يمكنك ترك النص فارغاً إذا كانت الصورة تحتوي على السؤال',
                     helperMaxLines: 2,
                   ),
@@ -339,48 +326,24 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                       Row(
                         children: [
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: TeacherButton(
+                              label: 'من المعرض',
+                              icon: Icons.photo_library_outlined,
                               onPressed: _pickImageFromGallery,
-                              icon: const Icon(Icons.photo_library_rounded, size: 18),
-                              label: const Text('من المعرض'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                backgroundColor: AppColors.surface,
-                                side: const BorderSide(color: AppColors.border),
-                                foregroundColor: AppColors.primary,
-                                textStyle: const TextStyle(
-                                  fontFamily: 'Zain',
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
+                              style: TeacherButtonStyle.tonal,
+                              height: 46,
+                              labelSize: 13,
                             ),
                           ),
                           const SizedBox(width: 12),
                           Expanded(
-                            child: OutlinedButton.icon(
+                            child: TeacherButton(
+                              label: 'الكاميرا',
+                              icon: Icons.camera_alt_outlined,
                               onPressed: _pickImageFromCamera,
-                              icon: const Icon(Icons.camera_alt_rounded, size: 18),
-                              label: const Text('الكاميرا'),
-                              style: OutlinedButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(vertical: 12),
-                                backgroundColor: AppColors.surface,
-                                side: const BorderSide(color: AppColors.border),
-                                foregroundColor: AppColors.primary,
-                                textStyle: const TextStyle(
-                                  fontFamily: 'Zain',
-                                  fontSize: 13.5,
-                                  fontWeight: FontWeight.w600,
-                                  letterSpacing: 0,
-                                ),
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                              ),
+                              style: TeacherButtonStyle.tonal,
+                              height: 46,
+                              labelSize: 13,
                             ),
                           ),
                         ],
@@ -560,36 +523,26 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
                   if (i > 0) const SizedBox(height: 12),
                   _buildOptionField(i),
                 ],
-                const SizedBox(height: 20),
-                Container(
-                  padding: const EdgeInsets.all(12),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: const Color(0xFF10B981).withValues(alpha: 0.3),
-                    ),
-                  ),
-                  child: Row(
+                const SizedBox(height: 14),
+                Row(
                     children: [
                       const Icon(
                         Icons.info_outline_rounded,
-                        size: 20,
-                        color: Color(0xFF10B981),
+                        size: 15,
+                        color: AppColors.textSecondary,
                       ),
-                      const SizedBox(width: 12),
+                      const SizedBox(width: 6),
                       Expanded(
                         child: Text(
-                          'اضغط على الزر الأخضر لاختيار الإجابة الصحيحة',
-                          style: TextStyle(
-                            fontSize: 13,
-                            color: Colors.grey[800],
+                          'اضغط على الدائرة لاختيار الإجابة الصحيحة',
+                          style: const TextStyle(
+                            fontSize: 11.5,
+                            color: AppColors.textSecondary,
                             letterSpacing: 0,
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                  ],
                 ),
               ],
             ),
@@ -652,36 +605,14 @@ class _AddEditQuestionScreenState extends State<AddEditQuestionScreen> {
             maxLines: null,
             keyboardType: TextInputType.multiline,
             decoration: InputDecoration(
-              labelText: 'الخيار $optionLabel',
-              hintText: 'اكتب الخيار هنا...',
+              hintText: 'الخيار $optionLabel',
               isDense: true,
               contentPadding:
                   const EdgeInsets.symmetric(horizontal: 12, vertical: 12),
-              border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-              ),
               filled: true,
               fillColor: isCorrect
                   ? const Color(0xFF10B981).withValues(alpha: 0.04)
                   : null,
-              enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isCorrect
-                      ? const Color(0xFF10B981).withValues(alpha: 0.6)
-                      : AppColors.border,
-                  width: 1,
-                ),
-              ),
-              focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(12),
-                borderSide: BorderSide(
-                  color: isCorrect
-                      ? const Color(0xFF10B981)
-                      : AppColors.primary,
-                  width: 1.5,
-                ),
-              ),
             ),
             validator: (value) {
               if (value == null || value.trim().isEmpty) {

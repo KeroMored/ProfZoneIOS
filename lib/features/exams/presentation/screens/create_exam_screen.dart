@@ -9,6 +9,10 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import '../../../../config/theme/app_colors.dart';
+import '../../../../shared/widgets/student/student_ui.dart';
+import '../widgets/exam_kit.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
+import '../../../../shared/widgets/teacher/teacher_ui.dart';
 import '../widgets/exam_section_card.dart';
 import '../../../groups/data/models/group_model.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
@@ -123,53 +127,29 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
         }
       },
       child: Scaffold(
-        backgroundColor: AppColors.background,
-        appBar: AppBar(
-          backgroundColor: Colors.white,
-          surfaceTintColor: Colors.transparent,
-          scrolledUnderElevation: 0,
-          titleSpacing: 0,
-          elevation: 0,
-          toolbarHeight: context.h(7.5),          leading: IconButton(
-            icon: Icon(Icons.arrow_back_rounded, color: AppColors.textPrimary, size: context.isMobile ? context.icon(6) : context.icon(5)),
-            onPressed: () async {
-              final shouldPop = await _showExitConfirmation();
-              if (shouldPop == true && context.mounted) {
-                context.pop();
-              }
-            },
-          ),
-          title: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                'إنشاء امتحان جديد',
-                style: const TextStyle(
-                  fontWeight: FontWeight.w700,
-                  color: AppColors.textPrimary,
-                  fontSize: 17,
-                  letterSpacing: 0,
-                ),
-              ),
-              if (_lastSaved != null)
-                Text(
-                  'آخر حفظ: ${DateFormat('hh:mm a', 'ar').format(_lastSaved!)}',
-                  style: TextStyle(
-                    fontSize: context.isMobile ? context.f(3) : context.f(2.8),
-                    color: Colors.grey[600],
-                    letterSpacing: 0,
-                  ),
-                ),
-            ],
-          ),
+        backgroundColor: AppColors.surface,
+        appBar: ExamKit.appBar(
+          context,
+          title: 'امتحان جديد',
+          subtitle: _lastSaved != null
+              ? 'آخر حفظ ${DateFormat('hh:mm a', 'ar').format(_lastSaved!)}'
+              : 'أضف البيانات والأسئلة',
+          onBack: () async {
+            final shouldPop = await _showExitConfirmation();
+            if (shouldPop == true && context.mounted) {
+              context.pop();
+            }
+          },
           actions: [
             if (_isSaving)
               const Padding(
-                padding: EdgeInsets.all(16),
-                child: SizedBox(
-                  width: 20,
-                  height: 20,
-                  child: CircularProgressIndicator(strokeWidth: 2),
+                padding: EdgeInsets.symmetric(horizontal: 12),
+                child: Center(
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  ),
                 ),
               ),
           ],
@@ -282,9 +262,6 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
         labelText: 'اسم الامتحان *',
         hintText: 'مثال: امتحان الفصل الأول - فيزياء',
         prefixIcon: const Icon(Icons.title_rounded),
-        border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
       ),
       validator: (value) {
         if (value == null || value.trim().isEmpty) {
@@ -298,13 +275,11 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
 
   Widget _buildScheduleSwitch() {
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: AppColors.primary.withValues(alpha: 0.05),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: AppColors.primary.withValues(alpha: 0.2),
-        ),
+        color: AppColors.surface,
+        borderRadius: BorderRadius.circular(StudentUi.radiusControl),
+        border: Border.all(color: AppColors.border),
       ),
       child: Row(
         children: [
@@ -321,8 +296,9 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                 const Text(
                   'تحديد موعد محدد',
                   style: TextStyle(
-                    fontSize: 15,
-                    fontWeight: FontWeight.bold,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w700,
+                    color: AppColors.textPrimary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -330,9 +306,9 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                   _hasSchedule
                       ? 'الامتحان سيظهر في الوقت المحدد فقط'
                       : 'الامتحان سيكون متاحاً دائماً',
-                  style: TextStyle(
-                    fontSize: 12,
-                    color: Colors.grey[600],
+                  style: const TextStyle(
+                    fontSize: 11.5,
+                    color: AppColors.textSecondary,
                     letterSpacing: 0,
                   ),
                 ),
@@ -360,12 +336,13 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
           child: Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              border: Border.all(color: Colors.grey[300]!),
+              border: Border.all(color: AppColors.border),
               borderRadius: BorderRadius.circular(12),
             ),
             child: Row(
               children: [
-                Icon(Icons.calendar_today_rounded, color: AppColors.primary),
+                Icon(Icons.calendar_today_rounded,
+                    color: AppColors.primary, size: 18),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Text(
@@ -401,7 +378,7 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(color: AppColors.border),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -436,7 +413,7 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                 child: Container(
                   padding: const EdgeInsets.all(16),
                   decoration: BoxDecoration(
-                    border: Border.all(color: Colors.grey[300]!),
+                    border: Border.all(color: AppColors.border),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
@@ -489,13 +466,11 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
               const SizedBox(height: 12),
               if (_selectedGroupIds.isEmpty)
                 Container(
-                  padding: const EdgeInsets.all(16),
+                  padding: const EdgeInsets.symmetric(
+                      horizontal: 12, vertical: 10),
                   decoration: BoxDecoration(
-                    color: Colors.orange.withValues(alpha: 0.1),
+                    color: AppColors.secondaryDeep.withValues(alpha: 0.07),
                     borderRadius: BorderRadius.circular(12),
-                    border: Border.all(
-                      color: Colors.orange.withValues(alpha: 0.3),
-                    ),
                   ),
                   child: Row(
                     children: [
@@ -534,16 +509,18 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                       label: const Text('اختيار الكل'),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.primary,
-                        backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.border),
+                        backgroundColor:
+                            AppColors.primary.withValues(alpha: 0.06),
+                        side: BorderSide.none,
+                        minimumSize: const Size(0, 42),
                         textStyle: const TextStyle(
                           fontFamily: 'Zain',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -562,15 +539,16 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                       style: OutlinedButton.styleFrom(
                         foregroundColor: AppColors.textSecondary,
                         backgroundColor: AppColors.surface,
-                        side: const BorderSide(color: AppColors.border),
+                        side: BorderSide.none,
+                        minimumSize: const Size(0, 42),
                         textStyle: const TextStyle(
                           fontFamily: 'Zain',
-                          fontSize: 13,
-                          fontWeight: FontWeight.w600,
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0,
                         ),
                         shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ),
@@ -583,41 +561,20 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
                 runSpacing: 8,
                 children: groups.map((group) {
                   final isSelected = _selectedGroupIds.contains(group.id);
-                  return FilterChip(
-                    label: Text(group.name),
+                  return ExamChoice(
+                    label: group.name,
                     selected: isSelected,
-                    onSelected: (selected) {
+                    onTap: () {
                       setState(() {
-                        if (selected) {
-                          _selectedGroupIds.add(group.id);
-                          _selectedGroupNames.add(group.name);
-                        } else {
+                        if (isSelected) {
                           _selectedGroupIds.remove(group.id);
                           _selectedGroupNames.remove(group.name);
+                        } else {
+                          _selectedGroupIds.add(group.id);
+                          _selectedGroupNames.add(group.name);
                         }
                       });
                     },
-                    showCheckmark: false,
-                    backgroundColor: AppColors.surface,
-                    selectedColor: AppColors.primary.withValues(alpha: 0.07),
-                    side: BorderSide(
-                      color: isSelected
-                          ? AppColors.primary.withValues(alpha: 0.35)
-                          : AppColors.border,
-                    ),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(10),
-                    ),
-                    labelStyle: TextStyle(
-                      fontSize: 13,
-                      color: isSelected
-                          ? AppColors.primary
-                          : AppColors.textSecondary,
-                      fontWeight:
-                          isSelected ? FontWeight.w700 : FontWeight.w500,
-                      letterSpacing: 0,
-                    ),
-                    visualDensity: VisualDensity.compact,
                   );
                 }).toList(),
               ),
@@ -699,24 +656,13 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
   }
 
   Widget _buildAddQuestionButton() {
-    return ElevatedButton.icon(
+    return TeacherButton(
+      label: 'إضافة سؤال',
+      icon: Icons.add_rounded,
       onPressed: _addQuestion,
-      icon: const Icon(Icons.add),
-      label: const Text(
-        'إضافة سؤال',
-        style: TextStyle(
-          fontWeight: FontWeight.bold,
-          letterSpacing: 0,
-        ),
-      ),
-      style: ElevatedButton.styleFrom(
-        backgroundColor: AppColors.primary,
-        foregroundColor: Colors.white,
-        padding: const EdgeInsets.symmetric(vertical: 16),
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-        ),
-      ),
+      style: TeacherButtonStyle.tonal,
+      height: 46,
+      labelSize: 13.5,
     );
   }
 
@@ -729,22 +675,13 @@ class _CreateExamScreenState extends State<CreateExamScreen> {
       child: Row(
         children: [
           Expanded(
-            child: OutlinedButton(
+            child: TeacherButton(
+              label: 'حفظ كمسودة',
+              icon: Icons.drafts_outlined,
               onPressed: isCreating ? null : _saveDraft,
-              style: OutlinedButton.styleFrom(
-                padding: const EdgeInsets.symmetric(vertical: 16),
-                side: BorderSide(color: AppColors.primary, width: 2),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-              ),
-              child: const Text(
-                'حفظ كمسودة',
-                style: TextStyle(
-                  fontWeight: FontWeight.bold,
-                  letterSpacing: 0,
-                ),
-              ),
+              style: TeacherButtonStyle.ghost,
+              height: 48,
+              labelSize: 13,
             ),
           ),
           const SizedBox(width: 12),

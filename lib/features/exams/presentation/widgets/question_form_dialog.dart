@@ -116,9 +116,6 @@ class _QuestionFormDialogState extends State<QuestionFormDialog> {
                     decoration: InputDecoration(
                       labelText: 'نص السؤال *',
                       hintText: 'اكتب السؤال هنا...',
-                      border: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                      ),
                       alignLabelWithHint: true,
                     ),
                     validator: (value) {
