@@ -894,8 +894,8 @@ class _TeacherDashboardScreenState extends State<TeacherDashboardScreen> {
   Future<bool?> _showExitConfirmationDialog(BuildContext context) async {
     final confirmed = await showTeacherConfirmDialog(
       context,
-      title: 'تأكيد الخروج',
-      message: 'هل تريد الخروج من التطبيق؟',
+      title: 'هل تريد الخروج؟',
+      message: 'لو خرجت هيتقفل التطبيق. تقدر تفتحه تاني في أي وقت.',
       confirmLabel: 'خروج',
       icon: Icons.exit_to_app_rounded,
     );

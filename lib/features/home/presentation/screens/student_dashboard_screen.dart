@@ -10,6 +10,7 @@ import 'package:cloud_firestore/cloud_firestore.dart'; // Still needed for _load
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/student/student_qr_card.dart';
 import '../../../../shared/widgets/student/student_ui.dart';
+import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../../shared/widgets/loading/advanced_shimmer_widgets.dart' show ShimmerSettingsCard;
@@ -323,32 +324,13 @@ class _StudentDashboardScreenState extends State<StudentDashboardScreen> {
   }
 
   Future<bool?> _showExitConfirmationDialog(BuildContext context) {
-    return showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text(
-          'تأكيد الخروج',
-          textAlign: TextAlign.right,
-        ),
-        content: const Text(
-          'هل تريد الخروج من التطبيق؟',
-          textAlign: TextAlign.right,
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('إلغاء'),
-          ),
-          ElevatedButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: Colors.red,
-              foregroundColor: Colors.white,
-            ),
-            child: const Text('خروج'),
-          ),
-        ],
-      ),
+    // Same dialog as the teacher root: white card, the app's type and buttons.
+    return showTeacherConfirmDialog(
+      context,
+      title: 'هل تريد الخروج؟',
+      message: 'لو خرجت هيتقفل التطبيق. تقدر تفتحه تاني في أي وقت.',
+      confirmLabel: 'خروج',
+      icon: Icons.exit_to_app_rounded,
     );
   }
 
