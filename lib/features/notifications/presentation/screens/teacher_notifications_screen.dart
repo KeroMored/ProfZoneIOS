@@ -104,9 +104,6 @@ class _TeacherNotificationsScreenState extends State<TeacherNotificationsScreen>
           ),
         ],
       ),
-      // زرار «إشعار جديد» على اليمين (بداية القراءة في RTL)، مش على الشمال،
-      // وبعيد عن عنوان الصفحة والتابات فوق.
-      floatingActionButtonLocation: FloatingActionButtonLocation.startFloat,
       floatingActionButton: FloatingActionButton.extended(
         onPressed: () => _navigateToSendScreen(context),
         backgroundColor: AppColors.primary,
@@ -283,7 +280,7 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
           // Refresh FAB for empty state
           Positioned(
             bottom: 16,
-            left: 16,
+            right: 16,
             child: FloatingActionButton(
               onPressed: _refresh,
               backgroundColor: const Color(0xFFec8345),
@@ -322,7 +319,7 @@ class _ReceivedNotificationsListState extends State<_ReceivedNotificationsList>
         // Floating Action Button for Refresh
         Positioned(
           bottom: 16,
-          left: 16,
+          right: 16,
           child: FloatingActionButton(
             onPressed: _isLoading ? null : _refresh,
             backgroundColor: _isLoading ? Colors.grey : AppColors.primary,
@@ -706,7 +703,7 @@ class _SentNotificationsListState extends State<_SentNotificationsList>
           // Refresh FAB for empty state
           Positioned(
             bottom: 16,
-            left: 16,
+            right: 16,
             child: FloatingActionButton(
               onPressed: _refresh,
               backgroundColor: const Color(0xFFec8345),
@@ -745,7 +742,7 @@ class _SentNotificationsListState extends State<_SentNotificationsList>
         // Floating Action Button for Refresh
         Positioned(
           bottom: 16,
-          left: 16,
+          right: 16,
           child: FloatingActionButton(
             onPressed: _isLoading ? null : _refresh,
             backgroundColor: _isLoading ? Colors.grey : AppColors.primary,
