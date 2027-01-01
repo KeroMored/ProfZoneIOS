@@ -142,15 +142,9 @@ class _SplashScreenState extends State<SplashScreen> {
 
               const SizedBox(height: 14),
 
-              const Text(
-                'احلم 💡... اسعى 💪... انجح 🏆',
-                style: TextStyle(
-                  fontSize: 13,
-                  color: AppColors.textSecondary,
-                  height: 1.4,
-                ),
-                textAlign: TextAlign.center,
-              ),
+              // الكلمات منفصلة بنقط مرسومة، مش إيموجي: خط التطبيق مفيهوش
+              // جليف للإيموجي فبيطلع مربع فاضي.
+              const _SplashTagline(),
 
               const SizedBox(height: 46),
 
@@ -213,6 +207,51 @@ class _SplashDotsState extends State<_SplashDots>
           }),
         );
       },
+    );
+  }
+}
+
+/// سطر الشعار: تلات كلمات بينهم نقط صغيرة بلون البراند.
+class _SplashTagline extends StatelessWidget {
+  const _SplashTagline();
+
+  static const _style = TextStyle(
+    fontSize: 13,
+    color: AppColors.textSecondary,
+    height: 1.4,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: const [
+        Text('احلم', style: _style),
+        SizedBox(width: 7),
+        _TaglineDot(),
+        SizedBox(width: 7),
+        Text('اسعى', style: _style),
+        SizedBox(width: 7),
+        _TaglineDot(),
+        SizedBox(width: 7),
+        Text('انجح', style: _style),
+      ],
+    );
+  }
+}
+
+class _TaglineDot extends StatelessWidget {
+  const _TaglineDot();
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 3,
+      height: 3,
+      decoration: BoxDecoration(
+        color: AppColors.secondaryDeep.withValues(alpha: 0.55),
+        shape: BoxShape.circle,
+      ),
     );
   }
 }
