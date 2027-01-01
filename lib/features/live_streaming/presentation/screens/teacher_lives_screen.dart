@@ -6,7 +6,6 @@ import '../../../../shared/widgets/teacher/teacher_controls.dart';
 import '../widgets/teacher_live_card.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:timeago/timeago.dart' as timeago;
 import '../../../../core/di/injection.dart';
 import '../../../../core/utils/responsive_helper.dart';
 import '../../../groups/presentation/cubit/groups_cubit.dart';
@@ -70,34 +69,35 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
     return Scaffold(
       backgroundColor: AppColors.background,
       appBar: AppBar(
-        backgroundColor: AppColors.surface,
+        backgroundColor: AppColors.background,
         surfaceTintColor: Colors.transparent,
         elevation: 0,
         scrolledUnderElevation: 0,
-        centerTitle: false,
+        toolbarHeight: TeacherPageHeader.height,
         titleSpacing: 0,
-        leading: IconButton(
-          icon: const Icon(
-            Icons.arrow_back_rounded,
-            color: AppColors.textPrimary,
+        leadingWidth: 60,
+        leading: Center(
+          child: Padding(
+            padding: const EdgeInsetsDirectional.only(start: 16),
+            child: TeacherIconAction(
+              icon: Icons.arrow_forward_rounded,
+              tooltip: 'رجوع',
+              onPressed: () => Navigator.pop(context),
+            ),
           ),
-          onPressed: () => Navigator.pop(context),
         ),
-        title: const Text(
-          'Live',
-          style: TextStyle(
-            fontSize: 17,
-            fontWeight: FontWeight.w700,
-            color: AppColors.textPrimary,
-          ),
+        title: const TeacherPageHeader(
+          title: 'البث المباشر',
+          subtitle: 'حصص اللايف بتاعتك، وحضور كل حصة',
         ),
         actions: [
-          IconButton(
-            icon: const Icon(
-              Icons.refresh_rounded,
-              color: AppColors.textSecondary,
+          Padding(
+            padding: const EdgeInsetsDirectional.only(end: 16),
+            child: TeacherIconAction(
+              icon: Icons.refresh_rounded,
+              tooltip: 'تحديث',
+              onPressed: _loadLives,
             ),
-            onPressed: _loadLives,
           ),
         ],
         bottom: const PreferredSize(
@@ -125,12 +125,7 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
         builder: (context, state) {
           if (state.isLoading && state.liveSessions.isEmpty) {
             return ListView.builder(
-              padding: EdgeInsets.fromLTRB(
-                context.w(4),
-                context.h(1.5),
-                context.w(4),
-                context.h(2),
-              ),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               itemCount: 4,
               itemBuilder: (_, __) => const LiveCardSkeleton(),
             );
@@ -152,7 +147,7 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
             },
             child: ListView.builder(
               controller: _scrollController,
-              padding: EdgeInsets.all(context.w(4)),
+              padding: const EdgeInsets.fromLTRB(16, 8, 16, 24),
               itemCount: lives.length + (showLoader ? 1 : 0),
               itemBuilder: (context, index) {
                 if (index >= lives.length) {
@@ -505,7 +500,8 @@ class _TeacherLivesScreenState extends State<TeacherLivesScreen> {
                                     descriptionController.text.trim();
                                 // بنمسك الكيوبت والـnavigator قبل الـawait، عشان
                                 // لو الشيت اتقفل في النص ما نستخدمش context ميت.
-                                final cubit = context.read<LiveStreamingCubit>();
+                                final cubit =
+                                    context.read<LiveStreamingCubit>();
                                 final navigator = Navigator.of(sheetContext);
                                 await cubit.updateLiveSession(
                                   liveId: live.id,
