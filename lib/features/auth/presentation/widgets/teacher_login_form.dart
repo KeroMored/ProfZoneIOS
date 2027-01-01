@@ -284,32 +284,38 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
               SafeArea(
                 bottom: false,
                 child: Center(
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      _logoMark(size: 94, radius: 29),
-                      SizedBox(height: context.h(1.8)),
-                      const Text(
-                        'ProfZone',
-                        style: TextStyle(
-                          fontSize: 31,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                          height: 1.2,
-                          letterSpacing: 0.3,
+                  // The brand block is laid out at its natural size and scaled
+                  // down when the band is short (small screens, keyboard up),
+                  // so it can never overflow the gradient.
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        _logoMark(size: 94, radius: 29),
+                        SizedBox(height: context.h(1.8)),
+                        const Text(
+                          'ProfZone',
+                          style: TextStyle(
+                            fontSize: 31,
+                            fontWeight: FontWeight.w700,
+                            color: Colors.white,
+                            height: 1.2,
+                            letterSpacing: 0.3,
+                          ),
                         ),
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'لوحة المدرس',
-                        style: TextStyle(
-                          fontSize: 16,
-                          fontWeight: FontWeight.w600,
-                          color: Colors.white.withValues(alpha: 0.88),
-                          height: 1.3,
+                        const SizedBox(height: 8),
+                        Text(
+                          'لوحة المدرس',
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w600,
+                            color: Colors.white.withValues(alpha: 0.88),
+                            height: 1.3,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ),
               ),
@@ -326,12 +332,14 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
                   padding: const EdgeInsets.only(bottom: 24),
                   keyboardDismissBehavior:
                       ScrollViewKeyboardDismissBehavior.onDrag,
+                  // minHeight (not a fixed height, and no IntrinsicHeight):
+                  // the card fills the room that is left when it can, and grows
+                  // with its content when the keyboard leaves it less room.
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                       minHeight: constraints.maxHeight,
                     ),
-                    child: IntrinsicHeight(
-                      child: Container(
+                    child: Container(
                         padding: EdgeInsets.fromLTRB(
                           context.w(4.5),
                           context.h(2.6),
@@ -353,12 +361,12 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
                         ),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
+                          mainAxisAlignment: MainAxisAlignment.spaceBetween,
                           children: [
-                            Expanded(
-                              child: Column(
-                                mainAxisAlignment: MainAxisAlignment.center,
-                                crossAxisAlignment: CrossAxisAlignment.stretch,
-                                children: [
+                            Column(
+                              mainAxisSize: MainAxisSize.min,
+                              crossAxisAlignment: CrossAxisAlignment.stretch,
+                              children: [
                                   Row(
                                     children: [
                                       Container(
@@ -395,12 +403,10 @@ class _TeacherLoginFormState extends State<TeacherLoginForm> {
                                   _fields(isLoading: isLoading),
                                 ],
                               ),
-                            ),
                             _note(),
                           ],
                         ),
                       ),
-                    ),
                   ),
                 ),
               ),
