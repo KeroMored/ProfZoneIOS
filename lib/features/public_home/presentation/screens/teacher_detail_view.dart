@@ -3,6 +3,7 @@ import '../../../../core/utils/responsive_helper.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:cached_network_image/cached_network_image.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import '../../../../config/theme/app_colors.dart';
 import '../../../../shared/widgets/student/student_ui.dart';
@@ -252,6 +253,7 @@ class TeacherDetailView extends StatelessWidget {
                                     Expanded(
                                       child: _ProfileAction(
                                         icon: Icons.chat_bubble_outline_rounded,
+                                        iconAsset: 'assets/icons/whatsapp.svg',
                                         label: 'واتساب',
                                         color: const Color(0xFF25D366),
                                         onPressed: () => _openWhatsApp(
@@ -463,6 +465,9 @@ class _ModernGradeChip extends StatelessWidget {
 /// زرار صغير جوه كارت: خلفية باهتة من لون الأيقونة، نفس لغة التطبيق.
 class _ProfileAction extends StatelessWidget {
   final IconData icon;
+
+  /// لما يتحدد، بيتعرض الأست الصغير ده بدل الأيقونة (زي علامة واتساب الحقيقية).
+  final String? iconAsset;
   final String label;
   final Color color;
   final VoidCallback onPressed;
@@ -470,6 +475,7 @@ class _ProfileAction extends StatelessWidget {
 
   const _ProfileAction({
     required this.icon,
+    this.iconAsset,
     required this.label,
     required this.color,
     required this.onPressed,
@@ -495,7 +501,15 @@ class _ProfileAction extends StatelessWidget {
             mainAxisAlignment: MainAxisAlignment.center,
             mainAxisSize: fullWidth ? MainAxisSize.max : MainAxisSize.min,
             children: [
-              Icon(icon, size: 16, color: color),
+              if (iconAsset != null)
+                SvgPicture.asset(
+                  iconAsset!,
+                  width: 16,
+                  height: 16,
+                  colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                )
+              else
+                Icon(icon, size: 16, color: color),
               const SizedBox(width: 7),
               Flexible(
                 child: Text(
