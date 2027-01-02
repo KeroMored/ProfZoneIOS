@@ -51,5 +51,11 @@
 		<true/>
 		<key>UIStatusBarHidden</key>
 		<false/>
+		<key>NSCameraUsageDescription</key>
+		<string>نحتاج الكاميرا لمسح كود الطالب QR، وتصوير صور الأسئلة والمدرسين، وبث الحصص المباشرة.</string>
+		<key>NSMicrophoneUsageDescription</key>
+		<string>نحتاج الميكروفون للتحدث داخل الحصص المباشرة.</string>
+		<key>NSPhotoLibraryUsageDescription</key>
+		<string>نحتاج الوصول لصورك لاختيار صورة السؤال أو صورة المدرس.</string>
 	</dict>
 </plist>
